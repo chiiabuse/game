@@ -248,13 +248,16 @@ export function createCanvasPainter(ctx) {
     line(-18,12,17,12,'#e7e8df',1.4);
     ctx.restore();
   }
-  function drawCreamPuff(px,py,size=1){
+  function drawCreamPuff(px,py,size=1,food=1){
     ctx.save();
     ctx.translate(px,py);
     ctx.scale(size,size);
     ellipse(1,23,38,10,'#7660401c');
     ellipse(0,19,37,10,'#fffaf0','#b8ac96',1.3);
     ellipse(0,18,29,6,'#ece4d3');
+    const remaining=Math.max(0,Math.min(1,food));
+    if(remaining===0){ctx.restore();return;}
+    if(remaining<1){ctx.beginPath();ctx.rect(-36,-36,72*remaining,64);ctx.clip();}
     // A golden choux shell, a white cream seam and an uneven puffed lid.
     ctx.beginPath();
     ctx.moveTo(-28,5);

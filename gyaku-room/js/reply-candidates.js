@@ -1,3 +1,4 @@
+import { physicalReplyCandidates } from './command-reply-variety.js';
 import { actionLines } from './action-data.js';
 import { dialogueKind } from './buna-species.js';
 import { temperamentKeyFor } from './temperament.js';
@@ -57,7 +58,7 @@ export function careReplyCandidates({base,action,phase,kind,emotions,baby,indivi
 }
 
 // Build candidates without choosing a reply or changing simulation state.
-export function adverseReplyCandidates({base,action,phase,kind,emotions,individual,scene}){
+export function adverseReplyCandidates({base,action,phase,kind,emotions,individual,scene,repeatCount=1}){
   const weights=toneWeights(emotions,individual,kind);
   const voice=dialogueKind(kind,individual);
   const openingTone=phase===0?scene?.openingTone:null;
@@ -67,7 +68,8 @@ export function adverseReplyCandidates({base,action,phase,kind,emotions,individu
     return {text,tone:tag,weight:(weights[tag]||(tag==='pain'?weights.afraid:weights.neutral))*2};
   });
   // Openings and item scenes use their specific dialogue pools.
-  if(scene||phase<=0)return items;
+  if(scene)return items;
+  if(phase<=0)return physicalReplyCandidates(items,{action,phase,kind,individual,fear:emotions.fear,repeatCount});
   // Later general reactions may express distress. Physical blows exclude generic pleading.
   for(const tag of ['angry','afraid','sad','plead']){
     if(tag==='plead'&&actionsWithoutPleading.includes(action))continue;
@@ -77,6 +79,7 @@ export function adverseReplyCandidates({base,action,phase,kind,emotions,individu
   }
   items.push(...redTemperamentAdverseCandidates(action,phase,kind,individual,weights.angry));
   items=fearVoiceCandidates(items,'general',kind,individual,'afraid');
+  items=physicalReplyCandidates(items,{action,phase,kind,individual,fear:emotions.fear,repeatCount});
   const fearReply=fearResponseActions.includes(action)&&strongFearReply(kind,individual,emotions.fear);
   if(fearReply){
     // Keep a 75% share before repeat filtering, regardless of the base pool size.

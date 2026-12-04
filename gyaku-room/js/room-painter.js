@@ -152,18 +152,23 @@ export function drawToiletMark(ctx,painter,{x,y},scale=1){
   ctx.restore();
 }
 
-export function createRoomPainter(ctx,painter,createCanvas){
-  const {drawShelter,drawBackground}=createRoomScenery(ctx,painter);
-  const drawCachedBackground=createCanvas?createBackgroundLayer(ctx,createCanvas):null;
-  const {ellipse,path,line,drawCloudBed,drawTapasta}=painter;
-
-function drawPetSheet(night,toiletMarks,toiletScale){
+export function drawPetSheet(ctx,painter,night=false){
+  const {ellipse,path,line}=painter;
   ellipse(774,582,91,8,'#554a371d');
   path(petSheetBorder,night?'#91aeae':'#afd0d1','#84a5a6',2);
   path(petSheetSurface,night?'#d7e0d5':'#f9fcf5','#d4e1d9',1.5);
   line(684,571,852,571,'#e9f1e7',1.5);
   ctx.fillStyle='#b9cfc75e';
   ctx.fill(petSheetDots);
+}
+
+export function createRoomPainter(ctx,painter,createCanvas){
+  const {drawShelter,drawBackground}=createRoomScenery(ctx,painter);
+  const drawCachedBackground=createCanvas?createBackgroundLayer(ctx,createCanvas):null;
+  const {ellipse,path,line,drawCloudBed,drawTapasta}=painter;
+
+function drawToiletArea(night,toiletMarks,toiletScale){
+  drawPetSheet(ctx,painter,night);
   for(const [spot,slots] of Object.entries(toiletMarks)){
     for(const slot of slots)drawToiletMark(ctx,painter,toiletSpots[spot][slot],toiletScale);
   }
@@ -185,7 +190,7 @@ function drawRoom({night,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},foo
   }
   // Visible floor scuff.
   line(87, 566, 107, 563, '#a59d7d55', 1);
-  drawPetSheet(night,toiletMarks,toiletScale);
+  drawToiletArea(night,toiletMarks,toiletScale);
 }
   return { drawShelter, drawRoom };
 }

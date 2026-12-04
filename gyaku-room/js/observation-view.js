@@ -1,3 +1,4 @@
+import { createObservationScene } from './observation-scene.js';
 import { observationCategories } from './observation-book.js';
 import { createCanvasPainter } from './canvas-painter.js';
 import { createCharacterPainter } from './character-painter.js';
@@ -10,12 +11,14 @@ function drawObservationArt(canvas,entry){
   const ctx=canvas.getContext('2d');
   const painter=createCanvasPainter(ctx);
   const drawCharacter=createCharacterPainter(ctx,painter,draw);
+  const scene=createObservationScene(ctx,painter,entry);
   function draw(){
     ctx.clearRect(0,0,320,240);
     const originalKind=entry.originalKind||entry.kind;
     const baby=originalKind==='red'||originalKind==='white';
     const sleep=entry.inFuton===true;
     const characterY=sleep?futonCenter.y:218;
+    scene?.drawBehind();
     ctx.save();
     // The shared futon painter uses room coordinates; map its baseline into this thumbnail.
     if(sleep)ctx.translate(0,190-futonCenter.y);
@@ -23,8 +26,9 @@ function drawObservationArt(canvas,entry){
       key:entry.behaviorKey||'look',x:160,y:characterY,t:0,target:{x:160,y:characterY},pose:entry.pose,face:entry.face,
       dead:!!entry.dead,missingLimbs:entry.missingLimbs||0,
       toyPresent:entry.prop==='toy',pochettePresent:entry.prop==='pochette',
-      futonX:sleep?160:null,toyInFuton:sleep&&entry.prop==='toy'});
+      futonX:sleep?160:null,toyInFuton:sleep&&entry.prop==='toy',...scene?.character});
     ctx.restore();
+    scene?.drawFront();
   }
   canvas.setAttribute('role','img');
   canvas.setAttribute('aria-label',entry.title);

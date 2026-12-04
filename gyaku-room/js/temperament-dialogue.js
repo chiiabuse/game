@@ -89,11 +89,19 @@ export function fearVoiceCandidates(candidates,scene,kind,individual,tone){
   // retain their draw intervals as well as their total probability.
   return candidates.flatMap(item=>item.tone!==tone?[item]:lines.map(text=>({...item,text,weight:item.weight/lines.length})));
 }
+// Additional modest replies retain the original anticipation/aftermath face and tone.
+const modestClapVariants={
+  low:[['オテテ……マタ、ナラス……？','オト、パン、シナイデ……'],['ビックリ！ モウ、ヤメ……','オテテ……モウ、オト、シナイ……？']],
+  high:[['ヤッ！ オト、イヤ……！','オテテ、イヤ……！ ソコ、イテ……'],['オト……モーヤメッ……','オテテ、パン、シナイデ……オネシマ……']]
+};
 export function clapAnticipationReply(emotions,kind,individual,afterSound){
   const {hate,fear}=emotions;
   const scene=afterSound?'clapAfter':'clapBefore';
-  if(fear>=75)return {lines:fearVoiceLines(scene,kind,individual,[afterSound?'オト、コワイ……':'コワイ……マタ、オト……？']),tone:'afraid',face:'scared'};
-  if(afterSound&&fear>=68)return {lines:fearVoiceLines(scene,kind,individual,['オト……モウ、シナイ……？']),tone:'afraid',face:'worried'};
-  if(hate>=hateRules.strongThreshold&&temperamentKeyFor(kind,individual)==='brazen')return {lines:[afterSound?'ソノ、オト、イヤッ！':'マタ、スンナ！'],tone:'angry',face:'angry'};
-  return {lines:[afterSound?'……モウ、オト、シナイ？':'マタ、オト……？'],tone:'cautious',face:'alert'};
+  const brazen=temperamentKeyFor(kind,individual)==='brazen';
+  let reply;
+  if(fear>=75)reply={lines:fearVoiceLines(scene,kind,individual,[afterSound?'オト、コワイ……':'コワイ……マタ、オト……？']),tone:'afraid',face:'scared'};
+  else if(afterSound&&fear>=68)reply={lines:fearVoiceLines(scene,kind,individual,['オト……モウ、シナイ……？']),tone:'afraid',face:'worried'};
+  else if(hate>=hateRules.strongThreshold&&brazen)reply={lines:[afterSound?'ソノ、オト、イヤッ！':'マタ、スンナ！'],tone:'angry',face:'angry'};
+  else reply={lines:[afterSound?'……モウ、オト、シナイ？':'マタ、オト……？'],tone:'cautious',face:'alert'};
+  return brazen?reply:{...reply,lines:[...reply.lines,...modestClapVariants[reply.tone==='afraid'?'high':'low'][afterSound?1:0]]};
 }

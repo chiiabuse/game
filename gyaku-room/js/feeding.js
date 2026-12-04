@@ -1,3 +1,4 @@
+import { defaultOpeningDuration } from './impact-timing.js';
 import { traitValue } from './individuality.js';
 
 export const feedingEatSeconds=3.8;
@@ -25,4 +26,12 @@ export function feedingFrame(reaction){
     progress:age+1e-9>=arrival?1:Math.min(1,movingAge/travel),
     food:Math.max(0,1-Math.max(0,age-arrival)/feedingEatSeconds)
   };
+}
+
+// Snack recovery rules are unchanged; this frame controls only the eating display.
+export function snackFrame(reaction){
+  if(reaction?.action!=='snack')return null;
+  const eaten=reaction.poisonImmobile?0:Math.max(0,reaction.age-defaultOpeningDuration)/feedingEatSeconds;
+  const bites=5,finishedBites=Math.min(bites,Math.floor(eaten*bites+1e-9));
+  return {food:1-finishedBites/bites,eating:!reaction.poisonImmobile&&eaten>0&&eaten<1,offering:reaction.age<defaultOpeningDuration||reaction.poisonImmobile===true};
 }

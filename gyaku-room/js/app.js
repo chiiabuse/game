@@ -35,6 +35,7 @@ import { setupCompactUI } from './compact-ui.js';
 import { createBalanceValuesView } from './balance-values-view.js';
 import { advanceDespairState, isSevereDespair, despairLines, despairCareLines, despairRecoveryMoment } from './despair-state.js';
 import { chooseWeighted } from './random-choice.js';
+import { commandReplyCandidates, rememberCommandReply } from './command-reply-variety.js';
 import { dialogueFace, faceTones, characterVoice, softenModestRequests } from './dialogue-policy.js';
 import { lossAttachmentScale } from './item-attachment.js';
 import { planAfterglow, satisfiedSongStep, toiletAfterglowStep, modestToiletMissFace } from './afterglow-plan.js';
@@ -164,6 +165,8 @@ let afterglow=null;
 let pendingFutonSleepSpeech=null;
 let poisonSpeechUntil=0;
 let reaction=null;
+// Bowl contents outlive a refused feeding reaction, like other room props.
+let uneatenFood=null;
 const reactionLogEntries=new WeakMap();
 let pendingLossReport=null;
 let toiletTrip=null;
@@ -273,9 +276,12 @@ function startHungerMoment(){
   showAfterglowStep();
   return true;
 }
-function chooseReply(items){
-  const candidates=items.map(item=>({...item,text:characterVoice(item.text,kind,item.tone,individual)}));
+const commandReplyHistory=[];
+function chooseReply(items,command=null){
+  const voiced=items.map(item=>({...item,text:characterVoice(item.text,kind,item.tone,individual)}));
+  const candidates=command?commandReplyCandidates(voiced,{...command,elapsed,repeatStreak,kind,individual,emotions,commandCount:actionCounts[command.action]},commandReplyHistory):voiced;
   const {text,tone,reason}=chooseWeighted(candidates,Math.random,recentUtterances);
+  if(command)rememberCommandReply(commandReplyHistory,{text,tone},command.action,elapsed,actionCounts[command.action]);
   const replyTone=tone||'neutral';
   recentUtterances=[...recentUtterances,text].slice(-4);
   lastReply={text,tone:replyTone,reason,face:dialogueFace(replyTone,emotions,'neutral',{kind,text})};
@@ -469,7 +475,7 @@ function actionReply(action,phase){
   const voice=dialogueKind(kind,phase===2&&!scene?null:individual);
   const base=commandReplyLines(action,phase,voice,scene,attachmentReplies(action),active?.count);
   if(careIds.includes(action))return careReply(base,action,phase,scene,active?.memory);
-  return chooseReply(adverseReplyCandidates({base,action,phase,kind,emotions,individual,scene}));
+  return chooseReply(adverseReplyCandidates({base,action,phase,kind,emotions,individual,scene,repeatCount:repeatStreak.action===action?repeatStreak.count:1}),{action,phase});
 }
 function idleReply(state,wokeUp=false,arriving=false){
   return chooseReply(idleReplyCandidates(state,kind,profile.baby,individual,wokeUp,arriving));
@@ -790,6 +796,7 @@ function applyProfileFormChange({deferReport=false}={}){
   lastIdleObservation=null;
   // The current command still uses its opening reply to describe the reaction.
   recentUtterances=[];
+  commandReplyHistory.length=0;
   updateProfile();
   recordRunHighlight('becameBuna');
   const text=profile.originalName+'が手足、耳、尻尾をすべて失い、ブナになった。';
@@ -824,6 +831,7 @@ function reactWhilePoisoned(command,action,poisonedFeed,itemScene){
   if(action==='treat')applyVitalAction(vitals,action,{baby:profile.baby,kind});
   const ballMotion=action==='ballPlay'?createBallMotion({...characterMotionContext(),action,ballX}):null;
   if(ballMotion)ballX=ballMotion.end;
+  if(action==='feed')uneatenFood={food:1,poisoned:poisonedFeed};
   const count=incrementActionCount(command);
   reaction={action,age:0,phase:0,count,poisonImmobile:true,poisonedFeed,ballMotion,face:'hurt',...(itemScene?{itemScene}:{})};
   attention=0;
@@ -849,6 +857,7 @@ function interfere(command){
     reactWhilePoisoned(command,action,poisonedFeed,itemScene);
     return;
   }
+  if(action==='feed')uneatenFood=null;
   if(action==='roughToilet'){
     afterglow=null;
     startToiletTrip({assisted:true,rough:true});
@@ -954,7 +963,7 @@ function feedingApproachText(r){
 }
 function speakClapAnticipation(seconds,afterSound=false){
   const {lines,tone,face}=clapAnticipationReply(emotions,kind,individual,afterSound);
-  const reply=lines.length===1?lines[0]:chooseReply(lines.map(text=>({text,tone,weight:1})));
+  const reply=lines.length===1?lines[0]:chooseReply(lines.map(text=>({text,tone,weight:1})),{action:'clap',phase:afterSound?1:0});
   speak(reply,seconds,{tone,faceOverride:face});
 }
 function presentReactionActivity(r) {
@@ -1121,10 +1130,10 @@ function advanceReaction(d){
       presentReactionActivity(r);
     }
   }
-  const mealEnd=r.feeding?r.feeding.arrival+feedingEatSeconds:0;
+  const mealEnd=r.feeding?r.feeding.arrival+feedingEatSeconds:r.action==='snack'?defaultOpeningDuration+feedingEatSeconds:0;
   if(previousAge<mealEnd&&r.age>=mealEnd){
     if(r.poisonedFeed)presentActivity('ちいコロリを食べ終えた。');
-    else showActivity('餌を食べ終えた。');
+    else showActivity(r.action==='snack'?'シュークリームを食べ終えた。':'餌を食べ終えた。');
   }
   if(r.age>=Math.max(8+(r.lossScale-1)*5,mealEnd)){
     reaction=null;
@@ -1327,6 +1336,7 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   const saved=fresh?{vitals:{hunger:initialHunger,initialHunger},toilet:{initialUrge}}:readSave(k);
   if(fresh&&pickedIndividual){saved.individual=pickedIndividual;saved.emotions=individualInitialEmotions(k,pickedIndividual);}
   reaction=null;
+  uneatenFood=null;
   pendingLossReport=null;
   afterglow=null;
   pendingFutonSleepSpeech=null;
@@ -1339,6 +1349,7 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   clearSpeechTiming();
   lastReply=null;
   recentUtterances=[];
+  commandReplyHistory.length=0;
   lastBunaUtterance='';
   distanceMode='neutral';
   lastIdleObservation=null;
@@ -1693,6 +1704,7 @@ function advanceSpeechClock(seconds){
 }
 
 function room(foodFrame=feedingFrame(reaction)){
+  foodFrame??=uneatenFood;
   drawRoom({night,blanketPresent,bedOffset,crumbsEaten:crumbsEaten(),toiletMarks:toilet.marks,
     toiletScale:profile.baby?.65:profile.spriteScale,foodServed:foodFrame?.food??0,poisonedFood:foodFrame?.poisoned??false});
 }
@@ -1726,7 +1738,7 @@ function setNight(value){
   }
   setText('light',night?'☀ 昼にする':'☾ 夜にする');
   $('light').setAttribute('aria-pressed',night);
-  setText('light-label','窓辺の空き部屋 · '+(night?'夜':'昼'));
+  setText('light-label',night?'夜':'昼');
 }
 function performReset(){
   if(!selected)return;
@@ -1895,7 +1907,11 @@ function stopActivityForPoison(){
   reaction=null;
   if(interrupted.ballMotion)ballX=ballMotionFrame(interrupted.ballMotion,'ballPlay',interrupted.age,interrupted.ballPlay?.chases).x;
   if(interrupted.action==='ballPlay')return '体に力が入らず、ボール遊びを中断した。';
-  if(interrupted.action==='feed'&&interrupted.fed&&feedingFrame(interrupted).food===0)return null;
+  if(interrupted.action==='feed'){
+    const {food,poisoned}=feedingFrame(interrupted);
+    uneatenFood={food,poisoned};
+    if(interrupted.fed&&food===0)return null;
+  }
   if(interrupted.action==='feed'||interrupted.action==='snack')return '体に力が入らず、'+(interrupted.action==='snack'?'おやつ':'餌')+'を残した。';
   return null;
 }

@@ -88,7 +88,7 @@ export const observationCatalog=[
   observationEntry('reaction.clapAnticipation','reaction','再び手を叩かれることを警戒する','さっきの音を覚えていて、手が合わさる前から身を縮めた。',{pose:'crouch',face:'scared'}),
   observationEntry('reaction.relieved','reaction','警戒が和らぎ、ほっとする','怖い思いをした後、今は大丈夫だと感じて、ほっとした反応を見せた。',{pose:'fists',face:'relieved'}),
   observationEntry('reaction.attachmentLoss','reaction','大切な持ち物を失い、強く反応する','長く持っていたぬいぐるみやポシェットを取り上げられ、強くこたえた。',{pose:'fists',face:'cry'}),
-  observationEntry('item.cuddle','item','ぬいぐるみと寄り添う','クマのぬいぐるみを大切そうにそばに寄せている。',{prop:'toy',face:'smile'}),
+  observationEntry('item.cuddle','item','ぬいぐるみと寄り添う','クマのぬいぐるみを大切そうにそばに寄せている。',{prop:'toy',pose:'fists',face:'smile'}),
   observationEntry('item.toySleep','item','ぬいぐるみと眠る','クマのぬいぐるみをそばに寄せ、一緒に眠っている。',{prop:'toy',pose:'prone',face:'sleep',inFuton:true}),
   observationEntry('item.toyPride','item','ぬいぐるみを見せる','クマのぬいぐるみをこちらに見せている。',{prop:'toy',pose:'fists',face:'smug'}),
   observationEntry('item.pochettePride','item','ポシェットを見せる','お気に入りのポシェットをこちらに見せている。',{prop:'pochette',pose:'fists',face:'smug'}),

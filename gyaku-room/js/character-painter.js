@@ -1,3 +1,4 @@
+import { snackFrame } from './feeding.js';
 import { poisonStumbleFrame } from './poison-motion.js';
 import { tearStyleKey } from './tear-art.js';
 import { bunaPostureScale, bunaSupineLayout, isBunaUpright } from './buna-appearance.js';
@@ -136,6 +137,12 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const offset=608-bath.y;
       characterY+=offset;bath.y+=offset;bath.lipY+=offset;bath.faceY+=offset;
     }
+    const snack=dead?null:snackFrame(reaction);
+    const snackScale=(baby?.85:1.05)*spriteScale;
+    const snackHead=snack?speechAnchor(kind,pose,missingLimbs,x,characterY+spriteTop,w,h):null;
+    const snackLow=pose==='prone'||pose==='collapsed'||pose==='supine'||kind==='buna'&&!isBunaUpright(pose);
+    const snackAtFeet=snack?.offering&&pose!=='sit'&&!snackLow;
+    const snackPosition=snack?{x:snackHead.x,y:snackAtFeet?characterY-23*snackScale:Math.min(characterY-23*snackScale,snackHead.y+12+h*.40+26*snackScale)}:null;
     if(bath)drawWashingBack(ctx,bath);
     ctx.save();
     ctx.translate(x,characterY);
@@ -275,7 +282,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     if(reaction?.action==='tease'&&reaction.age<2.3){
       drawTapasta(x+80,y-45);
     }
-    if(reaction?.action==='snack')drawCreamPuff(x+72,y-42,baby ? .85 : 1.05);
+    if(snack)drawCreamPuff(snackPosition.x,snackPosition.y,snackScale,snack.food);
     if(pochettePresent&&!adult){
       const playing=reaction?.action==='pochette'&&!reaction.poisonImmobile;
       const pride=kind!=='buna'&&afterglow?.step.type==='pochettePride'?Math.min(afterglow.age/1.2,1):0;
