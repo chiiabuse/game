@@ -1,0 +1,2205 @@
+import { renderSubjectState } from './subject-state-view.js';
+import { createFeedingApproach, feedingFrame, feedingEatSeconds } from './feeding.js';
+import { adverseReplyCandidates, idleReplyCandidates, attachmentReplyCandidates, careReplyCandidates, commandReplyLines, tapReplyCandidates } from './reply-candidates.js';
+import { itemSceneFor, itemSceneDialogue } from './item-dialogue.js';
+import { clapAnticipationReply } from './temperament-dialogue.js';
+import { renderSpeechBubble, resolveSpeechPresentation, speechTiming } from './speech-presentation.js';
+import { createDeathPresentation } from './death-presentation.js';
+import { dialogueKind, bunaPose, bunaNarration } from './buna-species.js';
+import { ballFloorY, ballRadius, ballPlayOutcome, ballPlayReplyLines, visibleBallX, createBallMotion, ballMotionFrame } from './ball-play.js';
+import { createKickFlight } from './kick-motion.js';
+import { isThreatening, threatLines } from './threat-pose.js';
+import { updateNannareDancePlan, nannareDanceStep } from './nannare-dance.js';
+import { initialCharacterPosition, createCommandDisplacement, boundedCommandFrame } from './command-movement.js';
+import { attackTiming, attackMotionFrame, clapTiming, defaultOpeningDuration, commandInputDelays, reactionInputReady } from './impact-timing.js';
+import { vitalLimits, drawInitialHunger, customInitialHunger, physicalActionDamage, applyVitalAction, advanceVitals, startPoisonCountdown, poisonStage, applyToiletMeal, applyBunaToiletDeath, deathCauseInfo, hungerMoment, hungerWeakness, isHungerWeakened, canEatToiletMarkFromHunger, hungerWeaknessFace } from './vital-state.js';
+import { poisonSymptoms, finalPoisonLines, immobileCommandResponses } from './poison-dialogue.js';
+import { limbLossLine, limbLossDescription } from './limb-loss.js';
+import { createLethalImpact, advanceLethalImpact } from './death-sequence.js';
+import { addRunHighlight } from './run-highlights.js';
+import { createJournalView } from './journal-view.js';
+import { createEndScreen } from './end-screen.js';
+import { portraitSVG, renderPortrait, renderSubjectProfile, subjectVitalLabels, personalityHTML } from './subject-profile.js';
+import { createObservationBook } from './observation-book.js';
+import { createObservationView } from './observation-view.js';
+import { drawTitleArt } from './title-art.js';
+import { nextRepeatStreak } from './action-repeat.js';
+import { pickupTypes, pickupLengthRange, pickupLengthBands, createIndividual, individualInitialEmotions, individualProfile } from './individuality.js';
+import { rememberEvent, softenEventMemory, fadeEventMemory, recallEvent } from './event-memory.js';
+import { bindDialogKeyboard } from './dialog-keyboard.js';
+import { readProfileSnapshot, profileFormKind, resolveProfileForm, createBehaviorStates, createReliefMemory } from './profile-state.js';
+import { resolveDisplayedFace, resolveIdleFace, resolvePose, automaticPoseFaces } from './display-policy.js';
+import { createRoomPainter, feedingBowl } from './room-painter.js';
+import { sceneViewport, visibleSceneBounds } from './scene-viewport.js';
+import { setupCompactUI } from './compact-ui.js';
+import { createBalanceValuesView } from './balance-values-view.js';
+import { advanceDespairState, isSevereDespair, despairLines, despairCareLines, despairRecoveryMoment } from './despair-state.js';
+import { chooseWeighted } from './random-choice.js';
+import { dialogueFace, faceTones, characterVoice, softenModestRequests } from './dialogue-policy.js';
+import { lossAttachmentScale } from './item-attachment.js';
+import { planAfterglow, satisfiedSongStep, toiletAfterglowStep, modestToiletMissFace } from './afterglow-plan.js';
+import { reactionDescription, reactionOpeningText, reducedReactionText, commandWindupText, actionTitle } from './reaction-description.js';
+import { profiles, careIds, actionIds, extraActions } from './game-data.js';
+import { readSave, writeSave, removeSave, readSelected, writeSelected, readRoomNight, writeRoomNight, readCustomPickupSettings, writeCustomPickupSettings, readLastResult, writeLastResult } from './storage.js';
+import { emotionMood, actionEmotionValues, hateAfterTreatment, settledEmotionValues } from './emotion-core.js';
+import { isFingerSucking } from './profile-data.js';
+import { createCanvasPainter } from './canvas-painter.js';
+import { createCharacterPainter, characterDimensions, bunaToiletPosition, toiletMealPosition } from './character-painter.js';
+import { futonCenter } from './futon-sleep-art.js';
+import { idleStateCandidates, idleDistanceBehavior, distanceNarration, idleItemPlan, nightSleepTransition } from './behavior-policy.js';
+import { pickupTemperaments, temperamentKeyFor, temperamentLabelFor } from './temperament.js';
+import { scoldFace, scoldReactionFor, scoldSceneType, isScoldedPride, isToiletScoldContext } from './scold-reaction.js';
+import { recommendCommands } from './command-hints.js';
+import { createToiletTrip, advanceToiletTripMotion, isToiletTripApproaching, toiletPressPhase, roughToiletPressFrame, roughToiletTiming } from './toilet-state.js';
+import { addToiletUrge, toiletUrgeLimit, bunaToiletTiming, advanceBunaToiletWait, shouldProtestToilet, depositToiletMark, consumeDirtySheetCue, consumeToiletReminder } from './toilet-state.js';
+import { hasToiletMarks, toiletDirtEffect, toiletCleanupFor, clearToiletMarks } from './toilet-state.js';
+import { toiletMealTiming, scheduleDespairMeal, isDespairMealReady, nearestToiletMark, approachToiletMeal, finishToiletMeal } from './toilet-state.js';
+
+// Single simulation instance. Pure calculations and drawing live in their own modules.
+const fixedElements=new Map();
+function $(id){
+  const cached=fixedElements.get(id);
+  if(cached)return cached;
+  const element=document.getElementById(id);
+  if(element)fixedElements.set(id,element);
+  return element;
+}
+function setText(id,text){
+  const element=$(id);
+  if(element.textContent!==text)element.textContent=text;
+}
+function setDisabled(id,disabled){
+  const element=$(id);
+  if(element.disabled!==disabled)element.disabled=disabled;
+}
+function setHidden(id,hidden){
+  const element=$(id);
+  if(element.hidden!==hidden)element.hidden=hidden;
+}
+const canvas = $('room');
+const ctx = canvas.getContext('2d');
+const painter = createCanvasPainter(ctx);
+const drawCharacter=createCharacterPainter(ctx,painter);
+const renderEndScreen=createEndScreen(document);
+const journalView=createJournalView(document,stamp);
+const deathPresentation=createDeathPresentation(document);
+const observationBook=createObservationBook({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)});
+const observationView=createObservationView(document,observationBook);
+let frontScreen='title';
+let titleArt=null;
+let gameSessionStarted=false;
+const { drawShelter, drawRoom } = createRoomPainter(ctx,painter,()=>document.createElement('canvas'));
+const disabledAfterDeath=['pause','speed','choose','reset','open-details'];
+const knownActionIds=new Set([...actionIds,'poisonFeed']);
+// A profile may omit a retired behavior, so resolve slots from its actual state list.
+let behaviorIndex;
+const stateDependentActions={
+  roughToilet:()=>kind==='buna',
+  shift:()=>blanketPresent,
+  blanket:()=>blanketPresent,
+  takePochette:()=>pochettePresent,
+  gift:()=>!toyPresent,
+  pochette:()=>!pochettePresent,
+  restore:()=>!blanketPresent,
+  treat:()=>vitals.damage>0,
+  ballHit:()=>ballX!==null
+};
+const ordinaryActionIds=[...knownActionIds].filter(id=>!Object.hasOwn(stateDependentActions,id));
+const conditionalActionButtons=Object.keys(stateDependentActions).map(action=>[action==='restore'?'returnBlanket':action,action]);
+let renderedDeathState,renderedCommandBlock;
+let lastBunaMood;
+let lastActivity;
+let displayedElapsedSecond=null;
+
+let selected = readSelected(profiles);
+const initialSlot=selected||'evil';
+let {
+  kind,profile,individual,vitals,elapsed,logs,seen,toyPresent,ballX,pochettePresent,blanketPresent,
+  bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,itemAttachment,eventMemory,highlights,finalScene
+}=readProfileSnapshot(readSave(initialSlot),initialSlot);
+let lastResult=readLastResult(profiles);
+if(!lastResult&&selected&&vitals.dead){
+  lastResult={originalKind:selected,save:readSave(selected)};
+  writeLastResult(lastResult);
+}
+let viewingPreviousResult=false;
+const renderBalanceValues=createBalanceValuesView(document,()=>({emotions,despair,toilet}));
+let paused = false;
+let speed = 1;
+let night = readRoomNight();
+let t = 0;
+let stateTime = 0;
+let current = 0;
+let x = 615;
+let y = 445;
+let attention = 0;
+let last = performance.now();
+let frameQueued=false;
+let speechClock=0;
+let speechUntil=0;
+let speechProtectedUntil=0;
+let pendingSpeech=null;
+let speechFace=null;
+let speechIsRedCry=false;
+let speechIsLimbLoss=false;
+let lastBunaUtterance='';
+let lastReply=null;
+let recentUtterances=[];
+let saveClock = 0;
+let pendingPickup=null;
+
+function makeStates(){
+  const result=createBehaviorStates(kind,profile);
+  const start=initialCharacterPosition(characterDimensions(profile.baby,kind,null,profile.spriteScale).width);
+  Object.assign(result[0],{tx:start.x,ty:start.y});
+  behaviorIndex=Object.fromEntries(result.map(({key},index)=>[key,index]));
+  return result;
+}
+let states=makeStates();
+let reliefMemory=createReliefMemory();
+let distanceMode='neutral';
+let threatObservedInEpisode=false;
+let lastIdleObservation=null;
+let afterglow=null;
+let pendingFutonSleepSpeech=null;
+let poisonSpeechUntil=0;
+let reaction=null;
+const reactionLogEntries=new WeakMap();
+let pendingLossReport=null;
+let toiletTrip=null;
+let toiletReminderUntil=0;
+let toiletProtestPending=false;
+let toiletMeal=null;
+let deathAge=0;
+// Death is latched immediately; only its visual transition waits for the final impact.
+let lethalImpact=null;
+let lastLivingPose=null;
+let nextHungerAt=0;
+let nextSongAt=0;
+const scoldedPrideUntil=new Map();
+let nextToiletHelpCueAt=0;
+let showingBunaToiletDistress=false;
+function showResults(){
+  viewingPreviousResult=false;
+  deathPresentation.hideSpeech();
+  $('game-main').inert=true;
+  const scene=finalScene||{x,y,night:false,crumbsEaten:false};
+  renderEndScreen({
+    profile,individual,elapsed,emotions,vitals,actionCounts,highlights,logs,kind,originalKind:selected||kind,
+    finalScene:scene,toyPresent,pochettePresent,blanketPresent,bedOffset,ballX,toiletMarks:toilet.marks
+  },stamp);
+}
+function openPreviousResult(){
+  if(!lastResult)return;
+  if(hasCurrentIndividual()&&vitals.dead){resumeCurrentGame();return;}
+  persist();
+  const snapshot=readProfileSnapshot(lastResult.save,lastResult.originalKind);
+  const origin=createBehaviorStates(snapshot.kind,snapshot.profile)[0];
+  viewingPreviousResult=true;
+  setFrontScreen('game');
+  $('picker').hidden=true;
+  $('game-main').inert=true;
+  renderEndScreen({...snapshot,originalKind:lastResult.originalKind,previousResult:true,
+    finalScene:snapshot.finalScene||{x:origin.tx,y:origin.ty,night:false,crumbsEaten:false,pose:'collapsed'},
+    toiletMarks:snapshot.toilet.marks},stamp);
+}
+function captureFinalScene(x,y){
+  return {x,y,night,crumbsEaten:crumbsEaten(),pose:kind==='buna'&&lastLivingPose==='supine'?'supine':'collapsed'};
+}
+function crumbsEaten(){
+  const crumbKey=kind==='red'?'wash':'crumb';
+  return states[current].key===crumbKey&&stateTime>=6;
+}
+function finishRun(){
+  // Lethal state has already been latched by vital-state; never schedule another reaction.
+  presentPendingLossReport();
+  elapsed=vitals.diedAt;
+  observationBook.unlock('death.'+vitals.cause);
+  lethalImpact=null;
+  reaction=null;
+  afterglow=null;
+  toiletTrip=null;
+  toiletProtestPending=false;
+  toiletMeal=null;
+  attention=0;
+  deathAge=0;
+  clearSpeechTiming();
+  finalScene??=captureFinalScene(x,y);
+  deathPresentation.showDeath(false,kind);
+  presentActivity(deathCauseInfo(vitals.cause).log);
+  actionUI();
+}
+function restoreEndedRun(){
+  lethalImpact=null;
+  deathAge=vitalLimits.deathDisplaySeconds;
+  reaction=null;afterglow=null;attention=0;
+  deathPresentation.showDeath(true);
+  showActivity(deathCauseInfo(vitals.cause).log);
+  showResults();
+  actionUI();
+}
+function vitalUI(){
+  const {damage,percent:hungerPercent,label,hunger}=subjectVitalLabels(vitals);
+  setText('body-damage',damage);
+  setText('hunger-status',hunger);
+  setText('compact-damage',damage);
+  setText('compact-hunger',hungerPercent+(label==='衰弱'?'（衰弱）':''));
+  renderBalanceValues();
+}
+function weakenedByHunger(){
+  // Hunger still accumulates in despair, but its weakness behavior takes over only after recovery.
+  return !despair.active&&isHungerWeakened(vitals.hunger);
+}
+function describeReducedActivity(fallback,mood,recordEntry){
+  const text=reducedReactionText(reaction?.action,fallback);
+  if(recordEntry)presentActivity(text);
+  else showActivity(text);
+  setText('mood',reaction?text:mood);
+}
+function describeHungerWeakness(recordEntry=false){
+  describeReducedActivity(hungerWeakness.text,'空腹で力が出ない。',recordEntry);
+}
+function presentHungerWeakness(recordEntry=false){
+  describeHungerWeakness(recordEntry);
+  speak();
+}
+function startHungerMoment(){
+  if(vitals.dead||weakenedByHunger()||despair.active||paused||reaction||afterglow||t<nextHungerAt)return false;
+  const step=hungerMoment(vitals.hunger);
+  if(!step)return false;
+  afterglow={action:'hunger',steps:[step],index:0,age:0};
+  nextHungerAt=t+25;
+  stateTime=0;
+  showAfterglowStep();
+  return true;
+}
+function chooseReply(items){
+  const candidates=items.map(item=>({...item,text:characterVoice(item.text,kind,item.tone,individual)}));
+  const {text,tone,reason}=chooseWeighted(candidates,Math.random,recentUtterances);
+  const replyTone=tone||'neutral';
+  recentUtterances=[...recentUtterances,text].slice(-4);
+  lastReply={text,tone:replyTone,reason,face:dialogueFace(replyTone,emotions,'neutral',{kind,text})};
+  return lastReply;
+}
+function careReply(base,action,phase,scene,remembered){
+  const canRelieve=!remembered&&reliefMemory.threatened&&reliefMemory.cooldown<=0&&emotions.fear<25&&emotions.hate<35&&emotions.satisfaction>=45;
+  const reply=chooseReply(careReplyCandidates({base,action,phase,kind,emotions,baby:profile.baby,individual,canRelieve,remembered,scene}));
+  if(reply.tone==='relieved'){
+    reliefMemory.threatened=false;
+    reliefMemory.cooldown=60;
+    reliefMemory.until=t+12;
+    recordRunHighlight('relieved');
+  }
+  return reply;
+}
+function changeEmotions(action,count,lossScale=1){
+  Object.assign(emotions,actionEmotionValues(emotions,action,count,kind,individual,lossScale));
+}
+function despairReply(action){
+  const lines=careIds.includes(action)?despairCareLines(action):despairLines(profile.baby);
+  return chooseReply(lines.map(text=>({text,tone:'despair',weight:1})));
+}
+const despairActivity='伏せたまま、涙目でかすかに笑い、力なく声を漏らしている。';
+const despairMood='反発する気力も失い、全てを諦めている。';
+function presentDespair(recordEntry=false){
+  if(bunaToiletDistressed()){waitForToiletHelp(0,true);return;}
+  describeReducedActivity(despairActivity,despairMood,recordEntry);
+  speak(despairReply(),4,{tone:'despair'});
+}
+function isPoisonImmobile(){
+  return poisonStage(vitals,elapsed)===3;
+}
+function advanceDespair(d,followUpAction){
+  if(isPoisonImmobile())return;
+  if(paused||vitals.dead||isEatingToiletMark())return;
+  const event=advanceDespairState(despair,emotions,d,followUpAction);
+  updateNannareDancePlan(despair,kind,vitals.missingLimbs);
+  const urgentToilet=bunaToiletUrgent();
+  if(event&&!toiletTrip?.rough&&!urgentToilet&&!limbLossSpeechActive())clearSpeechTiming();
+  if(event==='entered'){
+    lastIdleObservation=null;
+    afterglow=null;
+    if(!toiletTrip?.rough&&!(urgentToilet&&toiletTrip?.assisted))toiletTrip=null;
+    toiletProtestPending=false;
+    toiletMeal=null;
+    scheduleDespairMeal(toilet,elapsed);
+    attention=0;
+    stateTime=0;
+    recordRunHighlight('despair');
+    if(urgentToilet)record('反発する気力を失い、絶望した。');
+    else if(toiletTrip?.rough)record(despairActivity);
+    else presentDespair(true);
+  }else if(event==='recovered'){
+    if(!canEatToiletMarkFromHunger(vitals.hunger))toiletMeal=null;
+    toilet.despairMealReadyAt=null;
+    recordRunHighlight('recovered');
+    if(toiletTrip?.rough||urgentToilet)return;
+    if(weakenedByHunger()){
+      if(!toiletMeal)presentHungerWeakness();
+      return;
+    }
+    const step=despairRecoveryMoment(kind,individual);
+    afterglow={action:'recovered',until:t+step.duration,steps:[step],index:0,age:0};
+    stateTime=0;
+    attention=0;
+    distanceMode=currentDistanceBehavior().mode;
+    showAfterglowStep();
+  }
+}
+function startToiletMeal(){
+  const ready=despair.active?isDespairMealReady(toilet,elapsed):canEatToiletMarkFromHunger(vitals.hunger);
+  if(!ready||limbLossSpeechActive()||!hasToiletMarks(toilet))return false;
+  const mark=nearestToiletMark(toilet,x,y);
+  if(!mark)return false;
+  const {spot,slot,point}=mark;
+  toiletMeal={spot,slot,target:toiletMealPosition(point,profile.baby,kind,profile.spriteScale),eatUntil:null};
+  stateTime=0;
+  showActivity('伏せたまま、ヤンパァの方へゆっくり体を寄せている。');
+  return true;
+}
+function advanceToiletMeal(seconds){
+  if(!toiletMeal)return startToiletMeal();
+  const {target,eatUntil}=toiletMeal;
+  if(eatUntil!==null){
+    if(speechClock+1e-9<eatUntil)return true;
+    const mark=toiletMeal;
+    toiletMeal=null;
+    if(!finishToiletMeal(toilet,mark))return false;
+    if(despair.active){
+      scheduleDespairMeal(toilet,elapsed);
+      recordRunHighlight('despairMeal');
+    }
+    observationBook.unlock(despair.active?'waste.despairMeal':'waste.hungerMeal');
+    if(applyToiletMeal(vitals,elapsed))finishRun();
+    else{
+      presentActivity('ヤンパァを食べ終え、空腹が和らいだが、身体ダメージを受けた。');
+    }
+    return true;
+  }
+  const frame=approachToiletMeal(target,x,y,seconds);
+  ({x,y}=frame);
+  if(frame.arrived){
+    clearSpeechTiming();
+    showActivity(despair.active?'表情を変えずに、ヤンパァを食べている。':'ヤンパァを食べている。');
+    const buna=kind==='buna';
+    speak(buna?'ブニャ……ブニャ……':'クサウマ……クサウマ……',toiletMealTiming.chew,{
+      tone:despair.active?'despair':'hunger',faceOverride:'despair',literal:buna,eatingToiletMark:true
+    });
+    toiletMeal.eatUntil=speechUntil;
+  }
+  return true;
+}
+function advanceReducedActivity(seconds,weakened){
+  if(advanceToiletMeal(seconds))return;
+  if(weakened)attention=Math.max(0,attention-seconds);
+  stateTime+=seconds;
+  const interval=weakened?hungerWeakness.interval:8;
+  if(stateTime>=interval){
+    stateTime=0;
+    if(weakened)presentHungerWeakness();
+    else presentDespair();
+  }
+}
+function advanceItemMemory(d){
+  if(paused)return;
+  if(toyPresent)itemAttachment.kumacha=Math.min(86400,itemAttachment.kumacha+d);
+  if(pochettePresent)itemAttachment.pochette=Math.min(86400,itemAttachment.pochette+d);
+  reliefMemory.cooldown=Math.max(0,reliefMemory.cooldown-d);
+  if(reliefMemory.threatened&&emotions.fear<25){
+    reliefMemory.calmTime+=d;
+    if(reliefMemory.calmTime>30)reliefMemory.threatened=false;
+  }
+}
+function attachmentReplies(action){
+  return attachmentReplyCandidates(action,reaction,profile.baby);
+}
+function startItemMoment(){
+  if(poisonStage(vitals,elapsed)>=2)return false;
+  if(vitals.dead||vitals.hunger>=120||reaction||afterglow||paused||despair.active||emotions.fear>=35||emotions.hate>=45)return false;
+  const plan=idleItemPlan({baby:profile.baby,toyPresent,pochettePresent,night,individual,itemAttachment});
+  const candidates=plan.candidates.filter(({step})=>t>=(scoldedPrideUntil.get(step.type)??0));
+  if(!candidates.length||Math.random()>plan.probability)return false;
+  const choice=chooseWeighted(candidates).step;
+  afterglow={action:'idleItem',steps:[choice],index:0,age:0};
+  stateTime=0;
+  showAfterglowStep();
+  return true;
+}
+function startNannareDance(){
+  if(vitals.dead||paused||reaction||afterglow||despair.active||weakenedByHunger()
+    ||isPoisonImmobile()||toiletTrip||toiletMeal||toiletProtestPending||attention>0
+    ||states[current].key==='sleep')return false;
+  if(speechClock<speechProtectedUntil||limbLossSpeechActive())return false;
+  const step=nannareDanceStep(kind,despair,vitals.missingLimbs);
+  if(!step)return false;
+  despair.nannare.done=true;
+  afterglow={action:'nannare',steps:[step],index:0,age:0};
+  stateTime=0;
+  showAfterglowStep();
+  return true;
+}
+function startSatisfiedSong(){
+  if(t<nextSongAt||vitals.hunger>=120||attention>0||states[current].key==='sleep')return false;
+  if(speechClock<speechProtectedUntil||limbLossSpeechActive())return false;
+  const step=satisfiedSongStep(kind,emotions);
+  if(!step)return false;
+  if(profile.baby&&Math.random()<.5)return false;
+  afterglow={action:'sing',realTime:true,steps:[step],index:0,age:0};
+  nextSongAt=t+40;
+  stateTime=0;
+  showAfterglowStep();
+  return true;
+}
+function settleEmotions(d){
+  if(!reaction&&!toiletTrip?.rough)settledEmotionValues(emotions,d,blanketPresent,toiletDirtEffect(toilet),emotions);
+}
+function nextEmotionalState(){
+  return chooseWeighted(idleStateCandidates(states,{kind,emotions,individual,current,blanketPresent,distanceMode:currentDistanceBehavior().mode,night})).index;
+}
+function actionReply(action,phase){
+  if(despair.active)return despairReply(action);
+  const active=reaction?.action===action?reaction:null;
+  if(action==='ballPlay'){
+    const outcome=active?.ballPlay||ballPlayOutcome(emotions.fear,false);
+    const remembered=active?.memory;
+    const lines=remembered?(phase===0?remembered.lines:remembered.later):ballPlayReplyLines(outcome,phase,kind,individual);
+    return chooseReply(lines.map(text=>({text,tone:outcome.tone,weight:1,reason:remembered?'memory':undefined})));
+  }
+  const scene=itemSceneDialogue(active?.itemScene,kind,individual);
+  const voice=dialogueKind(kind,phase===2&&!scene?null:individual);
+  const base=commandReplyLines(action,phase,voice,scene,attachmentReplies(action),active?.count);
+  if(careIds.includes(action))return careReply(base,action,phase,scene,active?.memory);
+  return chooseReply(adverseReplyCandidates({base,action,phase,kind,emotions,individual,scene}));
+}
+function idleReply(state,wokeUp=false,arriving=false){
+  return chooseReply(idleReplyCandidates(state,kind,profile.baby,individual,wokeUp,arriving));
+}
+function simulationPaused(){
+  return paused || !$('details-scrim').hidden;
+}
+function simulationBlocked(){
+  return frontScreen!=='game'||simulationPaused()||!$('picker').hidden||!$('reset-dialog').hidden;
+}
+function commandsBlocked({allowCareReaction=false}={}){
+  const reactionBlocks=reaction&&!reactionInputReady(reaction)&&!(allowCareReaction&&careIds.includes(reaction.action));
+  return vitals.dead||Boolean(reactionBlocks)||Boolean(toiletTrip)||toiletProtestPending||isFutonWaking()||isEatingToiletMark()||simulationBlocked();
+}
+function isFutonWaking(){return afterglow?.step.type==='futonWake';}
+function isEatingToiletMark(){return toiletMeal?.eatUntil!=null;}
+function incrementActionCount(action){
+  const count=(Number(actionCounts[action])||0)+1;
+  actionCounts[action]=count;
+  return count;
+}
+function canPerformAction(action) {
+  return !commandsBlocked()&&actionAvailable(action);
+}
+function contextualScoldAvailable(){
+  return !vitals.dead&&!isPoisonImmobile()&&!despair.active&&!weakenedByHunger();
+}
+function commandScoldFace(action){
+  if(action==='scold'&&contextualScoldAvailable())return scoldFace(temperamentKeyFor(kind,individual));
+}
+function actionAvailable(action){
+  return Object.hasOwn(stateDependentActions,action)?stateDependentActions[action]():knownActionIds.has(action);
+}
+function renderCommandAvailability(blocked){
+  if(vitals.dead!==renderedDeathState){
+    for(const id of disabledAfterDeath)setDisabled(id,vitals.dead);
+    renderedDeathState=vitals.dead;
+  }
+  setDisabled('light',vitals.dead||isEatingToiletMark());
+  if(blocked!==renderedCommandBlock){
+    for(const id of ordinaryActionIds)setDisabled(id,blocked);
+    renderedCommandBlock=blocked;
+  }
+  for(const [id,action] of conditionalActionButtons)setDisabled(id,blocked||!stateDependentActions[action]());
+}
+function commandStatus(){
+  if(lethalImpact||(vitals.dead&&toiletTrip?.rough))return '衝撃を受けています';
+  if(vitals.dead)return '終了 · リザルトを表示します';
+  if(paused)return '一時停止中';
+  if(isFutonWaking())return '寝起き中';
+  if(toiletTrip?.rough)return 'ポンヨチ(虐)中';
+  if(reaction)return reactionInputReady(reaction)?'反応中 · 続けて操作できます':'反応中 · '+reaction.count+'回目';
+  if(isEatingToiletMark())return 'ヤンパァを食べている';
+  if(despair.active)return '絶望状態 · 操作できます';
+  if(toiletProtestPending)return '反応中';
+  if(toiletTrip)return 'トイレ中';
+  if(afterglow)return '余韻中 · 続けて操作できます';
+  return blanketPresent?'操作を選んでください':'布団を取り上げた状態';
+}
+function actionUI() {
+  if(kind==='buna'){
+    const source=$('mood').textContent||'';
+    if(source!==lastBunaMood?.translated){
+      if(source!==lastBunaMood?.source)lastBunaMood={source,translated:bunaNarration(source)};
+      setText('mood',lastBunaMood.translated);
+    }
+  }
+  vitalUI();
+  const blocked=commandsBlocked();
+  renderCommandAvailability(blocked);
+  const hideAssist=kind!=='buna';
+  setHidden('assistToilet',hideAssist);
+  setHidden('roughToilet',hideAssist);
+  const hints=commandHintContext(blocked);
+  setDisabled('assistToilet',!hints.canAssist);
+  setDisabled('cleanToilet',blocked||!hasToiletMarks(toilet));
+  setText('gift',toyPresent?'ぬいぐるみ所持中':hints.returnToy?'ぬいぐるみを返す':'ぬいぐるみを渡す');
+  setText('toy',actionTitle('toy',toyPresent?'toyTaken':'toyShown'));
+  setText('pochette',pochettePresent?(profile.baby||kind==='buna'?'ポシェットで遊んでいます':'ポシェットを装着しています'):
+    hints.returnPochette?'ポシェットを返す':'ポシェットを渡す');
+  renderCommandHints(hints);
+  setText('interact-status',commandStatus());
+}
+function needsToiletHelp(){
+  return kind==='buna'&&toilet.urge>=toiletUrgeLimit;
+}
+function canCountBunaToiletWait(weakened){
+  return needsToiletHelp()&&!toiletTrip&&!(weakened??weakenedByHunger());
+}
+function toiletHelpAvailable(weakened){
+  return !isPoisonImmobile()&&canCountBunaToiletWait(weakened)&&!limbLossSpeechActive()
+    &&(!despair.active||bunaToiletUrgent());
+}
+function bunaToiletUrgent(){
+  return needsToiletHelp()&&toilet.bunaWait+1e-9>=bunaToiletTiming.warning;
+}
+function canAssistToilet(helpAvailable=toiletHelpAvailable()){
+  return helpAvailable&&!commandsBlocked({allowCareReaction:bunaToiletUrgent()});
+}
+function commandHintContext(blocked=commandsBlocked()){
+  const {dead,damage}=vitals;
+  const weakened=weakenedByHunger();
+  const step=afterglow?.step.type;
+  const assistNeeded=!dead&&toiletHelpAvailable(weakened);
+  const assistRequested=assistNeeded&&(nextToiletHelpCueAt>0||showingBunaToiletDistress);
+  const scoldScene=!reaction&&!toiletTrip&&!toiletProtestPending&&contextualScoldAvailable()
+    ?scoldSceneType(step,distanceMode):null;
+  return {
+    dead,damage,weakened,step,assistRequested,scoldScene,blocked,toilet,despair,toiletMeal,emotions,distanceMode,night,blanketPresent,
+    poisonImmobile:isPoisonImmobile(),
+    assistUrgent:showingBunaToiletDistress,
+    canAssist:canAssistToilet(assistNeeded),
+    returnToy:!toyPresent&&itemSceneFor('gift',actionCounts,toyPresent)==='giftReturn',
+    returnPochette:!pochettePresent&&itemSceneFor('pochette',actionCounts,toyPresent)==='pochetteReturn',
+    reminderActive:speechClock<toiletReminderUntil
+  };
+}
+let visibleRecommendations=[];
+function renderCommandHints(hints){
+  const recommended=recommendCommands(hints);
+  if(recommended.length){
+    if(recommended.includes('scold'))recommended.push('tab-harm');
+    if(recommended.some(id=>id!=='scold'&&id!=='tab-harm'))recommended.push('tab-care');
+  }
+  if(recommended.length===visibleRecommendations.length&&recommended.every((id,index)=>id===visibleRecommendations[index]))return;
+  for(const id of visibleRecommendations){
+    if(recommended.includes(id))continue;
+    $(id).classList.remove('is-recommended');
+    $(id).removeAttribute?.('aria-description');
+  }
+  for(const id of recommended){
+    if(visibleRecommendations.includes(id))continue;
+    $(id).classList.add('is-recommended');
+    $(id).setAttribute('aria-description',id.startsWith('tab-')?'場面に合う操作があります':'今の場面に合う操作');
+  }
+  visibleRecommendations=recommended;
+}
+function bunaToiletDistressed(weakened){
+  return !vitals.dead&&!reaction&&bunaToiletUrgent()&&toiletHelpAvailable(weakened);
+}
+function waitForToiletHelp(seconds,distressed=false){
+  attention=Math.max(0,attention-seconds);
+  if(distressed){
+    afterglow=null;
+    distanceMode='neutral';
+    showActivity('仰向けのまま体をよじり、ポンヨチを求めている。');
+    setText('mood','ヤンパァが出せず、苦しんでいる。');
+    if(!showingBunaToiletDistress){
+      showingBunaToiletDistress=true;
+      clearSpeechTiming();
+      speak('ブ……ブニャァ……！',3,{faceOverride:'hurt',literal:true});
+    }
+    return;
+  }
+  showActivity('そわそわしながら、こちらを見てポンヨチを待っている。');
+  setText('mood','ヤンパァが出そうだ。');
+  if(t>=nextToiletHelpCueAt){
+    nextToiletHelpCueAt=t+8;
+    const face=temperamentKeyFor(kind,individual)==='brazen'?'smug':'plead';
+    speak('ブゥ……',3,{faceOverride:face,literal:true});
+  }
+}
+function assistToilet(){
+  if(!canAssistToilet())return;
+  reaction=null;
+  afterglow=null;
+  nextToiletHelpCueAt=0;
+  startToiletTrip({assisted:true});
+  actionUI();
+}
+function startToiletTrip({assisted=false,protest=false,rough=false}={}){
+  if(kind==='buna'&&!assisted)return;
+  lastIdleObservation=null;
+  toiletTrip=createToiletTrip(toilet,kind,individual,x,y,emotions.hate,{protest,rough});
+  if(toiletTrip.assisted&&toiletTrip.spot)toiletTrip.target=bunaToiletPosition(toiletTrip.target,profile.baby,profile.spriteScale);
+  distanceMode='neutral';
+  attention=0;
+  stateTime=0;
+  clearSpeechTiming();
+  $('speech').classList.remove('show');
+  const action=rough?'ブナを抱き上げ、仰向けにしようとしている。':
+    protest?'こちらを見ながら、わざとペットシートを避けている。':
+    toiletTrip.assisted?'ポンヨチのためにブナを抱き上げた。ペットシートへ移している。':'そわそわしながら、ペットシートの方へ向かっている。';
+  if(assisted&&!rough)presentCommandActivity('assistToilet',undefined,action);
+  else if(rough&&isPoisonImmobile())presentActivity(action);
+  else showActivity(action);
+}
+function advanceRoughToilet(trip,frame){
+  const terminal=isPoisonImmobile();
+  if(frame.arrived&&!frame.pressed){
+    const text='仰向けのブナのお腹の上で、拳を構えた。';
+    if(terminal)presentActivity(text);
+    else showActivity(text);
+  }
+  if(frame.pressed){
+    const action='roughToilet';
+    const count=incrementActionCount(action);
+    const alreadySevere=isSevereDespair(emotions);
+    changeEmotions(action,1);
+    if(frame.deposited){depositToiletMark(toilet,trip,elapsed);observationBook.unlock('waste.rough');}
+    const text='お腹を拳で叩かれ、痛がって鳴いた。'+(frame.deposited?'同時に、ペットシートにヤンパァが出た。':'');
+    clearSpeechTiming();
+    speak('ブニャァッ！',roughToiletTiming.end-roughToiletTiming.contact,{tone:'pain',faceOverride:'hurt',literal:true,impact:true});
+    if(applyVitalAction(vitals,action,{baby:profile.baby,kind,elapsed})){
+      observationBook.unlock('death.'+vitals.cause);
+      finalScene=captureFinalScene(x,y);
+    }
+    if(!vitals.dead&&alreadySevere)advanceDespair(0,action);
+    presentCommandActivity(action,count,text);
+  }
+  if(!frame.finished)return;
+  if(vitals.dead){finishRun();return;}
+  toiletTrip=null;
+  if(terminal){presentActivity(poisonSymptoms[3].text);setText('mood',poisonSymptoms[3].text);}
+  else enter(nextEmotionalState());
+}
+function advanceToiletTrip(seconds){
+  const trip=toiletTrip;
+  const frame=advanceToiletTripMotion(trip,seconds);
+  ({x,y}=frame);
+  if(trip.rough){advanceRoughToilet(trip,frame);return;}
+  if(frame.arrived&&trip.assisted&&!frame.deposited){
+    showActivity('仰向けのブナのお腹を、手のひらでそっと押している。');
+    setText('mood','ポンヨチをしてもらっている。');
+  }
+  if(frame.deposited){
+    depositToiletMark(toilet,trip,elapsed);
+    const highlight=trip.protest?'toiletProtest':trip.assisted?'assistedToilet':trip.spot==='sheet'?'toiletSuccess':'toiletMiss';
+    recordRunHighlight(highlight);
+    const text=trip.protest?'抗議するように、わざと床にヤンパァをした。':
+      trip.assisted?'ポンヨチをしてもらい、ペットシートにヤンパァをした。':
+      trip.spot==='sheet'?'ペットシートにヤンパァをした。':'ペットシートを外し、床にヤンパァをした。';
+    if(trip.brazen&&!despair.active)speak(trip.assisted?'ブニャッ！':'ヤンパァ！',2.5,{face:'smug',literal:true});
+    if(trip.assisted)presentCommandActivity('assistToilet',incrementActionCount('assistToilet'),text);
+    else presentActivity(text);
+  }
+  if(frame.finished){
+    toiletTrip=null;
+    if(trip.spot==='floor')presentToiletAfterglow(trip.protest?'toiletProtest':'toiletMiss',trip.brazen);
+    else enter(nextEmotionalState());
+  }
+}
+function presentToiletAfterglow(action,brazen){
+  const buna=kind==='buna';
+  const step=toiletAfterglowStep(action,brazen,profile.baby,buna);
+  afterglow={action,realTime:true,steps:[step],index:0,age:0};
+  if(action==='dirtySheet'){
+    clearSpeechTiming();
+    afterglow.onComplete=buna?()=>waitForToiletHelp(0):startToiletTrip;
+  }
+  showAfterglowStep();
+}
+function presentToiletReminder(){
+  stateTime=0;
+  toiletReminderUntil=speechClock+6;
+  const buna=kind==='buna';
+  const brazen=temperamentKeyFor(kind,individual)==='brazen';
+  const text=brazen?'トイレの汚れを見て、こちらに掃除を要求している。':'トイレの汚れを見て、そっと離れた。';
+  const line=buna?(brazen?'ブニャッ！ ブニャッ！':'ブ……ブニャ……？'):
+    (brazen?'ヤンパァ、カタヅケル、ギム！':'ヤンパァ、キレイキレイ、オネシマ……');
+  setText('mood',brazen?'掃除を要求している。':'汚れを気にしている。');
+  speak(line,3,{tone:brazen?'angry':'plead',literal:buna});
+  presentActivity(text);
+}
+function cleanToilet(){
+  if(commandsBlocked()||!hasToiletMarks(toilet))return;
+  const {action,text:cleanupText}=toiletCleanupFor(toilet);
+  const count=incrementActionCount(action);
+  let text=cleanupText;
+  clearToiletMarks(toilet);
+  toiletReminderUntil=0;
+  toiletMeal=null;
+  if(isToiletScoldContext(afterglow?.action))afterglow=null;
+  if(!isPoisonImmobile()&&!despair.active&&!weakenedByHunger()&&!limbLossSpeechActive()){
+    if(afterglow?.action==='dirtySheet')afterglow.age=0;
+    clearSpeechTiming();
+    const buna=kind==='buna';
+    const brazen=temperamentKeyFor(kind,individual)==='brazen';
+    const line=buna?(brazen?'ブニャーッ！':'ブニャ♪'):(brazen?'キレイキレイ、トーゼン！':'キレイキレイ、アリガト！');
+    stateTime=0;
+    text+=brazen?'きれいになったのを見て、得意そうな顔をした。':'きれいになったのを見て、ほっとしたようだ。';
+    setText('mood',brazen?'きれいで当然だと思っているようだ。':'きれいになって安心したようだ。');
+    speak(line,3,{face:brazen?'smug':'smile',literal:buna});
+  }
+  recordRunHighlight('toiletCleanup');
+  presentCommandActivity(action,count,text);
+  actionUI();
+}
+const commandLogNotes={
+  timidity:'撫でてもらうと分かっても、手が近づくと身構えてしまう。',
+  appetite:'まだ食べ足りず、おかわりが欲しくなった。',
+  recovery:'さっきまで怖かったが、今は大丈夫そうだと感じて、ほっとした。'
+};
+function speakCommandReply(seconds){
+  if(limbLossSpeechActive())return;
+  const {action,phase,lossScale}=reaction;
+  speak(weakenedByHunger()?undefined:actionReply(action,phase),seconds,{faceOverride:commandScoldFace(action)});
+  const entry=reactionLogEntries.get(reaction);
+  const note=lossScale>1?'大事にしていたものがなくなり、こたえた。':commandLogNotes[lastReply?.reason];
+  // The active reaction owns this entry; the full timeline no longer evicts it.
+  if(note&&entry&&!entry.note){
+    entry.note=note;
+    journalView.renderLogText(entry);
+    if(lossScale>1&&!despair.active&&!weakenedByHunger()&&!isPoisonImmobile())observationBook.unlock('reaction.attachmentLoss');
+  }
+}
+function applyProfileFormChange({deferReport=false}={}){
+  if(!selected||kind===profileFormKind(selected,vitals))return;
+  ({kind,profile,individual}=resolveProfileForm(selected,vitals,individual));
+  observationBook.observeIndividual(kind,selected);
+  const previousNames=new Map(states.map(state=>[state.key,state.observationName]));
+  const currentKey=states[current].key;
+  states=makeStates();
+  current=behaviorIndex[currentKey]??0;
+  for(const state of states){
+    if(state.observationName!==previousNames.get(state.key))seen.delete(state.key);
+  }
+  lastIdleObservation=null;
+  // The current command still uses its opening reply to describe the reaction.
+  recentUtterances=[];
+  updateProfile();
+  recordRunHighlight('becameBuna');
+  const text=profile.originalName+'が手足、耳、尻尾をすべて失い、ブナになった。';
+  if(!deferReport)presentActivity(text);
+  return text;
+}
+
+function currentCharacterDimensions(pose=null){
+  return characterDimensions(profile.baby,kind,pose,profile.spriteScale);
+}
+function characterMotionContext(pose=null){
+  return {x,y,kind,pose,...currentCharacterDimensions(pose),view:sceneViewport(canvas.width,canvas.height),canvasWidth:canvas.width};
+}
+function applyCommandItems(action){
+  if(action==='pochette'){
+    pochettePresent=true;
+    if(!actionCounts.pochette)recordRunHighlight('pochetteGift');
+  }
+  if(action==='takePochette')pochettePresent=false;
+  if(action==='restore')blanketPresent=true;
+  if(action==='gift'){
+    toyPresent=true;
+    if(!actionCounts.gift)recordRunHighlight('bearGift');
+  }
+  if(action==='toy')toyPresent=false;
+  if(action==='blanket')blanketPresent=false;
+}
+function reactWhilePoisoned(command,action,poisonedFeed,itemScene){
+  const {text,lines}=immobileCommandResponses[action];
+  applyCommandItems(action);
+  if(action==='shift')bedOffset=bedOffset>0?-65:65;
+  if(action==='treat')applyVitalAction(vitals,action,{baby:profile.baby,kind});
+  const ballMotion=action==='ballPlay'?createBallMotion({...characterMotionContext(),action,ballX}):null;
+  if(ballMotion)ballX=ballMotion.end;
+  const count=incrementActionCount(command);
+  reaction={action,age:0,phase:0,count,poisonImmobile:true,poisonedFeed,ballMotion,face:'hurt',...(itemScene?{itemScene}:{})};
+  attention=0;
+  afterglow=null;
+  clearSpeechTiming();
+  speakFinalPoison(3,lines);
+  presentCommandActivity(command,count,text,itemScene);
+  persist();
+  actionUI();
+}
+function interfere(command){
+  if(!canPerformAction(command))return;
+  rememberScoldedPride(reaction);
+  const terminal=isPoisonImmobile();
+  const poisonedFeed=command==='poisonFeed';
+  const action=poisonedFeed?'feed':command;
+  const itemScene=itemSceneFor(action,actionCounts,toyPresent);
+  nextToiletHelpCueAt=0;
+  pendingFutonSleepSpeech=null;
+  lastIdleObservation=null;
+  toiletMeal=null;
+  if(terminal&&immobileCommandResponses[action]){
+    reactWhilePoisoned(command,action,poisonedFeed,itemScene);
+    return;
+  }
+  if(action==='roughToilet'){
+    afterglow=null;
+    startToiletTrip({assisted:true,rough:true});
+    actionUI();
+    return;
+  }
+  const scoldResponse=action==='scold'&&contextualScoldAvailable()
+    ?scoldReactionFor(afterglow?.step.type,distanceMode,kind,individual):null;
+  const hitAt=attackTiming[action]?.contact;
+  if(hitAt!==undefined)persist();
+  clearSpeechTiming();
+  afterglow=null;
+  const remembered=despair.active||action==='ballPlay'&&emotions.fear>=60?null:
+    recallEvent(eventMemory,action,kind,profile.baby,individual,itemScene);
+  const feeding=action==='feed'?createFeedingApproach({fear:emotions.fear,remembered:Boolean(remembered),low:despair.active||weakenedByHunger()||poisonStage(vitals,elapsed)>=2,individual}):null;
+  const ballPlay=action==='ballPlay'?ballPlayOutcome(despair.active||weakenedByHunger()?100:emotions.fear,Boolean(remembered)):null;
+  const ballMotion=action==='ballPlay'||action==='ballHit'?createBallMotion({
+    ...characterMotionContext(),action,ballX,low:kind==='buna'||despair.active||weakenedByHunger()
+  }):null;
+  if(ballMotion)ballX=ballMotion.end;
+  rememberEvent(eventMemory,action,individual);
+  const lossScale=lossAttachmentScale(action,itemAttachment,toyPresent,pochettePresent,individual);
+  applyCommandItems(action);
+  const count=incrementActionCount(command);
+  const bracesForClap=action==='clap'&&repeatStreak.action==='clap'
+    &&elapsed-repeatStreak.lastAt<=clapTiming.recognitionWindow
+    &&!despair.active&&!weakenedByHunger();
+  repeatStreak=nextRepeatStreak(repeatStreak,action,elapsed);
+  const alreadySevere=isSevereDespair(emotions);
+  if(ballPlay){
+    emotions.satisfaction=Math.min(100,emotions.satisfaction+ballPlay.satisfaction);
+    emotions.hate=Math.max(0,emotions.hate-ballPlay.hateRelief);
+    emotions.fear=Math.max(0,emotions.fear-ballPlay.fearRelief);
+  }else changeEmotions(action,repeatStreak.count,lossScale);
+  const hitContext={baby:profile.baby,despairActive:despair.active,kind};
+  if(hitAt===undefined&&action!=='feed'){
+    const oldDamage=vitals.damage;
+    applyVitalAction(vitals,action,hitContext);
+    toilet.urge=addToiletUrge(toilet.urge,action);
+    if(action==='treat'&&oldDamage>vitals.damage)emotions.hate=hateAfterTreatment(emotions.hate,oldDamage-vitals.damage);
+  }
+  const kickPose=despair.active||weakenedByHunger()?'collapsed':kind==='buna'?'rise':'open';
+  const kickFlight=action==='kick'?createKickFlight(characterMotionContext(kickPose)):null;
+  const pushed=attackTiming[action]?.distance??(action==='shoo'?-42:null);
+  const displacement=pushed!==null?createCommandDisplacement(characterMotionContext(),pushed):
+    remembered?.key==='hand'?createCommandDisplacement(characterMotionContext(),-14,-8):
+    action==='ignore'?createCommandDisplacement(characterMotionContext(),0,20):null;
+  if(!careIds.includes(action)&&emotions.fear>=35){reliefMemory.threatened=true;reliefMemory.calmTime=0;}
+  reaction={
+    ...(feeding?{feeding}:{}),
+    ...(poisonedFeed?{poisonedFeed}:{}),
+    ...(kickFlight?{kickFlight}:{}),
+    ...(displacement?{displacement}:{}),
+    ...(hitAt===undefined?{}:{
+      pendingHit:{...hitContext,at:hitAt,alreadySevere},
+      realTime:vitals.damage+physicalActionDamage(action,hitContext)>=vitalLimits.damage
+    }),
+    ...(ballMotion?{ballMotion,ballPlay}:{}),
+    ...(remembered?{memory:remembered}:{}),
+    ...(itemScene?{itemScene}:{}),
+    ...(scoldResponse?{scoldResponse}:{}),
+    ...(bracesForClap?{bracesForClap}:{}),
+    ...(despair.active?{startedInDespair:true}:{}),
+    action,
+    age:0,
+    phase:0,
+    count,
+    lossScale,
+    face:extraActions[action]?.startFace||(action==='tease'||action==='restore'?'smile':'surprise'),
+    originX:x,
+    originY:y,
+    bedFrom:bedOffset,
+    bedTo:bedOffset>0?-65:65
+  };
+  attention=0;
+  const openingText=ballPlay?(remembered?.first||ballPlay.first):
+    (scoldResponse?.text??remembered?.first??itemSceneDialogue(itemScene)?.openingText??reactionOpeningText(action));
+  const actionText=feeding?feedingApproachText(reaction):
+    bracesForClap?'近づく両手に気づき、音がする前に身を縮めた。':
+    commandWindupText[action]??(weakenedByHunger()||despair.active
+      ?reducedReactionText(action,weakenedByHunger()?hungerWeakness.text:'伏せたまま、力なく反応している。')
+      :openingText);
+  reactionLogEntries.set(reaction,presentCommandActivity(command,count,actionText,itemScene));
+  if(!terminal&&!despair.active&&!weakenedByHunger()){
+    if(action==='ballPlay'&&remembered?.key==='ball')observationBook.unlock('reaction.ballMemory');
+    if(action==='pet'&&remembered?.key==='hand')observationBook.unlock('reaction.handMemory');
+    if(bracesForClap)observationBook.unlock('reaction.clapAnticipation');
+  }
+  if(!terminal){
+    if(scoldResponse)speak(scoldResponse.line,defaultOpeningDuration,{faceOverride:scoldResponse.face});
+    else if(bracesForClap)speakClapAnticipation(defaultOpeningDuration);
+    else speakCommandReply(defaultOpeningDuration);
+  }
+  persist();
+  actionUI();
+}
+function feedingApproachText(r){
+  const {style}=r.feeding;
+  if(style==='crawl')return '低い姿勢のまま、餌皿へゆっくり近づいている。';
+  if(style==='cautious')return (r.memory?'以前の出来事を思い出し、':'')
+    +'こちらの様子を確かめながら、餌皿へ近づいている。';
+  return kind==='buna'?'腹を床につけたまま、餌皿へすばやく近づいている。':'餌皿へ小走りで近づいている。';
+}
+function speakClapAnticipation(seconds,afterSound=false){
+  const {lines,tone,face}=clapAnticipationReply(emotions,kind,individual,afterSound);
+  const reply=lines.length===1?lines[0]:chooseReply(lines.map(text=>({text,tone,weight:1})));
+  speak(reply,seconds,{tone,faceOverride:face});
+}
+function presentReactionActivity(r) {
+  if(weakenedByHunger()&&r.action!=='feed'){describeHungerWeakness(true);return;}
+  if(despair.active){presentActivity(r.action==='feed'?'伏せたまま、少しずつ食べている。':reducedReactionText(r.action,despairActivity));return;}
+  if(r.action==='gift')observationBook.unlock('item.cuddle');
+  if(r.bracesForClap){
+    presentActivity('身を縮めたまま、次の音を警戒して手元を見ている。',undefined,true);
+    setText('mood','さっきの音を覚えていて、警戒している。');
+    return;
+  }
+  const {tone='neutral',reason}=lastReply||{};
+  const description = r.action!=='feed'&&r.memory&&tone==='cautious'?{text:r.memory.second,mood:'以前の出来事を覚えており、まだ手放しでは喜べない。'}:
+    r.ballPlay?{text:r.ballPlay.second}:reactionDescription(r.action,tone,kind,profile.baby,r.face,reason);
+  presentActivity(description.text,undefined,true);
+  setText('mood',description.mood??$('action').textContent);
+}
+function presentCommandContact(r){
+  const description=isPoisonImmobile()&&attackTiming[r.action]
+    ?'衝撃を受け、苦しそうに声を漏らした。':r.bracesForClap?'身を縮めたまま、手が合わさる音にびくっとした。':reactionOpeningText(r.action);
+  const text=showActivity(description);
+  const entry=reactionLogEntries.get(r);
+  if(entry){
+    entry.text=commandLogText(r.action,r.count,text,r.itemScene);
+    journalView.renderLogText(entry);
+  }
+  return text;
+}
+function presentPendingLossReport(){
+  if(!pendingLossReport)return;
+  const {entry,text,entryText,formEntry}=pendingLossReport;
+  pendingLossReport=null;
+  if(entry){
+    entry.text=entryText;
+    journalView.renderLogText(entry);
+  }
+  showActivity(text);
+  if(formEntry){
+    presentActivity(formEntry.text);
+  }else persist();
+}
+function applyReactionImpact(r){
+  const hit=r.pendingHit;
+  r.pendingHit=null;
+  const previouslyMissing=vitals.missingLimbs||0;
+  const fatal=applyVitalAction(vitals,r.action,{...hit,elapsed});
+  const newlyMissing=(vitals.missingLimbs||0)&~previouslyMissing;
+  const contactText=presentCommandContact(r);
+  if(!previouslyMissing&&newlyMissing)recordRunHighlight('firstLoss');
+  const formText=applyProfileFormChange({deferReport:true});
+  if(newlyMissing){
+    if(!formText)updateProfile();
+    r.newlyMissing=newlyMissing;
+    const text=contactText+limbLossDescription(newlyMissing);
+    pendingLossReport={entry:reactionLogEntries.get(r),text,entryText:commandLogText(r.action,r.count,text,r.itemScene),
+      at:attackTiming[r.action].motionEnd??attackTiming[r.action].travelEnd,
+      formEntry:formText?{time:elapsed,text:formText}:null};
+  }
+  if(fatal){
+    observationBook.unlock('death.'+vitals.cause);
+    lethalImpact=createLethalImpact(r.action,{
+      x:r.originX,y:r.originY,despairActive:hit.despairActive||weakenedByHunger(),kickFlight:r.kickFlight,ballMotion:r.ballMotion,displacement:r.displacement
+    });
+    const landing=attackMotionFrame({...lethalImpact,age:lethalImpact.duration},true);
+    // Save the landing frame even if the player leaves during the animation.
+    finalScene=captureFinalScene(landing.x,landing.y??y);
+    reaction=null;afterglow=null;attention=0;
+    clearSpeechTiming();
+    $('speech').classList.remove('show');
+  }else{
+    if(hit.alreadySevere)advanceDespair(0,r.action);
+  }
+  persist();
+  if(fatal)advanceEndSequence(r.age);
+  return fatal;
+}
+function finishPoisonReaction(){
+  reaction=null;
+  setText('mood',poisonSymptoms[3].text);
+}
+function advanceReaction(d){
+  if(!reaction)return;
+  const r=reaction;
+  const previousAge=r.age;
+  const terminal=isPoisonImmobile();
+  r.age+=d;
+  if(r.poisonImmobile){
+    if(r.age>=3)finishPoisonReaction();
+    return;
+  }
+  if(r.pendingHit&&r.age+1e-9>=r.pendingHit.at){
+    if(applyReactionImpact(r))return;
+    if(terminal){
+      clearSpeechTiming();
+      if(!r.newlyMissing)speakFinalPoison();
+    }
+  }
+  const timing=attackTiming[r.action];
+  if(terminal&&timing){
+    ({x,y}=attackMotionFrame(r));
+    const {motionEnd,travelEnd}=timing;
+    if(pendingLossReport&&r.age+1e-9>=pendingLossReport.at){
+      presentPendingLossReport();
+      speak(limbLossLine(r.newlyMissing,temperamentKeyFor(kind,individual)),4,{tone:'sad',limbLoss:true});
+    }
+    if(r.age>=Math.max(3,motionEnd??travelEnd))finishPoisonReaction();
+    return;
+  }
+  if(r.action==='clap'&&previousAge<clapTiming.contact&&r.age>=clapTiming.contact)presentCommandContact(r);
+  const weakened=weakenedByHunger();
+  const canMove=!weakened&&!terminal;
+  const celebrating=afterglow?.action==='recovered'&&t<afterglow.until;
+  if(canMove&&r.memory?.key==='hand'&&r.phase===0){
+    const recoil=Math.min(r.age/.7,1);
+    x=r.originX+(r.displacement?.x??-14)*recoil;
+    y=r.originY+(r.displacement?.y??-8)*recoil;
+  }
+  if(r.action==='shift'){
+    bedOffset=r.bedFrom+(r.bedTo-r.bedFrom)*Math.min(r.age/1.2, 1);
+    if(canMove&&r.age>2.3)x+=(485+bedOffset-x)*Math.min(d*.7, 1);
+  }
+  if(canMove&&r.action==='ignore'&&r.age<2.3)y=r.originY+Math.min(r.age/2.3, 1)*(r.displacement?.y??20);
+  if(canMove&&r.action==='shoo')x=r.originX+Math.min(r.age/commandInputDelays.shoo, 1)*(r.displacement?.x??-42);
+  if(r.action==='feed'){
+    const frame=feedingFrame(r);
+    const progress=frame.progress;
+    x=r.originX+(feedingBowl.x+85-r.originX)*progress;
+    y=r.originY+(feedingBowl.y+20-r.originY)*progress;
+    if(!frame.approaching&&!r.fed){
+      r.fed=true;
+      applyVitalAction(vitals,'feed',{baby:profile.baby,despairActive:despair.active,kind});
+      if(r.poisonedFeed)startPoisonCountdown(vitals,elapsed);
+      toilet.urge=addToiletUrge(toilet.urge,'feed');
+      clearSpeechTiming();
+      persist();
+    }
+  }
+  if(timing)({x,y}=attackMotionFrame(r));
+  if(r.displacement&&!timing)({x,y}=boundedCommandFrame(x,y,r.displacement));
+  if(!weakened&&r.ballPlay?.chases){
+    const progress=Math.min(r.age/1.18,1);
+    x=r.originX+(r.ballMotion.turn-r.originX)*.75*progress;
+    y=r.originY+(ballFloorY-2*ballRadius-16-r.originY)*progress;
+  }
+  const openingDuration=r.feeding?.arrival??timing?.motionEnd??defaultOpeningDuration;
+  if(r.age>=openingDuration&&r.phase===0){
+    r.phase=1;
+    if(!weakened&&r.ballPlay?.chases)recordRunHighlight('ballChase');
+    if(r.ballPlay&&r.memory?.key==='ball')recordRunHighlight('ballMemory');
+    if(r.ballPlay?.tone!=='afraid')softenEventMemory(eventMemory,r.action);
+    if(r.newlyMissing)speak(limbLossLine(r.newlyMissing,temperamentKeyFor(kind,individual)),4,{tone:'sad',limbLoss:true});
+    if(!celebrating&&!r.scoldResponse){
+      if(!r.newlyMissing){
+        if(r.bracesForClap&&!weakened&&!despair.active)speakClapAnticipation(5,true);
+        else speakCommandReply(5);
+      }
+      presentReactionActivity(r);
+    }
+  }
+  if(r.age>=5&&r.phase===1&&!careIds.includes(r.action)){
+    r.phase=2;
+    if(!celebrating&&!r.scoldResponse&&(!r.bracesForClap||weakened||despair.active)){
+      speakCommandReply(4);
+      presentReactionActivity(r);
+    }
+  }
+  const mealEnd=r.feeding?r.feeding.arrival+feedingEatSeconds:0;
+  if(previousAge<mealEnd&&r.age>=mealEnd){
+    if(r.poisonedFeed)presentActivity('ちいコロリを食べ終えた。');
+    else showActivity('餌を食べ終えた。');
+  }
+  if(r.age>=Math.max(8+(r.lossScale-1)*5,mealEnd)){
+    reaction=null;
+    startAfterglow(r);
+  }
+  if(pendingLossReport&&r.age+1e-9>=pendingLossReport.at)presentPendingLossReport();
+}
+function showAfterglowStep(){
+  const step=afterglow.steps[afterglow.index];
+  afterglow.step=step;
+  pendingFutonSleepSpeech=null;
+  if(step.type==='toySleep'&&toySleepUsesFuton()){
+    deferFutonSleepSpeech('toySleep');
+    showActivity(futonActionTexts.toyWalk);
+    setText('mood','クマのぬいぐるみをそばに寄せ、眠る支度をしている。');
+    return;
+  }
+  presentAfterglowStep(step);
+}
+const afterglowMoods={
+  toySleep:'クマのぬいぐるみのそばで、眠気に身を任せている。',
+  pochettePride:'お気に入りを見せびらかし、得意になっている。',
+  relax:'怖さが和らぎ、ほっとしている。'
+};
+function presentAfterglowStep(step,text=step.text){
+  const tone=step.type==='watch'?'cautious':step.type==='sniff'?'sad':faceTones[step.face]||'neutral';
+  const seconds=afterglow.realTime||step.type==='revive'?step.duration:3;
+  step.face=speakLine(step.lines,seconds,{tone,face:step.face,literal:step.literal,faceOverride:step.fixedFace?step.face:undefined});
+  if(step.type==='sing')recordRunHighlight('song');
+  if(step.type==='nannare')observationBook.unlock('behavior.nannare');
+  if(step.type==='toySleep')recordRunHighlight('toySleep');
+  if(['cuddle','toyPride','pochettePride'].includes(step.type))observationBook.unlock('item.'+step.type);
+  presentActivity(text,undefined,['sniff','watch','cuddle','relax','settle','scoldFear'].includes(step.type));
+  setText('mood',step.mood??afterglowMoods[step.type]??$('action').textContent);
+}
+function rememberScoldedPride(previous){
+  const scolded=previous?.scoldResponse?.type;
+  if(isScoldedPride(scolded))scoldedPrideUntil.set(scolded,t+15);
+}
+function startAfterglow(previous){
+  rememberScoldedPride(previous);
+  if(weakenedByHunger()){afterglow=null;stateTime=0;describeHungerWeakness();return;}
+  if(despair.active){afterglow=null;stateTime=0;presentDespair();return;}
+  if(!previous.startedInDespair&&!careIds.includes(previous.action)&&shouldProtestToilet(toilet,kind,individual,emotions.hate,elapsed)){
+    afterglow=null;
+    toiletProtestPending=true;
+    return;
+  }
+  const revival=afterglow?.action==='recovered'&&afterglow.until>t?{...afterglow.step,duration:afterglow.until-t}:null;
+  const steps=planAfterglow(previous.action,previous.face,emotions,toyPresent,commandScoldFace(previous.action)==='scared',kind,individual);
+  afterglow={action:previous.action,steps:steps.map(step=>({...step,duration:step.duration*(step.type==='sniff'?(previous.lossScale||1):1)})),index:0,age:0};
+  if(previous.memory&&!afterglow.steps.some(step=>step.type==='watch'))afterglow.steps.unshift({type:'watch',duration:4.5,pose:'fists',face:dialogueFace('cautious',emotions),text:previous.memory.afterglow,lines:[previous.memory.later[0]]});
+  if(revival)afterglow.steps.unshift(revival);
+  stateTime=0;
+  attention=0;
+  showAfterglowStep();
+}
+function advanceAfterglow(d){
+  if(!afterglow||paused)return;
+  afterglow.age+=d;
+  while(afterglow&&afterglow.age>=afterglow.step.duration){
+    afterglow.age-=afterglow.step.duration;
+    afterglow.index++;
+    if(afterglow.index>=afterglow.steps.length){
+      const {onComplete,step}=afterglow;
+      const sleepMode=step.type==='toySleep'&&!onComplete?sleepingInFuton():null;
+      afterglow=null;
+      if(onComplete)onComplete();
+      else leaveSleepOrEnter(nextEmotionalState(),sleepMode);
+    }else showAfterglowStep();
+  }
+}
+function currentDistanceBehavior(){
+  return idleDistanceBehavior({emotions,baby:profile.baby,individual,night,blanketPresent});
+}
+function toySleepUsesFuton(){
+  return blanketPresent&&afterglow?.step.type==='toySleep'
+    &&Math.hypot(x-(futonCenter.x+bedOffset),y-futonCenter.y)<=96;
+}
+function atFutonTarget(target){
+  return target.mode==='neutral'&&Math.hypot(target.x-x,target.y-y)<=8;
+}
+function distanceTarget(toyToFuton=toySleepUsesFuton()){
+  if(weakenedByHunger())return {x,y,mode:'neutral'};
+  if(toyToFuton){
+    return {mode:'neutral',x:futonCenter.x+bedOffset,y:states[behaviorIndex.sleep].ty};
+  }
+  const behavior=currentDistanceBehavior();
+  const s=states[current];
+  if(behavior.mode!=='neutral')return behavior;
+  const tx=s.key==='sleep'?futonCenter.x+bedOffset:s.tx+(s.key==='blanket'?bedOffset:0);
+  return {mode:'neutral',x:tx,y:s.ty};
+}
+function automaticThreatActive(mode=distanceMode){
+  return !reaction&&!afterglow&&!toiletTrip&&!toiletMeal
+    &&!despair.active&&!weakenedByHunger()&&!isPoisonImmobile()
+    &&isThreatening(kind,individual,emotions,mode,vitals.missingLimbs);
+}
+function presentDistance(behavior){
+  $('mood').textContent=emotionMood(emotions,kind,individual);
+  const tone=behavior.tone||(behavior.mode==='protest'?'angry':behavior.mode==='hide'?'afraid':'happy');
+  const threatening=automaticThreatActive(behavior.mode);
+  speakLine(threatening?threatLines:behavior.lines,4,{tone,faceOverride:threatening?'worried':undefined});
+  const text=threatening?(behavior.mode==='hide'?'段ボールの陰で、':'少し離れた場所で、')
+    +'涙目でこらえながら、腕を震わせて威嚇している。':behavior.text;
+  presentActivity(text,(threatening?'threat:':'distance:')+behavior.mode,true);
+}
+function advanceDistance(d){
+  if(paused||vitals.dead)return;
+  if(afterglow?.step.type==='nannare'){threatObservedInEpisode=false;return;}
+  const toyToFuton=toySleepUsesFuton();
+  if(weakenedByHunger()||despair.active||(!toyToFuton&&afterglow?.step.type==='toySleep')){threatObservedInEpisode=false;return;}
+  const target=distanceTarget(toyToFuton);
+  if(target.mode!==distanceMode){
+    distanceMode=target.mode;
+    if(distanceMode!=='neutral'){
+      if(!afterglow&&!(distanceMode==='approach'&&isFingerSucking(kind,states[current].key))){
+        const narration=distanceNarration(target,kind,individual,emotions.fear);
+        if(distanceMode==='approach')recordRunHighlight('friendlyApproach');
+        presentDistance(narration);
+      }
+    }else{
+      if(lastIdleObservation?.startsWith('distance:'))lastIdleObservation=null;
+      if(!afterglow)enter(current);
+    }
+  }
+  // Follow-through gestures continue while the creature changes its distance.
+  if(!afterglow||target.mode!=='neutral'||toyToFuton){
+    const fatigue=vitals.hunger>=150?.35:vitals.hunger>=120?.6:1;
+    const poisonSlowdown=poisonStage(vitals,elapsed)>=2?.45:1;
+    const rate=Math.min(d*(target.mode==='hide'?1.5:.85)*fatigue*(kind==='buna'?.65:1)*poisonSlowdown,1);
+    x+=(target.x-x)*rate;
+    y+=(target.y-y)*rate;
+  }
+  const threatening=automaticThreatActive();
+  if(threatening&&!threatObservedInEpisode){
+    if(lastIdleObservation!=='threat:'+distanceMode)presentDistance(distanceNarration(target,kind,individual,emotions.fear));
+    observationBook.unlock('behavior.threaten');
+  }
+  threatObservedInEpisode=threatening;
+}
+function shelterOccludes(){
+  return !vitals.dead&&!reaction&&distanceMode==='hide'&&x>500&&x<680&&y<490;
+}
+function displayedFace(k,key,roughPress=roughToiletPressFrame(toiletTrip),distressed=bunaToiletDistressed()){
+  if(lethalImpact)return 'hurt';
+  if(toiletTrip?.rough){
+    if(roughPress?.pain||isPoisonImmobile()||bunaToiletUrgent())return 'hurt';
+    if(despair.active)return 'despair';
+  }
+  if(vitals.dead)return 'despair';
+  if(isPoisonImmobile())return 'hurt';
+  if(limbLossSpeechActive())return speechFace;
+  if(toiletMeal)return 'despair';
+  if(k==='buna'&&(distressed||toiletTrip?.assisted&&bunaToiletUrgent()))return 'hurt';
+  const hungerFace=weakenedByHunger()?hungerWeaknessFace(vitals.hunger):null;
+  if(!reaction&&!despair.active&&!hungerFace){
+    if(toiletTrip?.spot==='floor'&&!toiletTrip.brazen&&!toiletTrip.protest&&!isToiletTripApproaching(toiletTrip))return modestToiletMissFace;
+    if(afterglow?.step.type==='nannare')return automaticPoseFaces.nannare;
+    const threatPose=!toiletTrip&&isThreatening(k,individual,emotions,distanceMode,vitals.missingLimbs);
+    if(!afterglow&&threatPose)return automaticPoseFaces.threat;
+  }
+  return resolveDisplayedFace({kind:k,key,emotions,reaction,despairActive:despair.active,hungerFace,speechIsRedCry,t:speechClock,speechUntil,speechFace,speechHeld:pendingSpeech!==null,attention,afterglow,distanceMode,canRelieve:t<reliefMemory.until,dead:vitals.dead});
+}
+function autoFace(k,key){
+  return resolveIdleFace(k,key,emotions,t<reliefMemory.until);
+}
+function currentPose(k,key,approaching=toiletTrip&&isToiletTripApproaching(toiletTrip),distressed=bunaToiletDistressed()){
+  if(vitals.dead&&!lethalImpact&&!toiletTrip)return kind==='buna'&&finalScene?.pose==='supine'?'supine':'collapsed';
+  if(toiletMeal)return 'collapsed';
+  if(k==='buna'&&(distressed||toiletTrip?.assisted&&!approaching))return 'supine';
+  if(!lethalImpact&&!toiletTrip){
+    const stage=poisonStage(vitals,elapsed);
+    const timing=attackTiming[reaction?.action];
+    const inImpactMotion=timing&&reaction.age<(timing.motionEnd??timing.travelEnd);
+    if(stage===3&&!inImpactMotion)return k==='buna'?'crawl':'collapsed';
+
+  }
+  const toiletPose=toiletTrip&&(approaching?'stand':'sit');
+  const pose=lethalImpact?.pose||toiletPose||resolvePose({kind:k,key,emotions,reaction,lastReply,despairActive:despair.active,hungerWeakened:weakenedByHunger(),afterglow,distanceMode,baby:profile.baby,individual,missingLimbs:vitals.missingLimbs,dead:vitals.dead});
+  return k==='buna'?bunaPose(pose):pose;
+}
+function updateProfile(){
+  renderSubjectProfile($,{kind,originalKind:selected||kind,profile,individual,vitals});
+  $('mobile-profile').textContent=profile.name;
+  canvas.setAttribute('aria-label', profile.name+'を閉じ込めた部屋')
+}
+function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, initialUrge){
+  if(selected)persist();
+  setFrontScreen('game');
+  gameSessionStarted=true;
+  viewingPreviousResult=false;
+  if(fresh)setNight(false);
+  $('end-screen').hidden=true;
+  $('game-main').inert=false;
+  lastLivingPose=null;
+  deathAge=0;nextHungerAt=0;nextSongAt=0;nextToiletHelpCueAt=0;lethalImpact=null;
+  scoldedPrideUntil.clear();
+  showingBunaToiletDistress=false;
+  const saved=fresh?{vitals:{hunger:initialHunger,initialHunger},toilet:{initialUrge}}:readSave(k);
+  if(fresh&&pickedIndividual){saved.individual=pickedIndividual;saved.emotions=individualInitialEmotions(k,pickedIndividual);}
+  reaction=null;
+  pendingLossReport=null;
+  afterglow=null;
+  pendingFutonSleepSpeech=null;
+  toiletTrip=null;
+  toiletReminderUntil=0;
+  toiletProtestPending=false;
+  toiletMeal=null;
+  speechClock=0;
+  poisonSpeechUntil=0;
+  clearSpeechTiming();
+  lastReply=null;
+  recentUtterances=[];
+  lastBunaUtterance='';
+  distanceMode='neutral';
+  lastIdleObservation=null;
+  threatObservedInEpisode=false;
+  ({
+    kind,profile,individual,vitals,elapsed,logs,seen,toyPresent,ballX,pochettePresent,blanketPresent,
+    bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,itemAttachment,eventMemory,highlights,finalScene
+  }=readProfileSnapshot(saved,k));
+  reliefMemory=createReliefMemory();
+  states=makeStates();
+  current=0;
+  stateTime=0;
+  t=0;
+  attention=0;
+  x=states[0].tx;
+  y=states[0].ty;
+  selected=k;
+  if(!vitals.dead)observationBook.observeIndividual(kind,k);
+  writeSelected(k);
+  $('picker').hidden=true;
+  showPickupChoices();
+  setPaused(false);
+  updateProfile();
+  journalView.renderHighlights(highlights);
+  if(!logs.length)logs=[{
+    time:0,
+    text:profile.name+'を、空き部屋へ連れてきた。'
+  }];
+  if(!enter(0,false,fresh))journalView.renderLog(logs);
+  if(!vitals.dead&&isPoisonImmobile()){
+    showActivity(poisonSymptoms[3].text);
+    setText('mood',poisonSymptoms[3].text);
+  }
+  if(vitals.dead)restoreEndedRun();
+  last=performance.now();
+  requestGameFrame();
+  if(!vitals.dead)$('choose').focus()
+}
+const pickupPanels=['picker-choices','custom-pickup','pickup-preview'];
+function showPickupPanel(activePanel,titleId){
+  for(const panel of pickupPanels)setHidden(panel,panel!==activePanel);
+  $('picker').setAttribute('aria-labelledby',titleId);
+}
+function showPickupChoices(){
+  pendingPickup=null;
+  showPickupPanel('picker-choices','picker-title');
+}
+function openPicker(){
+  viewingPreviousResult=false;
+  showPickupChoices();
+  $('game-main').inert=true;
+  $('picker').hidden=false;
+  $('picker-close').hidden=!hasCurrentIndividual();
+  setText('picker-close',vitals.dead?'前の個体の結果を見る':'現在の個体に戻る');
+  $('options').querySelector('button').focus();
+  requestGameFrame();
+}
+function hasCurrentIndividual(){
+  return Boolean(selected&&(gameSessionStarted||Object.keys(readSave(selected)).length));
+}
+function resumeCurrentGame(){
+  if(!hasCurrentIndividual())return;
+  if(!gameSessionStarted){selectProfile(selected);return;}
+  showPickupChoices();
+  $('picker').hidden=true;
+  $('game-main').inert=false;
+  setFrontScreen('game');
+  if(vitals.dead){
+    // Opening a result directly completes an interrupted fatal presentation once.
+    if(lethalImpact||toiletTrip?.rough)finishRun();
+    restoreEndedRun();
+    return;
+  }
+  $('end-screen').hidden=true;
+  last=performance.now();
+  requestGameFrame();
+  $('choose').focus();
+}
+function setFrontScreen(screen){
+  frontScreen=screen;
+  setHidden('title-screen',screen!=='title');
+  setHidden('observation-screen',screen!=='records');
+  setHidden('game-main',screen!=='game');
+  setHidden('game-header',screen!=='game');
+  if(screen==='game')resize();
+  last=performance.now();requestGameFrame();
+}
+function openTitle(){
+  if(frontScreen==='game'&&selected)persist();
+  setHidden('picker',true);setHidden('end-screen',true);setHidden('reset-dialog',true);
+  setHidden('details-scrim',true);
+  $('secondary-panel').classList.remove('is-open');
+  $('play-panel').inert=false;
+  $('open-details').setAttribute('aria-expanded','false');
+  $('game-main').inert=true;
+  viewingPreviousResult=false;
+  const hasSavedIndividual=hasCurrentIndividual();
+  const canContinue=hasSavedIndividual&&!vitals.dead;
+  setDisabled('title-continue',!canContinue);
+  setDisabled('title-result',!lastResult);
+  setFrontScreen('title');
+  $(canContinue?'title-continue':'title-start').focus({preventScroll:true});
+}
+const customPickupTraits=['defiance','appetite','timidity','attachment'];
+const customPickupFields=['type','temperament','length',...customPickupTraits,'hunger','urge'];
+function customPickupSettings(){
+  return Object.fromEntries(customPickupFields.map(field=>[field,$('custom-pickup-'+field).value]));
+}
+const customInitialUrge={none:0,moderate:5,max:toiletUrgeLimit};
+function setPickupOptions(select,choices){
+  const value=select.value;
+  select.innerHTML=choices.map(([key,label])=>`<option value="${key}">${label}</option>`).join('');
+  select.value=choices.some(([key])=>key===value)?value:choices[0][0];
+}
+function setCustomPickupField(field,choices,fixedLabel=null){
+  const selectId='custom-pickup-'+field;
+  const select=$(selectId);
+  const labelId=selectId+'-fixed';
+  const fixed=fixedLabel!==null;
+  select.hidden=select.disabled=fixed;
+  setHidden(labelId,!fixed);
+  if(fixed)setText(labelId,fixedLabel);
+  setPickupOptions(select,choices);
+}
+function updateCustomPickupOptions(){
+  const type=$('custom-pickup-type').value;
+  const automatic=['','お任せ'];
+  const temperaments=pickupTemperaments(type);
+  const fixedTemperament=temperaments.length===1;
+  setCustomPickupField('temperament',fixedTemperament?temperaments:[automatic,...temperaments],fixedTemperament?temperaments[0][1]:null);
+  const lengthLabel=(label,{min,max})=>`${label}（${min}〜${max}cm）`;
+  const automaticLength=lengthLabel('お任せ',pickupLengthRange(type));
+  const bands=pickupLengthBands(type);
+  const lengths=[['',automaticLength],...bands.map(band=>[band.key,lengthLabel(band.label,band)])];
+  setCustomPickupField('length',lengths,bands.length?null:automaticLength);
+}
+function showCustomPickup(){
+  pendingPickup=null;
+  showPickupPanel('custom-pickup','custom-pickup-title');
+  $('picker-card').scrollTop=0;
+  $('custom-pickup-back').focus();
+}
+function openCustomPickup(){
+  const saved=readCustomPickupSettings();
+  const type=pickupTypes.some(choice=>choice.type===saved.type)?saved.type:'adult';
+  $('custom-pickup-type').value=type;
+  updateCustomPickupOptions();
+  const choices={
+    temperament:pickupTemperaments(type).map(([key])=>key),
+    length:pickupLengthBands(type).map(band=>band.key),
+    hunger:Object.keys(customInitialHunger),
+    urge:Object.keys(customInitialUrge)
+  };
+  for(const field of ['temperament','length',...customPickupTraits,'hunger','urge']){
+    const allowed=choices[field]||['low','normal','high'];
+    const fallback=field==='temperament'&&choices.temperament.length===1?choices.temperament[0]:'';
+    $('custom-pickup-'+field).value=allowed.includes(saved[field])?saved[field]:fallback;
+  }
+  showCustomPickup();
+}
+function leaveCustomPickup(){
+  showPickupChoices();
+  $('custom-pickup-open').focus();
+}
+function submitCustomPickup(event){
+  event.preventDefault();
+  const custom={
+    temperament:$('custom-pickup-temperament').value,
+    lengthBand:$('custom-pickup-length').value,
+    initialHunger:customInitialHunger[$('custom-pickup-hunger').value],
+    initialUrge:customInitialUrge[$('custom-pickup-urge').value],
+    traits:Object.fromEntries(customPickupTraits.map(key=>[key,$('custom-pickup-'+key).value]))
+  };
+  pickupIndividual($('custom-pickup-type').value,$('custom-pickup-confirm'),custom);
+  pendingPickup.customSettings=customPickupSettings();
+}
+function pickupIndividual(type,trigger,custom){
+  pendingPickup={...createIndividual(type,Math.random,Date.now,custom),trigger,initialHunger:custom?.initialHunger,initialUrge:custom?.initialUrge};
+  const {kind:pickupKind,individual:pickup}=pendingPickup;
+  const preview=individualProfile(profiles[pickupKind],pickupKind,pickup);
+  renderPortrait($('pickup-portrait'),pickupKind,{spriteScale:preview.spriteScale});
+  $('pickup-name').textContent=preview.name;
+  $('pickup-sub').textContent=preview.sub;
+  $('pickup-temperament').textContent=temperamentLabelFor(pickupKind,pickup);
+  $('pickup-personality').innerHTML=personalityHTML(preview.personality);
+  $('pickup-place').textContent=preview.capturePlace;
+  $('pickup-length').textContent=preview.length;
+  $('pickup-feature').textContent=preview.feature;
+  $('pickup-overwrite').hidden=Object.keys(readSave(pickupKind)).length===0;
+  showPickupPanel('pickup-preview','pickup-preview-title');
+  $('picker-card').scrollTop=0;
+  $('pickup-back').focus();
+}
+function cancelPickup(){
+  const trigger=pendingPickup?.trigger;
+  if(trigger===$('custom-pickup-confirm')){showCustomPickup();return;}
+  showPickupChoices();
+  (trigger||$('options').querySelector('button')).focus();
+}
+function confirmPickup(){
+  if(!pendingPickup)return;
+  const {kind:pickupKind,individual:pickup,initialHunger,initialUrge,customSettings}=pendingPickup;
+  if(customSettings)writeCustomPickupSettings(customSettings);
+  selectProfile(pickupKind,true,pickup,initialHunger??drawInitialHunger(),initialUrge);
+}
+function stamp(v){
+  let s=Math.floor(v);
+  return `${String(Math.floor(s/60)).padStart(2,'0')}:${String(s%60).padStart(2,'0')}`
+}
+function recordRunHighlight(key){
+  observationBook.observeHighlight(key);
+  if(addRunHighlight(highlights,key,elapsed))journalView.renderHighlights(highlights);
+}
+function commandLogText(action,count,text,scene){
+  const suffix=count===undefined?'':' / '+count+'回目';
+  return '【'+actionTitle(action,scene)+suffix+'】'+text;
+}
+function showActivity(text){
+  if(lastActivity?.source!==text||lastActivity.kind!==kind){
+    const narration=(kind==='buna'?bunaNarration(text):text).replace(/毛布|寝床/g,'布団');
+    lastActivity={source:text,kind,narration};
+  }
+  setText('action',lastActivity.narration);
+  if((reaction||toiletTrip||toiletMeal)&&!vitals.dead)setText('mood',lastActivity.narration);
+  return lastActivity.narration;
+}
+function presentActivity(text,key,repeatable=false){
+  return record(showActivity(text),key,repeatable);
+}
+function presentCommandActivity(action,count,text,scene){
+  return record(commandLogText(action,count,showActivity(text),scene));
+}
+function record(text, key, repeatable=false){
+  if(key&&key===lastIdleObservation)return;
+  const newObservation=key&&!seen.has(key)&&states.some(state=>state.key===key);
+  if(key)lastIdleObservation=key;
+  if(newObservation)seen.add(key);
+  const entry={time:elapsed,text,...(repeatable?{repeatable:true}:{})};
+  logs.unshift(entry);
+  journalView.renderLog(logs);
+  persist()
+  return entry;
+}
+function persist(){
+  // A reload during windup restores the state before the unlanded attack.
+  if(!selected||!gameSessionStarted||reaction?.pendingHit)return;
+  // Reload skips the remaining motion, so save its established facts without revealing them in the live log yet.
+  let savedLogs=logs;
+  if(pendingLossReport){
+    const {entry,entryText,formEntry}=pendingLossReport;
+    savedLogs=logs.map(item=>item===entry?{...item,text:entryText}:item);
+    if(formEntry)savedLogs=[formEntry,...savedLogs];
+  }
+  const snapshot={
+    vitals, elapsed, logs:savedLogs, seen:[...seen], blanket:blanketPresent, bedOffset, actionCounts, repeatStreak, emotions, toyPresent, ballX, pochettePresent, itemAttachment, despair, toilet, eventMemory, individual,
+    highlights, finalScene
+  };
+  writeSave(selected,snapshot);
+  if(vitals.dead){
+    lastResult={originalKind:selected,save:JSON.parse(JSON.stringify(snapshot))};
+    writeLastResult(lastResult);
+  }
+}
+function enter(i,wokeUp=false,arriving=false){
+  if(vitals.dead||isPoisonImmobile())return false;
+  pendingFutonSleepSpeech=null;
+  if(i===behaviorIndex.sleep&&poisonStage(vitals,elapsed)>=2)i=behaviorIndex.look;
+  if(!blanketPresent&&(i===behaviorIndex.blanket||i===behaviorIndex.sleep))i=behaviorIndex.look;
+  current=i;
+  stateTime=0;
+  if(weakenedByHunger()){presentHungerWeakness();return false;}
+  if(despair.active){presentDespair();return false;}
+  const s=states[i];
+  const behavior=currentDistanceBehavior();
+  if(behavior.mode!=='neutral'&&!(behavior.mode==='approach'&&isFingerSucking(kind,s.key))){
+    const narration=distanceNarration(behavior,kind,individual,emotions.fear);
+    presentDistance(narration);
+    return true;
+  }
+  const wakingStretch=wokeUp&&s.key==='stretch';
+  if(s.key==='sleep'){
+    deferFutonSleepSpeech('sleep');
+    if(!atFutonTarget(distanceTarget(false))){
+      presentActivity(futonActionTexts.walk,'futon:walk');
+    }
+  }else{
+    presentActivity(wakingStretch?'目を覚まし、体を伸ばしている。':s.text,s.key,!wakingStretch);
+    observationBook.observeBehavior(kind,s.key);
+    speak(idleReply(s,wakingStretch,arriving),4,{interruptible:arriving,face:autoFace(kind,s.key),faceOverride:kind==='evil'&&s.key==='wash'?'content':undefined});
+  }
+  $('mood').textContent=emotionMood(emotions,kind,individual);
+  return true;
+}
+function limbLossSpeechActive(){
+  return speechIsLimbLoss&&speechClock<speechUntil;
+}
+function speakLine(lines,seconds,presentation){
+  const {text}=chooseWeighted(lines.map(line=>({text:line,weight:1})));
+  return speak(text,seconds,presentation);
+}
+function speak(reply,seconds=3,presentation={}){
+  if(vitals.dead)return;
+  if(speechClock<poisonSpeechUntil&&!presentation.impact&&!presentation.poisonSymptom&&!presentation.limbLoss)return;
+  if(limbLossSpeechActive())return presentation.face;
+  const ordinarySpeech=!presentation.eatingToiletMark&&!presentation.impact&&!presentation.poisonSymptom;
+  if(presentation.limbLoss)clearSpeechTiming();
+  else if(ordinarySpeech&&isPoisonImmobile()){
+    reply=finalPoisonReply();
+    presentation={tone:'pain',faceOverride:'hurt'};
+  }else if(ordinarySpeech&&weakenedByHunger()){
+    reply=chooseReply(hungerWeakness.lines.map(text=>({text,tone:'hunger',weight:1,reason:'hunger'})));
+    presentation={tone:'hunger'};
+    seconds=hungerWeakness.interval-1;
+  }
+  const result=resolveSpeechPresentation({reply,kind,individual,emotions,presentation,reaction,idleFace:autoFace(kind,states[current].key),previousBunaUtterance:lastBunaUtterance});
+  if(reaction)reaction.face=result.face;
+  const speech={...result,...speechTiming(result.utterance,seconds),limbLoss:!!presentation.limbLoss,
+    observation:reply?.tone==='relieved'?'reaction.relieved':null};
+  // An arrival greeting may be long after baby pronunciation, but never delays the next reaction.
+  if(presentation.interruptible)speech.hold=0;
+  // Once the current line has been read, show the most recent automatic reply.
+  if(speechClock<speechProtectedUntil)pendingSpeech=speech;
+  else presentSpeech(speech);
+  return result.face;
+}
+function presentSpeech(speech){
+  if(speech.observation)observationBook.unlock(speech.observation);
+  speechIsRedCry=speech.redCry;
+  speechIsLimbLoss=speech.limbLoss;
+  speechFace=speech.face;
+  if(kind==='buna')lastBunaUtterance=speech.utterance;
+  renderSpeechBubble(document,$('speech'),softenModestRequests(speech.utterance,kind,individual));
+  speechUntil=speechClock+speech.duration;
+  speechProtectedUntil=speechClock+speech.hold;
+  $('speech').classList.add('show');
+}
+function clearSpeechTiming(){
+  if(!vitals.dead&&speechClock<poisonSpeechUntil)return;
+  speechUntil=speechProtectedUntil=speechClock;
+  speechFace=null;
+  speechIsRedCry=false;
+  speechIsLimbLoss=false;
+  pendingSpeech=null;
+}
+function advanceSpeechClock(seconds){
+  speechClock+=seconds;
+  if(pendingSpeech&&speechClock>=speechProtectedUntil){
+    const next=pendingSpeech;
+    pendingSpeech=null;
+    presentSpeech(next);
+  }else if(speechClock>=speechUntil)$('speech').classList.remove('show');
+}
+
+function room(foodFrame=feedingFrame(reaction)){
+  drawRoom({night,blanketPresent,bedOffset,crumbsEaten:crumbsEaten(),toiletMarks:toilet.marks,
+    toiletScale:profile.baby?.65:profile.spriteScale,foodServed:foodFrame?.food??0,poisonedFood:foodFrame?.poisoned??false});
+}
+function roomBallFrame(view){
+  if(ballX===null)return null;
+  const active=lethalImpact||reaction;
+  if(active?.action==='ballHit')return {...ballMotionFrame(active.ballMotion,active.action,active.age),inFlight:true};
+  const roll=active?.action==='ballPlay'?ballMotionFrame(active.ballMotion,active.action,active.age,active.ballPlay?.chases):{x:ballX,y:ballFloorY};
+  return {x:visibleBallX(roll.x,view,canvas.width),y:roll.y,inFlight:false};
+}
+function resetCurrent(){
+  if(!selected||vitals.dead)return;
+  $('reset-dialog').hidden=false;
+  $('reset-cancel').focus();
+}
+function setPaused(value){
+  paused=value;
+  setText('pause',paused?'▶ 再開':'Ⅱ 一時停止');
+  $('pause').setAttribute('aria-pressed',paused);
+  setText('live',paused?'Ⅱ 一時停止中':'● 稼働中');
+}
+function setSpeed(value){
+  speed=value;
+  setText('speed','速度 ×'+speed);
+  $('speed').setAttribute('aria-pressed',speed===2);
+}
+function setNight(value){
+  if(night!==value){
+    night=value;
+    writeRoomNight(night);
+  }
+  setText('light',night?'☀ 昼にする':'☾ 夜にする');
+  $('light').setAttribute('aria-pressed',night);
+  setText('light-label','窓辺の空き部屋 · '+(night?'夜':'昼'));
+}
+function performReset(){
+  if(!selected)return;
+  const k=selected;
+  removeSave(k);
+  selected=null;
+  reaction=null;
+  setSpeed(1);
+  saveClock=0;
+  selectProfile(k,true,individual,vitals.initialHunger,toilet.initialUrge);
+  $('reset-dialog').hidden=true;
+  $('timer').textContent='00:00';
+  $('compact-timer').textContent='00:00';
+  actionUI();
+}
+const futonActionTexts={
+  walk:'布団へ向かっている。',
+  sleep:'布団にくるまって、すやすや眠っている。',
+  waking:'目を覚まし、布団の中でぼんやりしている。',
+  toySleep:'クマチャをそばに寄せて、布団で眠っている。',
+  toyWalk:'クマチャと一緒に、布団へ向かっている。',
+  reacting:'布団の中で、こちらに反応した。'
+};
+const futonActionLabels=new Set(Object.values(futonActionTexts));
+function deferFutonSleepSpeech(mode){
+  pendingFutonSleepSpeech=mode;
+  clearSpeechTiming();
+  $('speech').classList.remove('show');
+}
+function presentFutonSleepSpeech(mode){
+  if(mode!==pendingFutonSleepSpeech||!mode)return;
+  pendingFutonSleepSpeech=null;
+  if(mode==='toySleep'){
+    presentAfterglowStep(afterglow.step,futonActionTexts.toySleep);
+  }else{
+    speak(idleReply(states[current]),4,{face:'sleep'});
+    observationBook.observeBehavior(kind,'sleep');
+    presentActivity(futonActionTexts.sleep,'sleep');
+  }
+}
+function sleepingInFuton(){
+  if(bunaToiletDistressed())return null;
+  const withToy=toySleepUsesFuton();
+  const mode=futonDisplayMode(afterglow?'look':states[current].key,distanceTarget(withToy),withToy);
+  return mode==='sleep'||mode==='toySleep'?mode:null;
+}
+function leaveSleepOrEnter(next,sleepMode){
+  if(!sleepMode||states[next].key==='sleep'){
+    enter(next,Boolean(sleepMode));
+    return;
+  }
+  const step={type:'futonWake',duration:3,text:futonActionTexts.waking};
+  afterglow={steps:[step],step,index:0,age:0,realTime:true,toyInFuton:sleepMode==='toySleep',onComplete:()=>enter(next,true)};
+  pendingFutonSleepSpeech=null;
+  clearSpeechTiming();
+  $('speech').classList.remove('show');
+  showActivity(step.text);
+  setText('mood',emotionMood(emotions,kind,individual));
+}
+function futonDisplayMode(key,target,toyToFuton){
+  const cuddle=afterglow?.step.type==='cuddle'&&states[current].key==='sleep';
+  const waking=isFutonWaking();
+  if(key!=='sleep'&&!toyToFuton&&!cuddle&&!waking)return null;
+  if(vitals.dead||toiletTrip||reaction||despair.active||weakenedByHunger()||toiletProtestPending
+    ||!blanketPresent||poisonStage(vitals,elapsed)>=2)return null;
+  if(waking)return 'waking';
+  if(target.mode!=='neutral')return null;
+  if(!atFutonTarget(target))return toyToFuton?'toyWalk':key==='sleep'?'walk':null;
+  if(attention>0)return 'reacting';
+  if(cuddle)return 'cuddle';
+  return toyToFuton?'toySleep':'sleep';
+}
+function sideEffectX(view,anchorX,distance,margin){
+  const {left,right}=visibleSceneBounds(view,canvas.width);
+  const preferred=anchorX-distance>=left+margin?anchorX-distance:anchorX+distance;
+  return Math.max(left+margin,Math.min(right-margin,preferred));
+}
+let isDetailsVisible;
+function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingFrame(reaction)){
+  const approachingToilet=toiletTrip&&isToiletTripApproaching(toiletTrip);
+  const toiletDistress=bunaToiletDistressed();
+  const approachingFood=foodFrame?.approaching;
+  const walkingToFood=approachingFood&&!foodFrame.waiting;
+  const stage=poisonStage(vitals,elapsed);
+  const idleKey=states[current].key;
+  const distanceOverridesIdle=distanceMode!=='neutral'&&!(distanceMode==='approach'&&isFingerSucking(kind,idleKey));
+  const key=stage===3&&!toiletTrip?'look':walkingToFood?'walk':toiletTrip?(approachingToilet?'walk':'look'):
+    vitals.dead||reaction||afterglow||despair.active||weakenedByHunger()||toiletProtestPending||nextToiletHelpCueAt>0||distanceOverridesIdle?'look':idleKey;
+  const dead=vitals.dead&&!lethalImpact&&!toiletTrip;
+  const toyToFuton=toySleepUsesFuton();
+  const target=toiletTrip?.target||toiletMeal?.target||(stage===3?{x,y,mode:'neutral'}:distanceTarget(toyToFuton));
+  const futonMode=toiletDistress?null:futonDisplayMode(key,target,toyToFuton);
+  const walkingToFuton=futonMode==='walk'||futonMode==='toyWalk';
+  const futonX=futonMode&&!walkingToFuton?futonCenter.x+bedOffset:null;
+  const useSleepFace=futonMode==='sleep'||futonMode==='toySleep';
+  const roughPress=roughToiletPressFrame(toiletTrip);
+  const waking=futonMode==='waking';
+  const face=!vitals.dead&&stage===3&&!reaction&&!toiletTrip?'hurt':waking?'waking':walkingToFuton&&attention===0?autoFace(kind,'walk'):
+    useSleepFace?'sleep':displayedFace(kind,walkingToFuton?'walk':key,roughPress,toiletDistress);
+  const walking=walkingToFuton||walkingToFood;
+  const pose=approachingFood&&foodFrame.style==='crawl'?(kind==='buna'?'crawl':'collapsed'):approachingFood&&foodFrame.waiting?(kind==='buna'?'crawl':'stand'):walking?(kind==='buna'?'crawl':'stand'):currentPose(kind,key,approachingToilet,toiletDistress);
+  if(isDetailsVisible())renderSubjectState($,{pose,face,missingLimbs:vitals.missingLimbs});
+  const anchor=drawCharacter({
+    kind,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,
+    key:walkingToFuton?'walk':key,x,y,t,target,face,pose,reaction:lethalImpact||reaction,afterglow,
+    despairActive:despair.active||weakenedByHunger(),eatingToiletMark:isEatingToiletMark(),
+    toiletPress:toiletPressPhase(toiletTrip),roughPress,toiletDistress,futonX,
+    wakeAge:waking?afterglow.age:null,
+    toyInFuton:toyToFuton||(waking&&afterglow.toyInFuton)||(futonX!==null&&afterglow?.step.type==='cuddle'),
+    toyPresent,pochettePresent,dead,damage:vitals.damage,missingLimbs:vitals.missingLimbs,
+    poisonedWobble:!vitals.dead&&stage>=2&&!reaction&&!toiletTrip
+  });
+  if(reaction?.action==='scold'&&reaction.age<commandInputDelays.scold){
+    painter.drawShout(sideEffectX(view,anchor.x,135,76),anchor.y+110,reaction.age);
+  }
+  if(reaction?.action==='clap'&&reaction.age<clapTiming.end){
+    painter.drawClap(sideEffectX(view,anchor.x,145,80),Math.max(64,anchor.y+88),reaction.age);
+  }
+  if(anchor.inFuton)presentFutonSleepSpeech(futonMode);
+  const futonAction=futonActionTexts[futonMode];
+  if(futonAction)showActivity(futonAction);
+  else if(futonActionLabels.has($('action').textContent))showActivity(afterglow?.step.text??states[current].text);
+  const bubbleStyle=$('speech').style;
+  const left=((anchor.x*view.scale+view.offsetX)/canvas.width*100)+'%';
+  if(bubbleStyle.left!==left)bubbleStyle.left=left;
+  const top=((anchor.y*view.scale+view.offsetY)/canvas.height*100)+'%';
+  // Clear the bubble's 7px pointer at every viewport scale.
+  const bubbleTop=dead?'calc('+top+' - 10px)':top;
+  if(bubbleStyle.top!==bubbleTop)bubbleStyle.top=bubbleTop;
+}
+function finalPoisonReply(lines=finalPoisonLines){
+  return chooseReply(lines.map(text=>({text,tone:'pain',weight:1})));
+}
+function speakFinalPoison(seconds=3,lines){
+  speak(finalPoisonReply(lines),seconds,{tone:'pain',faceOverride:'hurt',poisonSymptom:true});
+}
+function presentPoisonStage(stage){
+  const symptom=poisonSymptoms[stage];
+  if(!symptom||limbLossSpeechActive()||toiletTrip||toiletMeal||reaction||stage<=(vitals.poisonStageSeen??0))return false;
+  vitals.poisonStageSeen=stage;
+  if(stage>=2){
+    afterglow=null;
+    pendingFutonSleepSpeech=null;
+    if(states[current].key==='sleep'){
+      current=behaviorIndex.look;
+      stateTime=0;
+    }
+  }
+  poisonSpeechUntil=0;
+  clearSpeechTiming();
+  if(stage===3)speakFinalPoison(4);
+  else if(stage===1&&despair.active)speak(despairReply(),4,{tone:'despair',poisonSymptom:true});
+  else speak(symptom.line,4,{tone:'pain',faceOverride:symptom.face,poisonSymptom:true});
+  poisonSpeechUntil=speechUntil;
+  presentActivity(symptom.text);
+  return true;
+}
+function stopActivityForPoison(){
+  afterglow=null;
+  toiletProtestPending=false;
+  if(!toiletTrip?.rough)toiletTrip=null;
+  toiletMeal=null;
+  attention=0;
+  if(!reaction||reaction.poisonImmobile||attackTiming[reaction.action])return null;
+  const interrupted=reaction;
+  reaction=null;
+  if(interrupted.ballMotion)ballX=ballMotionFrame(interrupted.ballMotion,'ballPlay',interrupted.age,interrupted.ballPlay?.chases).x;
+  if(interrupted.action==='ballPlay')return '体に力が入らず、ボール遊びを中断した。';
+  if(interrupted.action==='feed'&&interrupted.fed&&feedingFrame(interrupted).food===0)return null;
+  if(interrupted.action==='feed'||interrupted.action==='snack')return '体に力が入らず、'+(interrupted.action==='snack'?'おやつ':'餌')+'を残した。';
+  return null;
+}
+function advanceSimulation(d){
+  if(vitals.dead)return;
+  lastLivingPose=currentPose(kind,states[current].key);
+  // The bubble has the same reading time at either simulation speed.
+  advanceSpeechClock(d/speed);
+  t+=d;
+  elapsed+=d;
+  const recovering=!reaction&&!despair.active&&!toiletTrip?.rough;
+  const wasWeakened=weakenedByHunger();
+  const beforePoisonStage=poisonStage(vitals,elapsed-d);
+  const toySleep=beforePoisonStage<2&&!wasWeakened&&afterglow?.step.type==='toySleep';
+  const headingToFuton=toySleep&&toySleepUsesFuton();
+  const toyAsleep=toySleep&&(!headingToFuton||attention===0&&atFutonTarget(distanceTarget(true)));
+  const bedAsleep=beforePoisonStage<2&&!afterglow&&!toiletTrip&&!toiletProtestPending&&!wasWeakened&&blanketPresent
+    &&states[current].key==='sleep'&&distanceMode==='neutral'&&attention===0
+    &&!bunaToiletDistressed(wasWeakened)&&atFutonTarget(distanceTarget(false));
+  const asleep=recovering&&(toyAsleep||bedAsleep);
+  const resting=blanketPresent&&asleep;
+  if(advanceVitals(vitals,d,{elapsed,resting,recovering,sleeping:asleep})){finishRun();return;}
+  if(!asleep&&canCountBunaToiletWait(wasWeakened)&&advanceBunaToiletWait(toilet,d)){
+    applyBunaToiletDeath(vitals,elapsed);
+    finishRun();
+    return;
+  }
+  const stage=poisonStage(vitals,elapsed);
+  const interruptedByPoison=stage===3?stopActivityForPoison():null;
+  if(!wasWeakened&&weakenedByHunger()){
+    lastIdleObservation=null;
+    afterglow=null;attention=0;stateTime=0;
+    if(!toiletTrip?.rough)toiletTrip=null;
+    toiletProtestPending=false;
+    if(stage<3&&!toiletMeal&&!toiletTrip?.rough){
+      if(!limbLossSpeechActive())clearSpeechTiming();
+      presentHungerWeakness(true);
+    }else record(hungerWeakness.text);
+  }
+  settleEmotions(d);
+  advanceItemMemory(d);
+  fadeEventMemory(eventMemory,d,!reaction&&emotions.fear<35&&emotions.hate<45);
+  advanceDespair(d);
+  const weakened=weakenedByHunger();
+  const newPoisonNotice=presentPoisonStage(stage);
+  if(interruptedByPoison)presentActivity(interruptedByPoison);
+  const helpAvailable=!asleep&&toiletHelpAvailable(weakened);
+  const urgentHelp=helpAvailable&&bunaToiletUrgent();
+  const toiletDistress=urgentHelp&&!reaction;
+  const urgentDuringCare=urgentHelp&&reaction&&careIds.includes(reaction.action);
+  if(toiletDistress)toiletMeal=null;
+  if(!toiletDistress&&!urgentDuringCare)showingBunaToiletDistress=false;
+  if(!helpAvailable)nextToiletHelpCueAt=0;
+  if(reaction){
+    advanceReaction(reaction.realTime?d/speed:d);
+    if(urgentDuringCare&&!showingBunaToiletDistress&&!vitals.dead&&toiletHelpAvailable(weakened))waitForToiletHelp(0,true);
+  }else if(toiletTrip?.rough)advanceToiletTrip(d/speed);
+  else if(stage===3){
+    if(!newPoisonNotice&&!pendingSpeech&&speechClock>=speechUntil+3)speakFinalPoison();
+    return;
+  }else if(newPoisonNotice){
+    return;
+  }else if(toiletTrip?.assisted){
+    advanceToiletTrip(d);
+  }else if(toiletDistress&&!isFutonWaking()){
+    waitForToiletHelp(d,true);
+  }else if(weakened||despair.active)advanceReducedActivity(d,weakened);
+  else if(toiletTrip){
+    advanceToiletTrip(d);
+  }else if(toiletProtestPending){
+    if(!pendingSpeech&&speechClock>=speechUntil){
+      toiletProtestPending=false;
+      startToiletTrip({protest:true});
+    }
+  }else if(afterglow){
+    if(!isFutonWaking())advanceDistance(d);
+    advanceAfterglow(afterglow.realTime?d/speed:d);
+  }else if(!asleep&&toilet.urge>=toiletUrgeLimit&&!limbLossSpeechActive()){
+    if(consumeDirtySheetCue(toilet))presentToiletAfterglow('dirtySheet',temperamentKeyFor(kind,individual)==='brazen');
+    else if(needsToiletHelp())waitForToiletHelp(d);
+    else startToiletTrip();
+  }else if(!asleep&&!limbLossSpeechActive()&&speechClock>=speechProtectedUntil&&consumeToiletReminder(toilet,elapsed)){
+    presentToiletReminder();
+  }else{
+    stateTime+=d;
+    attention=Math.max(0,attention-d);
+    advanceDistance(d);
+    const stateFinished=stateTime>states[current].duration;
+    const startedMoment=!asleep&&((stateFinished&&startHungerMoment())
+      ||startNannareDance()
+      ||(stateFinished&&(startSatisfiedSong()||startItemMoment())));
+    if(stateFinished&&!startedMoment)leaveSleepOrEnter(nextEmotionalState(),asleep?sleepingInFuton():null);
+  }
+  saveClock+=d;
+  if(saveClock>5){saveClock=0;persist();}
+}
+function advanceEndSequence(seconds){
+  if(toiletTrip?.rough)advanceToiletTrip(seconds);
+  else if(lethalImpact){
+    const impact=advanceLethalImpact(lethalImpact,seconds);
+    x=impact.x;
+    if(impact.y!==undefined)y=impact.y;
+    if(impact.complete)finishRun();
+  }else{
+    deathAge+=seconds;
+    if(deathAge>=vitalLimits.deathDisplaySeconds)showResults();
+  }
+}
+function requestGameFrame(){
+  if(frameQueued||document.hidden||frontScreen==='records'||frontScreen==='game'&&!$('end-screen').hidden)return;
+  frameQueued=true;
+  requestAnimationFrame(tick);
+}
+function tick(now){
+  frameQueued=false;
+  const dt=Math.max(0,Math.min((now-last)/1000,.1));
+  last=now;
+  const result=$('end-screen');
+  if(document.hidden)return;
+  if(frontScreen==='title'){titleArt?.advance(dt);requestGameFrame();return;}
+  if(frontScreen!=='game'||!result.hidden)return;
+  if(vitals.dead){
+    if($('picker').hidden)advanceEndSequence(dt);
+  }else if(!simulationBlocked())advanceSimulation(dt*speed);
+  const view=sceneViewport(canvas.width,canvas.height);
+  ctx.setTransform(1,0,0,1,0,0);
+  ctx.fillStyle='#e6e3d5';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  ctx.setTransform(view.scale,0,0,view.scale,view.offsetX,view.offsetY);
+  const foodFrame=feedingFrame(reaction);
+  room(foodFrame);
+  const ball=roomBallFrame(view);
+  if(ball&&!ball.inFlight&&ball.y<y)painter.drawBall(ball.x,ball.y);
+  mouse(view,foodFrame);
+  if(ball&&(ball.inFlight||ball.y>=y))painter.drawBall(ball.x,ball.y);
+  if(shelterOccludes())drawShelter();
+  actionUI();
+  const elapsedSecond=Math.floor(elapsed);
+  if(displayedElapsedSecond!==elapsedSecond){
+    displayedElapsedSecond=elapsedSecond;
+    const elapsedText=stamp(elapsedSecond);
+    setText('timer',elapsedText);
+    setText('compact-timer',elapsedText);
+  }
+  requestGameFrame();
+}
+function resize(){
+  const {width,height}=canvas.getBoundingClientRect();
+  const density=Math.min(devicePixelRatio||1,2);
+  const pixelWidth=Math.round(width*density);
+  const pixelHeight=Math.round(height*density);
+  if(canvas.width!==pixelWidth)canvas.width=pixelWidth;
+  if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
+}
+function initialize() {
+  titleArt=drawTitleArt($('title-art'));
+  $('title-continue').onclick=()=>{
+    if(hasCurrentIndividual()&&!vitals.dead)resumeCurrentGame();
+  };
+  $('title-result').onclick=openPreviousResult;
+  $('title-start').onclick=()=>{
+    setFrontScreen('game');
+    openPicker();
+  };
+  $('title-records').onclick=()=>{
+    setFrontScreen('records');observationView.open();$('observation-back').focus();
+  };
+  $('observation-back').onclick=openTitle;
+  $('return-title').onclick=openTitle;
+  $('end-title-back').onclick=openTitle;
+  $('picker-title-back').onclick=openTitle;
+  setNight(night);
+  $('end-screen').hidden=true;
+  $('end-retry').onclick=()=>{if(!viewingPreviousResult)performReset();};
+  $('end-pick').onclick=()=>{
+    $('end-screen').hidden=true;
+    openPicker();
+  };
+  bindDialogKeyboard($('end-screen'),document,()=>[$('end-retry'),$('end-pick'),$('end-title-back')].filter(button=>!button.hidden),()=>{});
+  isDetailsVisible=setupCompactUI(document,window,()=>{last=performance.now();});
+  for(const a of knownActionIds)$(a).onclick=()=>interfere(a);
+  $('returnBlanket').onclick=()=>interfere('restore');
+  $('assistToilet').onclick=assistToilet;
+  $('roughToilet').onclick=()=>interfere('roughToilet');
+  $('cleanToilet').onclick=cleanToilet;
+  for(const choice of pickupTypes){
+    const b=document.createElement('button');
+    b.className='option';
+    b.setAttribute('data-pickup-type',choice.type);
+    b.innerHTML=portraitSVG(choice.art)+`<strong>${choice.name}</strong><small>${choice.sub}</small><p>${choice.description}</p>`;
+    b.onclick=()=>pickupIndividual(choice.type,b);
+    $('options').append(b);
+  }
+  $('choose').onclick=()=>{
+    if(vitals.dead)return;
+    persist();
+    openPicker();
+  };
+  $('picker-close').onclick=resumeCurrentGame;
+  setPickupOptions($('custom-pickup-type'),pickupTypes.map(({type,name})=>[type,name]));
+  for(const key of customPickupTraits){
+    setPickupOptions($('custom-pickup-'+key),[['','お任せ'],['low','控えめ'],['normal','普通'],['high','強め']]);
+  }
+  $('custom-pickup-open').onclick=openCustomPickup;
+  $('custom-pickup-back').onclick=leaveCustomPickup;
+  $('custom-pickup-type').onchange=updateCustomPickupOptions;
+  $('custom-pickup-form').onsubmit=submitCustomPickup;
+  $('pickup-back').onclick=cancelPickup;
+  $('pickup-confirm').onclick=confirmPickup;
+  bindDialogKeyboard($('picker'),document,()=>{
+    if(pendingPickup)return [$('pickup-back'),$('pickup-confirm')];
+    if(!$('custom-pickup').hidden)return [...$('custom-pickup').querySelectorAll('button,select')].filter(control=>!control.hidden&&!control.disabled);
+    return [...$('picker-choices').querySelectorAll('button')].filter(button=>!button.hidden);
+  },()=>{
+    if(pendingPickup)cancelPickup();
+    else if(!$('custom-pickup').hidden)leaveCustomPickup();
+    else if(hasCurrentIndividual())resumeCurrentGame();
+    else openTitle();
+  });
+  $('reset-cancel').onclick=()=>{
+    $('reset-dialog').hidden=true;
+    $('reset').focus();
+  };
+  $('reset-confirm').onclick=()=>performReset();
+  bindDialogKeyboard($('reset-dialog'),document,()=>[$('reset-cancel'),$('reset-confirm')],()=>$('reset-cancel').onclick());
+  $('reset').onclick=resetCurrent;
+  new ResizeObserver(resize).observe(canvas);
+  $('pause').onclick=()=>{
+    if(vitals.dead)return;
+    setPaused(!paused);
+    persist()
+  };
+  $('speed').onclick=()=>{
+    if(vitals.dead)return;
+    setSpeed(speed===1?2:1);
+  };
+  $('light').onclick=()=>{
+    if(vitals.dead||isEatingToiletMark())return;
+    const sleepMode=night?sleepingInFuton():null;
+    setNight(!night);
+    if(isPoisonImmobile()){presentActivity(night?'部屋が暗くなった。':'部屋が明るくなった。');return;}
+    if(isFutonWaking()||weakenedByHunger()||toiletTrip)return;
+    if(sleepMode){
+      leaveSleepOrEnter(behaviorIndex.stretch,sleepMode);
+      return;
+    }
+    const sleepTransition=nightSleepTransition({night,blanketPresent,reaction,afterglow,despairActive:despair.active,distanceMode:currentDistanceBehavior().mode,key:states[current].key,stateTime,duration:states[current].duration});
+    if(sleepTransition.ready){
+      distanceMode='neutral';
+      stateTime=sleepTransition.stateTime;
+    }
+    if(!paused){
+      if(despair.active){presentDespair(true);return;}
+      if(afterglow){afterglow=null;enter(current);}
+      speak(kind==='red'?(night?'クラ……ミャンミャ！':'ア……アカリュイ！'):night?'……クラ……ネンネ？':'ア……アカルイ……');
+      presentActivity(night?'部屋が暗くなった。':'部屋が明るくなった。');
+    }
+  };
+  canvas.onclick=e=>{
+    if(commandsBlocked()||attention>0)return;
+    const r=canvas.getBoundingClientRect(),
+    view=sceneViewport(r.width,r.height),
+    mx=(e.clientX-r.left-view.offsetX)/view.scale,
+    my=(e.clientY-r.top-view.offsetY)/view.scale;
+    const { width, height } = currentCharacterDimensions(currentPose(kind,states[current].key));
+    if(Math.abs(mx-x)<width/2+8&&my>y-height-8&&my<y+12){
+      if(isPoisonImmobile()){
+        speakFinalPoison();
+        presentActivity(poisonSymptoms[3].text);
+        return;
+      }
+      if(weakenedByHunger()){attention=6;presentHungerWeakness();return;}
+      if(despair.active){presentDespair();return;}
+      if(afterglow){
+        const tuckedWithToy=toySleepUsesFuton()&&atFutonTarget(distanceTarget());
+        afterglow=null;
+        if(tuckedWithToy){
+          current=behaviorIndex.sleep;
+          stateTime=0;
+        }else enter(current);
+      }
+      attention=6;
+      const key=states[current].key;
+      const tapKey=key==='sleep'&&!atFutonTarget(distanceTarget())?'walk':key;
+      speak(chooseReply(tapReplyCandidates(tapKey,kind,individual)));
+      presentActivity('こちらの気配に反応して声を出した。');
+    }
+  };
+  document.addEventListener('visibilitychange', ()=>{
+    last=performance.now();
+    persist();
+    requestGameFrame();
+  });
+  window.addEventListener('pagehide', persist);
+  if(!logs.length){
+    logs=[{
+      time:0,
+      text:'路地裏で拾った白鼠種を、空き部屋に連れてきた。'
+    }]
+  }
+  updateProfile();
+  $('picker').hidden=true;
+  journalView.renderLog(logs);
+  journalView.renderHighlights(highlights);
+  openTitle();
+}
+initialize();

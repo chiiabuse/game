@@ -1,0 +1,71 @@
+// Order entries by priority for the result screen when choices compete.
+const highlightTypes={
+  becameBuna:{group:'condition',text:'すべての部位を失い、ブナになった。'},
+  recovered:{group:'condition',text:'絶望から立ち直った。'},
+  despairMeal:{group:'condition',text:'絶望したままヤンパァを食べ、身体ダメージを受けた。'},
+  despair:{group:'condition',text:'絶望し、伏せたまま動かなくなった。'},
+  firstLoss:{group:'condition',text:'初めて体の一部を失った。'},
+  song:{group:'daily',text:'安心して、にこにこしながら歌った。'},
+  relieved:{group:'relationship',text:'警戒が和らぎ、ほっとした様子を見せた。'},
+  friendlyApproach:{group:'relationship',text:'機嫌よく自分から近づいてきた。'},
+  toiletProtest:{group:'toilet',text:'抗議するように、わざと床にヤンパァをした。'},
+  assistedToilet:{group:'toilet',text:'ポンヨチをしてもらい、ペットシートにヤンパァをした。'},
+  ballChase:{group:'daily',text:'追いついたボールを転がし返した。'},
+  toySleep:{group:'daily',text:'クマのぬいぐるみをそばに引き寄せて眠った。'},
+  bearGift:{group:'care',text:'クマのぬいぐるみを初めて受け取った。'},
+  pochetteGift:{group:'care',text:'ポシェットを初めて受け取った。'},
+  ballMemory:{group:'daily',text:'以前ぶつけられたボールを、警戒しながら目で追った。'},
+  toiletCleanup:{group:'toilet',text:'トイレの汚れをきれいにしてもらった。'},
+  toiletSuccess:{group:'toilet',text:'自分でペットシートにヤンパァをした。'},
+  toiletMiss:{group:'toilet',text:'ペットシートを外し、床にヤンパァをした。'}
+};
+const highlightDefinitions=Object.entries(highlightTypes);
+// Older saves can only show moments evidenced by their remaining narrative log.
+const legacyHighlightPatterns=Object.entries({
+  becameBuna:/すべて失い、ブナになった。$/,
+  recovered:/得意げに声を上げている。$/,
+  despair:/つらい状態が長く続き、伏せたまま反発することもやめた。$/,
+  ballMemory:/ボールをぶつけられたことを思い出し、/,
+  ballChase:/追いついたボールを(?:転がし返した|鼻先で転がし返している)。$/
+});
+
+export function readRunHighlights(saved,logs){
+  if(saved&&typeof saved==='object'){
+    return Object.fromEntries(Object.keys(highlightTypes).flatMap(key=>{
+      const entry=saved[key];
+      if(!Number.isFinite(entry?.time)||entry.time<0)return [];
+      return [[key,{time:entry.time}]];
+    }));
+  }
+  const highlights={};
+  for(let index=logs.length-1;index>=0;index--){
+    const entry=logs[index];
+    if(!Number.isFinite(entry?.time)||entry.time<0||typeof entry.text!=='string')continue;
+    for(const [key,pattern] of legacyHighlightPatterns)if(pattern.test(entry.text))addRunHighlight(highlights,key,entry.time);
+  }
+  return highlights;
+}
+
+export function addRunHighlight(highlights,key,time){
+  if(highlights[key])return false;
+  highlights[key]={time};
+  return true;
+}
+
+export function listRunHighlights(highlights,limit=10){
+  let moments=[];
+  for(const [key,{group,text}] of highlightDefinitions){
+    const entry=highlights[key];
+    if(entry)moments.push({group,time:entry.time,text});
+  }
+  if(moments.length>limit){
+    const groupCounts=new Map();
+    for(const moment of moments){
+      moment.round=groupCounts.get(moment.group)??0;
+      groupCounts.set(moment.group,moment.round+1);
+    }
+    moments.sort((a,b)=>a.round-b.round);
+    moments=moments.slice(0,limit);
+  }
+  return moments.sort((a,b)=>a.time-b.time).map(({time,text})=>({time,text}));
+}

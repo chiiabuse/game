@@ -1,0 +1,134 @@
+import { observationCategories } from './observation-book.js';
+import { createCanvasPainter } from './canvas-painter.js';
+import { createCharacterPainter } from './character-painter.js';
+import { posedSVG } from './silhouette-art.js';
+import { bindDialogKeyboard } from './dialog-keyboard.js';
+import { futonCenter } from './futon-sleep-art.js';
+
+function drawObservationArt(canvas,entry){
+  canvas.width=320;canvas.height=240;
+  const ctx=canvas.getContext('2d');
+  const painter=createCanvasPainter(ctx);
+  const drawCharacter=createCharacterPainter(ctx,painter,draw);
+  function draw(){
+    ctx.clearRect(0,0,320,240);
+    const originalKind=entry.originalKind||entry.kind;
+    const baby=originalKind==='red'||originalKind==='white';
+    const sleep=entry.inFuton===true;
+    const characterY=sleep?futonCenter.y:218;
+    ctx.save();
+    // The shared futon painter uses room coordinates; map its baseline into this thumbnail.
+    if(sleep)ctx.translate(0,190-futonCenter.y);
+    drawCharacter({kind:entry.kind,originalKind,baby,spriteScale:sleep&&entry.kind==='buna'?1:baby?1.35:.9,
+      key:entry.behaviorKey||'look',x:160,y:characterY,t:0,target:{x:160,y:characterY},pose:entry.pose,face:entry.face,
+      dead:!!entry.dead,missingLimbs:entry.missingLimbs||0,
+      toyPresent:entry.prop==='toy',pochettePresent:entry.prop==='pochette',
+      futonX:sleep?160:null,toyInFuton:sleep&&entry.prop==='toy'});
+    ctx.restore();
+  }
+  canvas.setAttribute('role','img');
+  canvas.setAttribute('aria-label',entry.title);
+  draw();
+}
+
+export function createObservationView(doc,book){
+  const get=id=>doc.getElementById(id);
+  let category=null;
+  const categoryButtons=[];
+  // Art is fixed by catalog ID. Keep at most one thumbnail per discovered item.
+  const artCache=new Map();
+  function artFor(entry){
+    const cached=artCache.get(entry.id);
+    if(cached)return cached;
+    let art;
+    if(entry.category==='individual'){
+      // Native SVG images handle cached and delayed decoding without a Canvas repaint race.
+      art=doc.createElement('img');art.alt=entry.title;art.width=320;art.height=240;art.decoding='async';
+      art.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(posedSVG(entry.kind,entry.pose,null,0,null,0,entry.missingLimbs||0,entry.originalKind||entry.kind));
+    }else{
+      art=doc.createElement('canvas');
+      drawObservationArt(art,entry);
+    }
+    artCache.set(entry.id,art);
+    return art;
+  }
+  function resetScroll(){
+    get('observation-grid').scrollTop=0;
+    get('observation-screen').scrollTop=0;
+  }
+  function showDetail(entry){
+    const detail=get('observation-detail');
+    detail.hidden=false;
+    get('observation-detail-title').textContent=entry.title;
+    get('observation-description').textContent=entry.description;
+  }
+  function render(){
+    book.refresh();
+    for(const {id,button} of categoryButtons)button.setAttribute('aria-pressed',String(id===category));
+    get('observation-content').hidden=category===null;
+    if(category===null){get('observation-grid').replaceChildren();get('observation-detail').hidden=true;return;}
+    const entries=book.entries(category);
+    const discovered=entries.filter(entry=>entry.unlocked).length;
+    get('observation-category-title').textContent=observationCategories.find(item=>item.id===category).name+'（'+discovered+'/'+entries.length+'件）';
+    get('observation-detail').hidden=!entries.length;
+    let selectedCard=null;
+    function selectCard(card,entry){
+      if(selectedCard===card)return;
+      selectedCard?.setAttribute('aria-pressed','false');
+      selectedCard=card;
+      card.setAttribute('aria-pressed','true');
+      showDetail(entry);
+    }
+    const cards=entries.map(entry=>{
+      const card=doc.createElement('button');
+      card.type='button';card.className='observation-card'+(category==='death'?' is-text-card':'')+(entry.unlocked?'':' is-unknown');
+      card.setAttribute('aria-pressed','false');
+      if(category!=='death'){
+        if(entry.unlocked){
+          card.append(artFor(entry));
+        }else{
+          const mark=doc.createElement('span');mark.className='observation-unknown';mark.textContent='？';mark.setAttribute('aria-hidden','true');card.append(mark);
+        }
+      }
+      const label=doc.createElement('strong');label.textContent=entry.title;card.append(label);
+      card.onclick=()=>selectCard(card,entry);
+      return card;
+    });
+    get('observation-grid').replaceChildren(...cards);
+    if(entries.length){
+      const first=Math.max(0,entries.findIndex(entry=>entry.unlocked));
+      selectCard(cards[first],entries[first]);
+    }
+  }
+  for(const item of observationCategories){
+    const button=doc.createElement('button');button.type='button';button.textContent=item.name;
+    button.setAttribute('aria-controls','observation-content');
+    button.onclick=()=>{category=item.id;get('observation-message').hidden=true;render();resetScroll();};
+    categoryButtons.push({id:item.id,button});
+    get('observation-categories').append(button);
+  }
+  function setDeleteOpen(open){
+    get('observation-delete-dialog').hidden=!open;
+    get('observation-panel').inert=open;
+    get('observation-delete-error').hidden=true;
+    (open?get('observation-delete-cancel'):get('observation-delete')).focus({preventScroll:true});
+  }
+  function open(message='カテゴリを選択してください。'){
+    category=null;
+    get('observation-delete-dialog').hidden=true;
+    get('observation-panel').inert=false;
+    get('observation-message').hidden=false;
+    get('observation-message').textContent=message;
+    render();
+    resetScroll();
+  }
+  get('observation-delete').onclick=()=>setDeleteOpen(true);
+  get('observation-delete-cancel').onclick=()=>setDeleteOpen(false);
+  get('observation-delete-confirm').onclick=()=>{
+    if(!book.clear()){get('observation-delete-error').hidden=false;return;}
+    artCache.clear();
+    setDeleteOpen(false);open('観察記録を削除しました。');
+  };
+  bindDialogKeyboard(get('observation-delete-dialog'),doc,()=>[get('observation-delete-cancel'),get('observation-delete-confirm')],()=>setDeleteOpen(false));
+  return {open,render};
+}
