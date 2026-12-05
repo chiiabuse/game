@@ -1538,6 +1538,7 @@ function submitCustomPickup(event){
   pickupIndividual($('custom-pickup-type').value,$('custom-pickup-confirm'),custom);
   pendingPickup.customSettings=customPickupSettings();
 }
+const pickupQuestionNames={evil:'白豚',normal:'白豚',red:'赤糞',white:'巻糞',buna:'ゴミ'};
 function pickupIndividual(type,trigger,custom){
   pendingPickup={...createIndividual(type,Math.random,Date.now,custom),trigger,initialHunger:custom?.initialHunger,initialUrge:custom?.initialUrge};
   const {kind:pickupKind,individual:pickup}=pendingPickup;
@@ -1546,6 +1547,7 @@ function pickupIndividual(type,trigger,custom){
   $('pickup-name').textContent=preview.name;
   $('pickup-sub').textContent=preview.sub;
   $('pickup-temperament').textContent=temperamentLabelFor(pickupKind,pickup);
+  setText('pickup-preview-title','この'+pickupQuestionNames[pickupKind]+'を拾う？');
   $('pickup-personality').innerHTML=personalityHTML(preview.personality);
   $('pickup-place').textContent=preview.capturePlace;
   $('pickup-length').textContent=preview.length;
