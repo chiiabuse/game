@@ -25,8 +25,8 @@ export function distanceNarration(behavior,kind,individual,fear){
   }
   return behavior.mode==='hide'?{...behavior,lines:fearVoiceLines('hide',kind,individual,behavior.lines)}:behavior;
 }
-export function idleItemPlan({baby,toyPresent,pochettePresent,night,individual,itemAttachment}){
-  const steps=itemMomentSteps(baby,toyPresent,pochettePresent).filter(step=>!night||step.type==='toySleep');
+export function idleItemPlan({kind,baby,toyPresent,pochettePresent,night,individual,itemAttachment}){
+  const steps=itemMomentSteps(baby,toyPresent,pochettePresent,kind).filter(step=>!night||step.type==='toySleep');
   const toyAttachment=itemAttachment.kumacha/600;
   return {
     probability:Math.min(.9,(night?.55:.3)*traitFactor(individual,'attachment',1)),

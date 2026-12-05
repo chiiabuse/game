@@ -43,7 +43,7 @@ export function createObservationScene(ctx,painter,entry){
     }
   }
   function drawFront(){
-    if(mark)drawToiletMark(ctx,painter,mark,.55);
+    if(mark&&type!=='meal')drawToiletMark(ctx,painter,mark,.55);
     if(type==='ball'){
       // drawBall uses the room's floor for its shadow; map both ball and shadow together.
       ctx.save();ctx.translate(258,214-ballFloorY*.55);ctx.scale(.55,.55);

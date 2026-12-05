@@ -38,7 +38,7 @@ import { chooseWeighted } from './random-choice.js';
 import { commandReplyCandidates, rememberCommandReply } from './command-reply-variety.js';
 import { dialogueFace, faceTones, characterVoice, softenModestRequests } from './dialogue-policy.js';
 import { lossAttachmentScale } from './item-attachment.js';
-import { planAfterglow, satisfiedSongStep, toiletAfterglowStep, modestToiletMissFace } from './afterglow-plan.js';
+import { planAfterglow, satisfiedSongStep, toiletAfterglowStep, toiletSceneLines, modestToiletMissFace } from './afterglow-plan.js';
 import { reactionDescription, reactionOpeningText, reducedReactionText, commandWindupText, actionTitle } from './reaction-description.js';
 import { profiles, careIds, actionIds, extraActions } from './game-data.js';
 import { readSave, writeSave, removeSave, readSelected, writeSelected, readRoomNight, writeRoomNight, readCustomPickupSettings, writeCustomPickupSettings, readLastResult, writeLastResult } from './storage.js';
@@ -148,6 +148,7 @@ let lastReply=null;
 let recentUtterances=[];
 let saveClock = 0;
 let pendingPickup=null;
+const sceneUtterances=new Map();
 
 function makeStates(){
   const result=createBehaviorStates(kind,profile);
@@ -422,7 +423,7 @@ function attachmentReplies(action){
 function startItemMoment(){
   if(poisonStage(vitals,elapsed)>=2)return false;
   if(vitals.dead||vitals.hunger>=120||reaction||afterglow||paused||despair.active||emotions.fear>=35||emotions.hate>=45)return false;
-  const plan=idleItemPlan({baby:profile.baby,toyPresent,pochettePresent,night,individual,itemAttachment});
+  const plan=idleItemPlan({kind,baby:profile.baby,toyPresent,pochettePresent,night,individual,itemAttachment});
   const candidates=plan.candidates.filter(({step})=>t>=(scoldedPrideUntil.get(step.type)??0));
   if(!candidates.length||Math.random()>plan.probability)return false;
   const choice=chooseWeighted(candidates).step;
@@ -734,10 +735,10 @@ function presentToiletReminder(){
   const buna=kind==='buna';
   const brazen=temperamentKeyFor(kind,individual)==='brazen';
   const text=brazen?'トイレの汚れを見て、こちらに掃除を要求している。':'トイレの汚れを見て、そっと離れた。';
-  const line=buna?(brazen?'ブニャッ！ ブニャッ！':'ブ……ブニャ……？'):
-    (brazen?'ヤンパァ、カタヅケル、ギム！':'ヤンパァ、キレイキレイ、オネシマ……');
   setText('mood',brazen?'掃除を要求している。':'汚れを気にしている。');
-  speak(line,3,{tone:brazen?'angry':'plead',literal:buna});
+  const presentation={tone:brazen?'angry':'plead',literal:buna};
+  if(buna)speak(brazen?'ブニャッ！ ブニャッ！':'ブ……ブニャ……？',3,presentation);
+  else speakSceneLines(toiletSceneLines('reminder',brazen),'toilet:reminder',3,presentation);
   presentActivity(text);
 }
 function cleanToilet(){
@@ -754,11 +755,12 @@ function cleanToilet(){
     clearSpeechTiming();
     const buna=kind==='buna';
     const brazen=temperamentKeyFor(kind,individual)==='brazen';
-    const line=buna?(brazen?'ブニャーッ！':'ブニャ♪'):(brazen?'キレイキレイ、トーゼン！':'キレイキレイ、アリガト！');
     stateTime=0;
     text+=brazen?'きれいになったのを見て、得意そうな顔をした。':'きれいになったのを見て、ほっとしたようだ。';
     setText('mood',brazen?'きれいで当然だと思っているようだ。':'きれいになって安心したようだ。');
-    speak(line,3,{face:brazen?'smug':'smile',literal:buna});
+    const presentation={face:brazen?'smug':'smile',literal:buna};
+    if(buna)speak(brazen?'ブニャーッ！':'ブニャ♪',3,presentation);
+    else speakSceneLines(toiletSceneLines('cleanup',brazen),'toilet:cleanup',3,presentation);
   }
   recordRunHighlight('toiletCleanup');
   presentCommandActivity(action,count,text);
@@ -796,6 +798,7 @@ function applyProfileFormChange({deferReport=false}={}){
   lastIdleObservation=null;
   // The current command still uses its opening reply to describe the reaction.
   recentUtterances=[];
+  sceneUtterances.clear();
   commandReplyHistory.length=0;
   updateProfile();
   recordRunHighlight('becameBuna');
@@ -947,7 +950,11 @@ function interfere(command){
     if(bracesForClap)observationBook.unlock('reaction.clapAnticipation');
   }
   if(!terminal){
-    if(scoldResponse)speak(scoldResponse.line,defaultOpeningDuration,{faceOverride:scoldResponse.face});
+    if(scoldResponse){
+      const presentation={faceOverride:scoldResponse.face};
+      if(kind==='buna')speak(scoldResponse.line,defaultOpeningDuration,presentation);
+      else speakSceneLines(scoldResponse.lines,'scold:'+scoldResponse.type,defaultOpeningDuration,presentation);
+    }
     else if(bracesForClap)speakClapAnticipation(defaultOpeningDuration);
     else speakCommandReply(defaultOpeningDuration);
   }
@@ -1158,10 +1165,14 @@ const afterglowMoods={
   pochettePride:'お気に入りを見せびらかし、得意になっている。',
   relax:'怖さが和らぎ、ほっとしている。'
 };
+const variedAfterglowTypes=new Set(['sniff','watch','cuddle','relax','settle','toiletMiss','dirtySheet','toyPride','pochettePride']);
 function presentAfterglowStep(step,text=step.text){
   const tone=step.type==='watch'?'cautious':step.type==='sniff'?'sad':faceTones[step.face]||'neutral';
   const seconds=afterglow.realTime||step.type==='revive'?step.duration:3;
-  step.face=speakLine(step.lines,seconds,{tone,face:step.face,literal:step.literal,faceOverride:step.fixedFace?step.face:undefined});
+  const presentation={tone,face:step.face,literal:step.literal,faceOverride:step.fixedFace?step.face:undefined};
+  step.face=kind!=='buna'&&variedAfterglowTypes.has(step.type)
+    ?speakSceneLines(step.lines,step.speechKey??'afterglow:'+step.type,seconds,presentation)
+    :speakLine(step.lines,seconds,presentation);
   if(step.type==='sing')recordRunHighlight('song');
   if(step.type==='nannare')observationBook.unlock('behavior.nannare');
   if(step.type==='toySleep')recordRunHighlight('toySleep');
@@ -1185,7 +1196,7 @@ function startAfterglow(previous){
   const revival=afterglow?.action==='recovered'&&afterglow.until>t?{...afterglow.step,duration:afterglow.until-t}:null;
   const steps=planAfterglow(previous.action,previous.face,emotions,toyPresent,commandScoldFace(previous.action)==='scared',kind,individual);
   afterglow={action:previous.action,steps:steps.map(step=>({...step,duration:step.duration*(step.type==='sniff'?(previous.lossScale||1):1)})),index:0,age:0};
-  if(previous.memory&&!afterglow.steps.some(step=>step.type==='watch'))afterglow.steps.unshift({type:'watch',duration:4.5,pose:'fists',face:dialogueFace('cautious',emotions),text:previous.memory.afterglow,lines:[previous.memory.later[0]]});
+  if(previous.memory&&!afterglow.steps.some(step=>step.type==='watch'))afterglow.steps.unshift({type:'watch',duration:4.5,pose:'fists',face:dialogueFace('cautious',emotions),text:previous.memory.afterglow,lines:kind==='buna'?[previous.memory.later[0]]:previous.memory.later,speechKey:'memory:'+previous.memory.key});
   if(revival)afterglow.steps.unshift(revival);
   stateTime=0;
   attention=0;
@@ -1349,6 +1360,7 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   clearSpeechTiming();
   lastReply=null;
   recentUtterances=[];
+  sceneUtterances.clear();
   commandReplyHistory.length=0;
   lastBunaUtterance='';
   distanceMode='neutral';
@@ -1650,6 +1662,20 @@ function speakLine(lines,seconds,presentation){
   const {text}=chooseWeighted(lines.map(line=>({text:line,weight:1})));
   return speak(text,seconds,presentation);
 }
+// Short-lived, scene-local voice history; never persisted or applied to Buna.
+function speakSceneLines(lines,scene,seconds,presentation){
+  const candidates=[],seen=new Set();
+  for(const line of lines){
+    const text=characterVoice(line,kind,presentation.tone||'neutral',individual);
+    if(seen.has(text))continue;
+    seen.add(text);
+    candidates.push({text,weight:1});
+  }
+  const recent=sceneUtterances.get(scene)||[];
+  const {text}=chooseWeighted(candidates,Math.random,recent);
+  sceneUtterances.set(scene,[...recent,text].slice(-4));
+  return speak(text,seconds,presentation);
+}
 function speak(reply,seconds=3,presentation={}){
   if(vitals.dead)return;
   if(speechClock<poisonSpeechUntil&&!presentation.impact&&!presentation.poisonSymptom&&!presentation.limbLoss)return;
@@ -1706,6 +1732,7 @@ function advanceSpeechClock(seconds){
 function room(foodFrame=feedingFrame(reaction)){
   foodFrame??=uneatenFood;
   drawRoom({night,blanketPresent,bedOffset,crumbsEaten:crumbsEaten(),toiletMarks:toilet.marks,
+    hiddenToiletMark:isEatingToiletMark()?toiletMeal:null,
     toiletScale:profile.baby?.65:profile.spriteScale,foodServed:foodFrame?.food??0,poisonedFood:foodFrame?.poisoned??false});
 }
 function roomBallFrame(view){
@@ -1738,7 +1765,6 @@ function setNight(value){
   }
   setText('light',night?'☀ 昼にする':'☾ 夜にする');
   $('light').setAttribute('aria-pressed',night);
-  setText('light-label',night?'夜':'昼');
 }
 function performReset(){
   if(!selected)return;

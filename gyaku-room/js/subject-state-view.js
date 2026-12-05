@@ -21,9 +21,12 @@ export function missingPartsLabel(mask){
   }
   return label;
 }
+function updateSubjectField(get,id,text){
+  const field=get(id);
+  if(field.textContent!==text)field.textContent=text;
+}
 export function renderSubjectState(get,{face,pose,missingLimbs}){
-  for(const [id,text] of [['face',faceLabel(face)],['pose',poseLabel(pose)],['missing',missingPartsLabel(missingLimbs)]]){
-    const field=get('subject-'+id);
-    if(field.textContent!==text)field.textContent=text;
-  }
+  updateSubjectField(get,'subject-face',faceLabel(face));
+  updateSubjectField(get,'subject-pose',poseLabel(pose));
+  updateSubjectField(get,'subject-missing',missingPartsLabel(missingLimbs));
 }

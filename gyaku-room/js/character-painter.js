@@ -1,3 +1,4 @@
+import { drawToiletMark } from './room-painter.js';
 import { snackFrame } from './feeding.js';
 import { poisonStumbleFrame } from './poison-motion.js';
 import { tearStyleKey } from './tear-art.js';
@@ -40,6 +41,12 @@ export function toiletMealPosition(mark,baby,kind,spriteScale){
   const {width,height}=characterDimensions(baby,kind,'collapsed',spriteScale);
   // The lowered face sits to the left of center in the collapsed drawing.
   return {x:mark.x+width*.10,y:mark.y-spriteTopOffset(kind,height)-height*.79};
+}
+// Shared foreground food position for gameplay and observation thumbnails.
+// Lower the food by 5% of body height; keep the existing .55 food / .8 body reference ratio.
+export function toiletMealMarkFrame(x,y,baby,kind,spriteScale){
+  const {width,height}=characterDimensions(baby,kind,'collapsed',spriteScale);
+  return {point:{x:x-width*.10,y:y+spriteTopOffset(kind,height)+height*.84},scale:(baby?.65:spriteScale)*.6875};
 }
 function speechAnchor(kind,pose,missingLimbs,x,spriteY,width,height){
   if(kind==='buna'&&pose==='supine'){
@@ -316,6 +323,10 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       ctx.scale(-.82*side,.82);
       drawSidePalm();
       ctx.restore();
+    }
+    if(eatingToiletMark&&!dead){
+      const meal=toiletMealMarkFrame(x,characterY+Math.sin(t*10)*.9,baby,kind,spriteScale);
+      drawToiletMark(ctx,painter,meal.point,meal.scale);
     }
     if(halo)return {x:x+halo.x,y:y+halo.y-halo.radiusY-halo.lineWidth/2};
     return speechAnchor(kind,pose,missingLimbs,x,characterY+spriteTop,w,h);

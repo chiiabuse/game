@@ -30,6 +30,41 @@ const scoldResponses={
     brazen:{line:'ハァ？ チャル、キタ、ダケ！',text:'その場で立ち止まり、近づいただけだと言い返した。'}
   }
 };
+const scoldVariants={
+  sing:{
+    modest:["ゴメナサ……ウタ、ヤメル……","ウタ……メッ……？ ゴメナサ……"],
+    brazen:["チャルノ、プリチーナ、ウタ、キケ！","ウタ、チャルノ、ケンリ！"]
+  },
+  stomp:{
+    modest:["セッ！ トストス、ヤメル……","セッ！ オコルノ、ヤメ……"],
+    brazen:["チャル、ワルナイ！","ハァ？ オマ、ウッサ！"]
+  },
+  toiletMiss:{
+    modest:["ゴメナサ……ヤンパァ、シッパイ","ツギ、ヤンパァ、チャント、スル……"],
+    brazen:["チャルノ、エリートヤンパァ！ ナニワルイ！？","ヤンパァ、ココ、スル！ チャル、キメル！"]
+  },
+  pochettePride:{
+    modest:["ゴメナサ……ポシェ、ミセタカッタ……","ポシェ……ミセル、ヤメ……ゴメナサ……"],
+    brazen:["チャルノ、ポシェ、ホメル、ギム！","プリチーナ、チャルニ、ポシェ、フサワシ！"]
+  },
+  toyPride:{
+    modest:["ゴメナサ……クマチャ、ミセタカッタ……","クマチャ……ミセル、ヤメ……ゴメナサ……"],
+    brazen:["チャルノ、クマチャ、ホメル、ギム！","プリチーナ、チャルニ、クマチャ、フサワシ！"]
+  },
+  hunger:{
+    modest:["ゴメナサ……タパスタ、マツ……","タパスタ……マツ……ゴメナサ……"],
+    brazen:["ハァ？ タパスタ、ハヨ！","ハヨ、タパスタ！ オマ、ノロマ！"]
+  },
+  approach:{
+    modest:["チカヅク……ダメ……？","チャル、ソバ……ダメ……？"],
+    brazen:["チャル、ワザワザ、ソバ、キタノニ！","ハァ？ クソニンゲン、ウッサ！"]
+  }
+};
+
+const reviewedScoldText={
+  sing:{brazen:'歌うのをやめ、涙をこらえながら、こちらに言い返した。'},
+  toiletMiss:{modest:'床のヤンパァを見ながら、怯えた様子で小さく返事をした。',brazen:'床のヤンパァを見ながら、こちらに言い返した。'}
+};
 const scoldDistanceTypes={protest:'stomp',approach:'approach'};
 
 export function isScoldedPride(type){
@@ -57,6 +92,6 @@ export function scoldReactionFor(stepType,distanceMode,kind,individual){
   const temperament=temperamentKeyFor(kind,individual);
   const brazen=temperament==='brazen';
   const {line,text,bunaText,stomp}=responses[brazen?'brazen':'modest'];
-  return {type,line,text:kind==='buna'&&bunaText?bunaText:text,
+  return {type,line,...(kind==='buna'?{}:{lines:[line,...scoldVariants[type][temperament]]}),text:kind==='buna'?(bunaText??text):(reviewedScoldText[type]?.[temperament]??text),
     face:scoldFace(temperament,type),pose:brazen?'fists':'crouch',stomp};
 }

@@ -52,7 +52,7 @@ const physicalReplyVariants={
     },
     modest:{
       low:[['ソコ……ツツクノ、ヤメ……','afraid'],['オテテ、ソット……オネシマ……','afraid']],
-      high:[['モウ、ツツク、ヤメ……オネシマ……','afraid'],['オテテ……コッチ、コナイデ……','afraid']]
+      high:[['モウ、ツツク、ヤメ……オネシマ……','afraid'],['ツンツン、モーイヤ……','afraid']]
     }
   },
   slap:{

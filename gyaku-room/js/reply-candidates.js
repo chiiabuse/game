@@ -14,6 +14,8 @@ import { memoryCareCandidates } from './event-memory.js';
 
 const fearResponseActions=['scold','poke','slap','kick','ballHit','shoo','clap'];
 const actionsWithoutPleading=['slap','kick','ballHit'];
+const damageComplaintActions=new Set(['poke','slap','kick','ballHit']);
+const damageComplaintLines=['コレ、チーギャク！','チーギャク、スンナ！'];
 // Food permission requests belong to modest individuals, including shared lines.
 const brazenFoodPhrases=new Map(Object.entries({
   'タベテ、イイ……？':'タベル……トンナ……',
@@ -80,6 +82,10 @@ export function adverseReplyCandidates({base,action,phase,kind,emotions,individu
   items.push(...redTemperamentAdverseCandidates(action,phase,kind,individual,weights.angry));
   items=fearVoiceCandidates(items,'general',kind,individual,'afraid');
   items=physicalReplyCandidates(items,{action,phase,kind,individual,fear:emotions.fear,repeatCount});
+  // Only post-contact physical reactions; Buna retains its dedicated voice path.
+  if(kind!=='buna'&&temperamentKeyFor(kind,individual)==='brazen'&&damageComplaintActions.has(action)){
+    for(const text of damageComplaintLines)items.push({text,tone:'angry',weight:weights.angry});
+  }
   const fearReply=fearResponseActions.includes(action)&&strongFearReply(kind,individual,emotions.fear);
   if(fearReply){
     // Keep a 75% share before repeat filtering, regardless of the base pool size.

@@ -167,14 +167,18 @@ export function createRoomPainter(ctx,painter,createCanvas){
   const drawCachedBackground=createCanvas?createBackgroundLayer(ctx,createCanvas):null;
   const {ellipse,path,line,drawCloudBed,drawTapasta}=painter;
 
-function drawToiletArea(night,toiletMarks,toiletScale){
+function drawToiletArea(night,toiletMarks,toiletScale,hiddenToiletMark){
   drawPetSheet(ctx,painter,night);
-  for(const [spot,slots] of Object.entries(toiletMarks)){
-    for(const slot of slots)drawToiletMark(ctx,painter,toiletSpots[spot][slot],toiletScale);
+  for(const spot in toiletMarks){
+    if(!Object.hasOwn(toiletMarks,spot))continue;
+    for(const slot of toiletMarks[spot]){
+      if(spot===hiddenToiletMark?.spot&&slot===hiddenToiletMark.slot)continue;
+      drawToiletMark(ctx,painter,toiletSpots[spot][slot],toiletScale);
+    }
   }
 }
 
-function drawRoom({night,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},foodServed=false,poisonedFood=false,toiletScale=1}){
+function drawRoom({night,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,poisonedFood=false,toiletScale=1}){
   if(!drawCachedBackground?.(night))drawBackground(night);
   // Cloud-shaped bedding; keep the existing ownership and bed movement.
   if(blanketPresent)drawCloudBed(futonCenter.x+bedOffset,futonCenter.y);
@@ -190,7 +194,7 @@ function drawRoom({night,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},foo
   }
   // Visible floor scuff.
   line(87, 566, 107, 563, '#a59d7d55', 1);
-  drawToiletArea(night,toiletMarks,toiletScale);
+  drawToiletArea(night,toiletMarks,toiletScale,hiddenToiletMark);
 }
   return { drawShelter, drawRoom };
 }

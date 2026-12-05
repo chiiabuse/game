@@ -13,7 +13,7 @@ export const observationCategories=[
   {id:'behavior',name:'通常行動'},
   {id:'reaction',name:'反応・状態の変化'},
   {id:'item',name:'持ち物との行動'},
-  {id:'waste',name:'特殊な排泄・摂食'}
+  {id:'waste',name:'排泄・摂食'}
 ];
 const observationStorageKey='chii-silhouette-observations-v1';
 const behaviorRecordIds=new Map();
