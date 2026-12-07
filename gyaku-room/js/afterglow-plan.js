@@ -76,7 +76,7 @@ export function satisfiedSongStep(kind,emotions){
 
 // Keep Buna's existing input pool and voice selection unchanged.
 const afterglowVariants={
-  sniff:['……ウゥ……グスッ……','……ヒック……モウ……'],
+  sniff:['……ウゥ……グスッ……','……ヒック……'],
   cuddle:['クマチャ……ソバ……','クマチャ……ギュウ……'],
   relax:['……フウ……ヨカッタ……','……ホッ……モウ、ヘイキ……？'],
   careSettle:['……ン……ダイジョブ……','……チャル……ココ……'],

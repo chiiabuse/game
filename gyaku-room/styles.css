@@ -734,7 +734,7 @@ border-color:#d6c8ba}
 .title-card h1{margin:0 0 24px;font-size:clamp(26px,8vw,52px);letter-spacing:.02em;line-height:1.5;font-family:"Chii Room Title","Hiragino Maru Gothic ProN",sans-serif;font-weight:400;color:#63805c;-webkit-text-stroke:3px #fffdf6;paint-order:stroke fill;text-shadow:0 3px 0 #c5cdb8,0 5px 0 #aab99c}
 .title-card h1 span{display:inline-block}
 .title-card h1 span:first-child{transform:rotate(-5deg) translateY(-1px)}
-.title-card h1 span:nth-child(2){color:#c37469;transform:rotate(5deg) translateY(2px);margin:0 .03em}
+.title-card h1 span:nth-last-child(2){color:#c37469;transform:rotate(5deg) translateY(2px);margin:0 .03em}
 .title-card h1 span:last-child{color:#547b7c;transform:rotate(-2deg)}
 .title-art{display:block;width:100%;height:auto;aspect-ratio:900 / 620;border-radius:12px;background:#eeecdf}
 .title-actions{display:grid;gap:14px;margin-top:26px}

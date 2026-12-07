@@ -51,7 +51,7 @@ import { idleStateCandidates, idleDistanceBehavior, distanceNarration, idleItemP
 import { pickupTemperaments, temperamentKeyFor, temperamentLabelFor } from './temperament.js';
 import { scoldFace, scoldReactionFor, scoldSceneType, isScoldedPride, isToiletScoldContext } from './scold-reaction.js';
 import { recommendCommands } from './command-hints.js';
-import { createToiletTrip, advanceToiletTripMotion, isToiletTripApproaching, toiletPressPhase, roughToiletPressFrame, roughToiletTiming } from './toilet-state.js';
+import { createToiletTrip, advanceToiletTripMotion, isToiletTripApproaching, toiletPressPhase, roughToiletPressFrame, roughToiletTiming, learnToiletFromScold } from './toilet-state.js';
 import { addToiletUrge, toiletUrgeLimit, bunaToiletTiming, advanceBunaToiletWait, shouldProtestToilet, depositToiletMark, consumeDirtySheetCue, consumeToiletReminder } from './toilet-state.js';
 import { hasToiletMarks, toiletDirtEffect, toiletCleanupFor, clearToiletMarks } from './toilet-state.js';
 import { toiletMealTiming, scheduleDespairMeal, isDespairMealReady, nearestToiletMark, approachToiletMeal, finishToiletMeal } from './toilet-state.js';
@@ -869,6 +869,9 @@ function interfere(command){
   }
   const scoldResponse=action==='scold'&&contextualScoldAvailable()
     ?scoldReactionFor(afterglow?.step.type,distanceMode,kind,individual):null;
+  if(scoldResponse&&learnToiletFromScold(toilet,kind,individual,afterglow?.step.type)){
+    scoldResponse.text+=' 叱られ、次はシートでするよう覚えた。';
+  }
   const hitAt=attackTiming[action]?.contact;
   if(hitAt!==undefined)persist();
   clearSpeechTiming();

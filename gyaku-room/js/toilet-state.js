@@ -19,6 +19,8 @@ export const toiletSpots={
 const urgeByAction={feed:4,snack:2};
 const missChance={modest:.40,brazen:.70};
 const strongHateMissBonus=.30;
+const toiletLearningLimit=2;
+const toiletLearningStep=.20;
 const toiletReminderDelay=30;
 const toiletProtestRules={minHate:75,minUrge:5,chance:.30,cooldown:60};
 const toiletDirtEffects=[
@@ -55,6 +57,7 @@ export function readToilet(saved,id){
     :initialUrge;
   return {
     urge,initialUrge,
+    training:Number.isInteger(saved?.training)?Math.max(0,Math.min(toiletLearningLimit,saved.training)):0,
     bunaWait:urge===toiletUrgeLimit&&Number.isFinite(saved?.bunaWait)
       ?Math.max(0,Math.min(bunaToiletTiming.death,saved.bunaWait)):0,
     dirtySheetCueShown:saved?.dirtySheetCueShown===true,
@@ -79,12 +82,25 @@ export function shouldProtestToilet(toilet,kind,individual,hate,elapsed,random=M
   return kind!=='buna'&&temperamentKeyFor(kind,individual)==='brazen'&&hate>=minHate&&toilet.urge>=minUrge
     &&elapsed>=toilet.protestReadyAt&&random()<chance;
 }
+function canLearnToilet(kind,individual){
+  return kind!=='buna'&&temperamentKeyFor(kind,individual)==='modest';
+}
+export function learnToiletFromScold(toilet,kind,individual,scene){
+  if(scene!=='toiletMiss'||!canLearnToilet(kind,individual)||toilet.training>=toiletLearningLimit)return false;
+  toilet.training++;
+  return true;
+}
+function toiletMissProbability(toilet,kind,individual,hate){
+  const temperament=temperamentKeyFor(kind,individual)||'modest';
+  const learned=canLearnToilet(kind,individual)?toilet.training*toiletLearningStep:0;
+  const bonus=hate>=hateRules.strongThreshold?strongHateMissBonus:0;
+  return Math.min(1,Math.max(0,missChance[temperament]-learned)+bonus);
+}
 export function createToiletTrip(toilet,kind,individual,x,y,hate,{random=Math.random,protest=false,rough=false}={}){
   const assisted=kind==='buna';
   if(rough&&toilet.urge<toiletUrgeLimit)return {x,y,target:{x,y},assisted,rough,age:0};
   const temperament=temperamentKeyFor(kind,individual)||'modest';
-  const bonus=hate>=hateRules.strongThreshold?strongHateMissBonus:0;
-  const spot=!assisted&&(protest||random()<Math.min(1,missChance[temperament]+bonus))?'floor':'sheet';
+  const spot=!assisted&&(protest||random()<toiletMissProbability(toilet,kind,individual,hate))?'floor':'sheet';
   const spots=toiletSpots[spot];
   const slots=spots.map((_,index)=>index);
   const available=slots.filter(slot=>!toilet.marks[spot].includes(slot));
