@@ -1,6 +1,7 @@
 import { drawOutdoorScene } from './outdoor-scene.js';
 import { createRoomPainter } from './room-painter.js';
 import { createObservationScene } from './observation-scene.js';
+import { observationHints } from './observation-hints.js';
 import { observationCategories } from './observation-book.js';
 import { createCanvasPainter } from './canvas-painter.js';
 import { createCharacterPainter } from './character-painter.js';
@@ -46,6 +47,7 @@ function drawObservationArt(canvas,entry){
 export function createObservationView(doc,book){
   const get=id=>doc.getElementById(id);
   let category=null;
+  let detailEntry=null,hintOpen=false;
   const categoryButtons=[];
   // Art is fixed by catalog ID. Keep at most one thumbnail per discovered item.
   const artCache=new Map();
@@ -68,21 +70,37 @@ export function createObservationView(doc,book){
     get('observation-grid').scrollTop=0;
     get('observation-screen').scrollTop=0;
   }
-  function showDetail(entry){
-    const detail=get('observation-detail');
-    detail.hidden=false;
-    get('observation-detail-title').textContent=entry.title;
-    get('observation-description').textContent=entry.description;
+  function renderDetail(){
+    const entry=detailEntry,button=get('observation-hint');
+    const hint=entry&&!entry.unlocked?observationHints[entry.id]:null;
+    get('observation-detail').hidden=!entry;
+    button.hidden=!hint;
+    button.textContent=hintOpen?'ヒントを隠す':'ヒントを見る';
+    button.setAttribute('aria-expanded',String(hintOpen));
+    get('observation-detail-title').textContent=entry?.title??'';
+    const description=get('observation-description');
+    description.textContent=hintOpen?hint:entry?.description??'';
+    description.scrollTop=0;
   }
+  function showDetail(entry){
+    detailEntry=entry;
+    hintOpen=false;
+    renderDetail();
+  }
+  get('observation-hint').onclick=()=>{
+    if(!detailEntry||detailEntry.unlocked||!observationHints[detailEntry.id])return;
+    hintOpen=!hintOpen;
+    renderDetail();
+  };
   function render(){
     book.refresh();
     for(const {id,button} of categoryButtons)button.setAttribute('aria-pressed',String(id===category));
     get('observation-content').hidden=category===null;
-    if(category===null){get('observation-grid').replaceChildren();get('observation-detail').hidden=true;return;}
+    if(category===null){get('observation-grid').replaceChildren();showDetail(null);return;}
     const entries=book.entries(category);
     const discovered=entries.filter(entry=>entry.unlocked).length;
     get('observation-category-title').textContent=observationCategories.find(item=>item.id===category).name+'（'+discovered+'/'+entries.length+'件）';
-    get('observation-detail').hidden=!entries.length;
+    if(!entries.length)showDetail(null);
     let selectedCard=null;
     function selectCard(card,entry){
       if(selectedCard===card)return;

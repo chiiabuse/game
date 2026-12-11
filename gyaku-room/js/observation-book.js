@@ -93,6 +93,8 @@ export const observationCatalog=[
   observationEntry('item.toySleep','item','ぬいぐるみと眠る','クマのぬいぐるみをそばに寄せ、一緒に眠っている。',{prop:'toy',pose:'prone',face:'sleep',inFuton:true}),
   observationEntry('item.sasumataPride','item','さすまたを見せる','さすまたを少し持ち上げ、こちらに見せている。',{prop:'sasumata',pose:'stand',face:'smug'}),
   observationEntry('item.sasumataPlay','item','さすまたで遊ぶ','機嫌よく声を上げ、さすまたを突き出して遊んだ。',{prop:'sasumata',pose:'stand',face:'smile'}),
+  observationEntry('item.heroPlay','item','ヒーローごっこをする','マントとさすまたを身につけ、ヒーロー気取りで部屋を巡回した。',{kind:'evil',prop:'sasumata',pose:'stand',face:'smug'}),
+  observationEntry('item.babyHeroPlay','item','ヒーローごっこをする（ベビ）','マントをなびかせて短く歩き、片腕を突き上げてヒーローになりきった。',{kind:'red',prop:'cape',pose:'stand',face:'smug'}),
   observationEntry('item.sasumataThreat','item','さすまたで威嚇する','さすまたを持ち、トーバツを叫んで威嚇した。',{prop:'sasumata',pose:'threat',face:'worried'}),
   observationEntry('item.toyPride','item','ぬいぐるみを見せる','クマのぬいぐるみをこちらに見せている。',{prop:'toy',pose:'fists',face:'smug'}),
   observationEntry('item.pochettePride','item','ポシェットを見せる','お気に入りのポシェットをこちらに見せている。',{prop:'pochette',pose:'fists',face:'smug'}),

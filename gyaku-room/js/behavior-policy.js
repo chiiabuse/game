@@ -1,7 +1,8 @@
 import { individualStateWeight, traitFactor } from './individuality.js';
 import { distanceBehavior, neutralDistance } from './distance-behavior.js';
-import { hasUsableArm } from './limb-loss.js';
+import { hasUsableArm, limbs } from './limb-loss.js';
 import { temperamentKeyFor } from './temperament.js';
+import { babyHeroPreparation, heroPlayPreparation } from './hero-play.js';
 import { capePrideStep } from './cape.js';
 import { sasumataPlayPreparation } from './sasumata.js';
 import { itemMomentSteps } from './item-attachment.js';
@@ -10,7 +11,7 @@ import { strongFearReply, fearVoiceLines } from './temperament-dialogue.js';
 import { isFingerSucking } from './profile-data.js';
 
 const fingerSuckingWeight=3;
-const itemMomentAttachmentKeys={toySleep:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',capePride:'cape'};
+const itemMomentAttachmentKeys={toySleep:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',heroPlayPrepare:'sasumata',capePride:'cape',babyHeroPrepare:'cape'};
 const nightBehaviorRules={sleepProbability:.85,otherProbability:.15,nextActionDelay:1.5};
 const distanceBehaviorKeys={hide:['guard','look'],protest:['look','walk'],approach:['look','walk','stretch']};
 
@@ -34,7 +35,12 @@ export function idleItemPlan({kind,baby,toyPresent,pochettePresent,capePresent=f
   const steps=itemMomentSteps(baby,toyPresent,pochettePresent,kind,sasumataPresent&&hasUsableArm(kind,missingLimbs)).filter(step=>!night||step.type==='toySleep').map(step=>step.type==='sasumataPride'&&temperamentKeyFor(kind,individual)==='modest'?{...step,face:'smile',text:'さすまたを少し持ち上げ、うれしそうにこちらへ見せている。',lines:['サス……ミテ……！','チャル、サス、ニアウ……？','サス、モッテル……ウレシッ！']}:step);
   if(capePresent&&!night)steps.push(capePrideStep(kind,individual));
   if(sasumataPresent&&!baby&&['evil','normal'].includes(kind)&&hasUsableArm(kind,missingLimbs)&&!night&&!poisoned
-    &&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45)steps.push(sasumataPlayPreparation());
+    &&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45){
+    steps.push(sasumataPlayPreparation());
+    if(capePresent&&!(missingLimbs&(limbs.leftLeg|limbs.rightLeg)))steps.push(heroPlayPreparation(temperamentKeyFor(kind,individual)==='modest'));
+  }
+  if(capePresent&&['red','white'].includes(kind)&&hasUsableArm(kind,missingLimbs)&&!(missingLimbs&(limbs.leftLeg|limbs.rightLeg))
+    &&!night&&!poisoned&&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45)steps.push(babyHeroPreparation());
   // Count held objects, not the number of authored behaviors for each object.
   const groupSizes=new Map();
   for(const step of steps){

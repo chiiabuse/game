@@ -1,4 +1,5 @@
 import { pochetteIsWorn } from './item-attachment.js';
+import { babyHeroFrame } from './hero-play.js';
 import { drawCape } from './cape.js';
 import { sasumataHand, drawSasumata, sasumataDrawScale, sasumataThreatViewport, sasumataPlayViewport, sasumataPlayFrame } from './sasumata.js';
 import { drawToiletMark } from './room-painter.js';
@@ -19,7 +20,7 @@ import { washingGeometry, drawWashingBack, drawWashingFront } from './washing-ar
 const CHARACTER_SCALE = 1.2;
 export const heldToyScale = .7 * CHARACTER_SCALE;
 export const loosePochetteLayout={x:55*CHARACTER_SCALE,y:3,scale:.8*CHARACTER_SCALE};
-const spriteAnimations={stomp:{rate:7,frames:2},suckle:{rate:3,frames:2},threat:{rate:9,frames:2},sasumataThreat:{rate:9,frames:2},sasumataPlay:{rate:1,frames:8},nannare:{rate:8,frames:8}};
+const spriteAnimations={babyHero:{rate:1,frames:4},stomp:{rate:7,frames:2},suckle:{rate:3,frames:2},threat:{rate:9,frames:2},sasumataThreat:{rate:9,frames:2},sasumataPlay:{rate:1,frames:8},nannare:{rate:8,frames:8}};
 const spriteReady=image=>image.complete&&image.naturalWidth>0;
 export function characterDimensions(baby,kind=null,pose=null,spriteScale=1) {
   // Horizontal Buna needs the same apparent volume as its upright silhouette.
@@ -209,8 +210,9 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     const weaponPlay=playFrame!==null&&sasumataPresent&&!weaponFloor;
     const weaponPosed=weaponThreat||weaponPlay;
     const weaponViewport=weaponPlay?sasumataPlayViewport:sasumataThreatViewport;
-    const spritePose=weaponPlay?'sasumataPlay':weaponThreat?'sasumataThreat':pose;
-    const spriteTime=weaponPlay?playFrame:reaction?.scoldResponse?.stomp&&pose==='stomp'?0:t;
+    const heroFrame=babyHeroFrame(afterglow);
+    const spritePose=heroFrame!==null?'babyHero':weaponPlay?'sasumataPlay':weaponThreat?'sasumataThreat':pose;
+    const spriteTime=heroFrame??(weaponPlay?playFrame:reaction?.scoldResponse?.stomp&&pose==='stomp'?0:t);
     const im=sprite(kind, originalKind, spritePose, face, spriteTime,damage,supportsLimbLoss(kind)?missingLimbs:0);
     if(roughPress?.flinch)ctx.translate(-w*.022*roughPress.flinch,h*.014*roughPress.flinch);
     if(capePresent)drawCape(ctx,w,h,pose,t,dead);

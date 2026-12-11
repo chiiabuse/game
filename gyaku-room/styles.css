@@ -752,8 +752,10 @@ border-color:#d6c8ba}
 .observation-card.is-unknown{background:#e6e2d8;color:#756c60}
 .observation-unknown{display:grid;place-items:center;width:100%;aspect-ratio:4 / 3;font-size:64px;color:#a49b8d;font-family:serif}
 .observation-detail{margin-top:18px;padding:16px;border:1px solid #bec6ae;border-radius:12px;background:#fffdf6}
-.observation-detail h3{margin:0;padding-bottom:10px;border-bottom:2px solid #a6b18d;font-size:20px}
-.observation-detail p{margin:12px 0 0;font-size:16px;line-height:1.7;min-height:3.4em;overflow-wrap:anywhere}
+.observation-detail-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;padding-bottom:10px;border-bottom:2px solid #a6b18d}
+.observation-detail h3{margin:0;font-size:20px;min-width:0;overflow-wrap:anywhere}
+#observation-hint{flex:none;min-height:44px;min-width:132px;padding:8px 12px;border:1px solid #9fac8f;border-radius:8px;background:#f0f3e6;color:#3d5034;font-size:15px;font-weight:600}
+.observation-detail p{margin:12px 0 0;font-size:16px;line-height:1.7;height:3.4em;min-height:3.4em;overflow-wrap:anywhere;overflow-y:auto;overscroll-behavior:contain}
 .front-screen button:focus-visible{outline:3px solid #526e71;outline-offset:3px}
 @media(max-width:600px){
  .front-screen{padding-top:max(14px,env(safe-area-inset-top))}

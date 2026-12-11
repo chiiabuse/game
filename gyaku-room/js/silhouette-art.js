@@ -1,3 +1,4 @@
+import { babyHeroArmsSVG } from './hero-play.js';
 import { sasumataThreatArmsSVG, sasumataThreatViewport, sasumataPlayArmsSVG, sasumataPlayViewport } from './sasumata.js';
 import { injuryStage, injurySVG } from './injury-art.js';
 import { tearsSVG } from './tear-art.js';
@@ -120,6 +121,8 @@ function nannareArmsSVG(frame,missing,clip){
     limbSVG(arm.path,arm.path,'translate('+(Math.sin(arm.phase)*7).toFixed(2)+' '+(-Math.cos(arm.phase)*12).toFixed(2)+')','data-dance-arm="'+arm.name+'"',clip)).join('')+'</g>';
 }
 function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,markRoots=true){
+  const babyHero=pose==='babyHero';
+  if(babyHero)pose='stand';
   const weaponPlay=pose==='sasumataPlay';
   const weaponThreat=pose==='sasumataThreat';
   if(weaponThreat||weaponPlay)pose='threat';
@@ -139,8 +142,8 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   if(pose==='nannare')torso='M28 139 C29 181 40 205 65 210 Q104 220 145 204 C164 196 174 178 176 139Z';
   if(pose==='prone')torso='M29 134 C17 150 12 166 12 182 C12 200 26 209 45 209 H159 C181 209 195 199 195 183 C195 163 189 147 176 137 Z';
   const armPose=pose==='sit'?'fists':pose;
-  const arm=poseArmShapes[armPose];
-  const armLine=poseArmLines[armPose];
+  const arm=babyHero?'':poseArmShapes[armPose];
+  const armLine=babyHero?'':poseArmLines[armPose];
   const leftEar=!(missing&limbs.leftEar),rightEar=!(missing&limbs.rightEar);
   const head=white
     ?'M20 137 C2 113 5 83 18 61 Q31 37 49 30'+(leftEar?' C38 13 48 3 58 8 Q71 14 65 26':' C54 28 60 27 65 26')
@@ -156,7 +159,7 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   // White babies have coloured clothes over the whole torso. White motion strokes
   // are needed only where the underlying head is black, before arms are overlaid.
   const detailClip=white?'white-baby-black-skin':'';
-  const detailClipSVG=white&&hasUsableArm(k,missing)&&(armLine||pose==='suckle'||pose==='threat'||pose==='nannare')?'<defs><clipPath id="'+detailClip+'"><path transform="'+headTransform+'" d="'+head+'"/></clipPath></defs>':'';
+  const detailClipSVG=white&&hasUsableArm(k,missing)&&(babyHero||armLine||pose==='suckle'||pose==='threat'||pose==='nannare')?'<defs><clipPath id="'+detailClip+'"><path transform="'+headTransform+'" d="'+head+'"/></clipPath></defs>':'';
   // Non-elite characters have one continuous head/body silhouette.
   // Retain the established head position and outer shape.
   let outline=torso;
@@ -206,7 +209,8 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   const headLayer='<g transform="'+headTransform+'">'+headShape+injurySVG(wounds,'head')+tearsSVG(expression,tearTransform)+'</g>';
   const roots=markRoots?bodyLimbRootsSVG(outline,pose,missing):'';
   const ears=markRoots?earRootsSVG(head,headTransform,white,missing):'';
-  const contents=detailClipSVG+tail+body+clothing+feet+looseFeet+dancingFeet+bodyInjuries+roots+headLayer+ears+limbSVG(arms,armDetails,pose==='sit'?'translate(0 9)':'','',detailClip)+sucking+threatening+dancing;
+  const hero=babyHero?babyHeroArmsSVG(silhouetteColor,frame,missing,{interiorColor:silhouetteDetailColor,clip:detailClip}):'';
+  const contents=detailClipSVG+tail+body+clothing+feet+looseFeet+dancingFeet+bodyInjuries+roots+headLayer+ears+limbSVG(arms,armDetails,pose==='sit'?'translate(0 9)':'','',detailClip)+sucking+threatening+dancing+hero;
   const graphic=wrapCharacterSVG(pose==='nannare'?'<g transform="rotate(4 104 210)">'+contents+'</g>':contents,bunaTransform);
   return weaponThreat||weaponPlay?graphic.replace('viewBox="-8 -8 224 240"',`viewBox="${(weaponPlay?sasumataPlayViewport:sasumataThreatViewport).viewBox}"`):graphic;
 }

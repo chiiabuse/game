@@ -106,6 +106,9 @@ export function sasumataPlaySteps(prepare=sasumataPlayPreparation()){
 export function sasumataPlayFrame(afterglow){
   const age=Math.max(0,afterglow?.age??0);
   switch(afterglow?.step?.type){
+    case 'heroPlayPrepare':return 0;
+    case 'heroPatrol':return 1;
+    case 'heroPlayFinish':return 2;
     case 'sasumataPlayPrepare':return Math.min(1,Math.floor(age));
     case 'sasumataPlay':return 2+Math.min(2,Math.floor(age));
     case 'sasumataPlayFinish':return 5+Math.min(2,Math.floor(age));

@@ -1,3 +1,4 @@
+import { babyHeroSteps, babyHeroFrame, heroPlaySteps, heroPatrolProgress, isHeroPatrol } from './hero-play.js';
 import { renderSubjectState } from './subject-state-view.js';
 import { advanceOutdoorState, outdoorPresentation, outdoorColdLines, outdoorReturnLines, finishOutdoorToiletMeal, depositOutdoorToilet } from './outdoor-state.js';
 import { drawOutdoorScene, drawIndoorOutdoorItems } from './outdoor-scene.js';
@@ -444,7 +445,13 @@ function startItemMoment(){
   const candidates=plan.candidates.filter(({step})=>t>=(scoldedPrideUntil.get(step.type)??0));
   if(!candidates.length||Math.random()>plan.probability)return false;
   const choice=chooseWeighted(candidates).step;
-  afterglow={action:'idleItem',steps:choice.type==='sasumataPlayPrepare'?sasumataPlaySteps(choice):[choice],index:0,age:0};
+  const hero=choice.type==='heroPlayPrepare',babyHero=choice.type==='babyHeroPrepare';
+  afterglow={action:'idleItem',steps:babyHero?babyHeroSteps(choice,kind,individual):hero?heroPlaySteps(choice):choice.type==='sasumataPlayPrepare'?sasumataPlaySteps(choice):[choice],index:0,age:0};
+  if(hero||babyHero){
+    const context=characterMotionContext();
+    const displacement=createCommandDisplacement({...context,width:context.width*(babyHero?1.2:1.8)},babyHero?48:72);
+    afterglow.heroRoute={x,y,dx:displacement.x,needsSasumata:hero};
+  }
   stateTime=0;
   showAfterglowStep();
   return true;
@@ -1217,7 +1224,7 @@ const variedAfterglowTypes=new Set(['sniff','watch','cuddle','relax','settle','t
 function presentAfterglowStep(step,text=step.text){
   const tone=step.type==='watch'?'cautious':step.type==='sniff'?'sad':faceTones[step.face]||'neutral';
   const seconds=afterglow.realTime||step.type==='revive'?step.duration:3;
-  const presentation={tone,face:step.face,literal:step.literal,faceOverride:step.fixedFace?step.face:undefined};
+  const presentation={tone,face:step.face,literal:step.literal,prevoiced:step.prevoiced,faceOverride:step.fixedFace?step.face:undefined};
   if(step.lines.length){
     step.face=kind!=='buna'&&variedAfterglowTypes.has(step.type)
       ?speakSceneLines(step.lines,step.speechKey??'afterglow:'+step.type,seconds,presentation)
@@ -1226,6 +1233,8 @@ function presentAfterglowStep(step,text=step.text){
   if(step.type==='sing')recordRunHighlight('song');
   if(step.type==='nannare')observationBook.unlock('behavior.nannare');
   if(step.type==='toySleep')recordRunHighlight('toySleep');
+  if(step.type==='heroPatrol')observationBook.unlock('item.heroPlay');
+  if(step.type==='babyHeroPatrol')observationBook.unlock('item.babyHeroPlay');
   if(['cuddle','toyPride','pochettePride','capePride','sasumataPride','sasumataPlay'].includes(step.type))observationBook.unlock('item.'+step.type);
   presentActivity(text,undefined,['sniff','watch','cuddle','relax','settle','scoldFear'].includes(step.type));
   setText('mood',step.mood??afterglowMoods[step.type]??$('action').textContent);
@@ -1254,6 +1263,12 @@ function startAfterglow(previous){
 }
 function advanceAfterglow(d){
   if(!afterglow||paused)return;
+  if(afterglow.heroRoute){
+    if(night||!capePresent||afterglow.heroRoute.needsSasumata&&!sasumataPresent||toilet.urge>=toiletUrgeLimit){afterglow=null;stateTime=0;return;}
+    const route=afterglow.heroRoute;
+    x=route.x+route.dx*heroPatrolProgress(afterglow,d);
+    y=route.y;
+  }
   afterglow.age+=d;
   while(afterglow&&afterglow.age>=afterglow.step.duration){
     afterglow.age-=afterglow.step.duration;
@@ -1278,6 +1293,10 @@ function atFutonTarget(target){
   return target.mode==='neutral'&&Math.hypot(target.x-x,target.y-y)<=8;
 }
 function distanceTarget(toyToFuton=toySleepUsesFuton()){
+  if(afterglow?.heroRoute){
+    const route=afterglow.heroRoute;
+    return {x:isHeroPatrol(afterglow.step.type)?route.x+route.dx:x,y,mode:'neutral'};
+  }
   if(weakenedByHunger())return {x,y,mode:'neutral'};
   if(toyToFuton){
     return {mode:'neutral',x:futonCenter.x+bedOffset,y:states[behaviorIndex.sleep].ty};
@@ -1305,7 +1324,7 @@ function presentDistance(behavior){
 }
 function advanceDistance(d){
   if(paused||vitals.dead)return;
-  if(afterglow?.step.type==='nannare'){threatObservedInEpisode=false;return;}
+  if(afterglow?.heroRoute||afterglow?.step.type==='nannare'){threatObservedInEpisode=false;return;}
   const toyToFuton=toySleepUsesFuton();
   if(weakenedByHunger()||despair.active||(!toyToFuton&&afterglow?.step.type==='toySleep')){threatObservedInEpisode=false;return;}
   const target=distanceTarget(toyToFuton);
@@ -1923,7 +1942,7 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const stage=poisonStage(vitals,elapsed);
   const idleKey=states[current].key;
   const distanceOverridesIdle=distanceMode!=='neutral'&&!(distanceMode==='approach'&&isFingerSucking(kind,idleKey));
-  const key=stage===3&&!toiletTrip?'look':walkingToFood?'walk':toiletTrip?(approachingToilet?'walk':'look'):
+  const key=isHeroPatrol(afterglow?.step.type)?'walk':stage===3&&!toiletTrip?'look':walkingToFood?'walk':toiletTrip?(approachingToilet?'walk':'look'):
     vitals.dead||reaction||afterglow||despair.active||weakenedByHunger()||toiletProtestPending||nextToiletHelpCueAt>0||distanceOverridesIdle?'look':idleKey;
   const dead=vitals.dead&&!lethalImpact&&!toiletTrip;
   const toyToFuton=toySleepUsesFuton();
@@ -1980,7 +1999,7 @@ function presentPoisonStage(stage){
   const symptom=poisonSymptoms[stage];
   if(!symptom||limbLossSpeechActive()||toiletTrip||toiletMeal||reaction||stage<=(vitals.poisonStageSeen??0))return false;
   vitals.poisonStageSeen=stage;
-  if(stage>=2||sasumataPlayFrame(afterglow)!==null){
+  if(stage>=2||sasumataPlayFrame(afterglow)!==null||babyHeroFrame(afterglow)!==null){
     afterglow=null;
     pendingFutonSleepSpeech=null;
     if(states[current].key==='sleep'){

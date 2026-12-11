@@ -48,7 +48,7 @@ export function speechTiming(utterance,baseSeconds){
 
 // Resolve meaning and appearance before the caller updates simulation state or DOM.
 export function resolveSpeechPresentation({reply,kind,individual,emotions,presentation,reaction,idleFace,previousBunaUtterance},random=Math.random){
-  const line=typeof reply==='string'?{text:spokenText(reply,kind)}:reply;
+  const line=typeof reply==='string'?{text:presentation.prevoiced?reply:spokenText(reply,kind)}:reply;
   const {text}=line;
   const guardedCare=reaction&&careIds.includes(reaction.action)&&reaction.ballPlay?.tone!=='afraid';
   const spokenTone=dialogueTone(text,presentation.tone||line.tone||'neutral',guardedCare);
