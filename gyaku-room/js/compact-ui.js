@@ -14,7 +14,10 @@ function setupCommandLayout(get,doc,media){
   return function setCommandLayout(){
     const focused=doc.activeElement;
     for(const {grid,commands,originals} of panels){
-      if(media.matches)grid.append(...commands);
+      if(media.matches){
+        grid.append(...commands);
+        if(grid.id==='mobile-harm-commands')grid.insertBefore(get('ignore'),get('tease'));
+      }
       else for(const [parent,buttons] of originals)parent.append(...buttons);
       grid.hidden=!media.matches;
     }

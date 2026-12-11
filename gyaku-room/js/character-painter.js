@@ -1,3 +1,6 @@
+import { pochetteIsWorn } from './item-attachment.js';
+import { drawCape } from './cape.js';
+import { sasumataHand, drawSasumata, sasumataDrawScale, sasumataThreatViewport, sasumataPlayViewport, sasumataPlayFrame } from './sasumata.js';
 import { drawToiletMark } from './room-painter.js';
 import { snackFrame } from './feeding.js';
 import { poisonStumbleFrame } from './poison-motion.js';
@@ -14,8 +17,9 @@ import { createFutonSleepPainter } from './futon-sleep-art.js';
 import { washingGeometry, drawWashingBack, drawWashingFront } from './washing-art.js';
 
 const CHARACTER_SCALE = 1.2;
-const heldToyScale = .7 * CHARACTER_SCALE;
-const spriteAnimations={stomp:{rate:7,frames:2},suckle:{rate:3,frames:2},threat:{rate:9,frames:2},nannare:{rate:8,frames:8}};
+export const heldToyScale = .7 * CHARACTER_SCALE;
+export const loosePochetteLayout={x:55*CHARACTER_SCALE,y:3,scale:.8*CHARACTER_SCALE};
+const spriteAnimations={stomp:{rate:7,frames:2},suckle:{rate:3,frames:2},threat:{rate:9,frames:2},sasumataThreat:{rate:9,frames:2},sasumataPlay:{rate:1,frames:8},nannare:{rate:8,frames:8}};
 const spriteReady=image=>image.complete&&image.naturalWidth>0;
 export function characterDimensions(baby,kind=null,pose=null,spriteScale=1) {
   // Horizontal Buna needs the same apparent volume as its upright silhouette.
@@ -109,8 +113,18 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     if(spriteReady(image)){lastReadyImage=image;lastReadyIdentity=identity;}
     return image;
   }
-  return function drawCharacter({kind,originalKind=kind,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,toyInFuton=false,toyPresent,pochettePresent,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
-    const adult=!baby&&kind!=='buna';
+  return function drawCharacter({kind,originalKind=kind,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,toyInFuton=false,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
+    const adult=pochetteIsWorn(kind,baby);
+    const kickItemsOnFloor=reaction?.action==='kick'&&reaction.age>=kickTiming.hit&&reaction.age<kickTiming.duration;
+    const itemX=kickItemsOnFloor?reaction.originX:x;
+    const itemY=kickItemsOnFloor?reaction.originY:y;
+    const weaponHand=sasumataHand(missingLimbs);
+    // Keep the prop's dimensions independent of its rotation, pose or loss of limbs.
+    const weaponScale=sasumataPresent?sasumataDrawScale(characterDimensions(baby,originalKind,'stand',spriteScale).height):0;
+    const playFrame=sasumataPlayFrame(afterglow);
+    const weaponHeld=playFrame!==null||pose==='threat'||afterglow?.step.type==='sasumataPride'||reaction?.action==='sasumata'&&!reaction.poisonImmobile;
+    const weaponFloor=!weaponHeld||kickItemsOnFloor||!weaponHand||dead||kind==='buna'||futonX!==null||['collapsed','prone','supine','nannare'].includes(pose)||reaction?.action==='washBody';
+    if(sasumataPresent&&weaponFloor)drawSasumata(ctx,itemX-30,itemY+9,weaponScale,{floor:true});
     if(futonX!==null){
       const sleepPose=kind==='buna'?'supine':'stand';
       const image=sprite(kind,originalKind,sleepPose,face,t,damage,missingLimbs);
@@ -191,10 +205,16 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     if(key==='walk'&&kind!=='buna'&&pose!=='nannare')ctx.rotate(Math.sin(t*10)*.025);
     if(reaction?.lossScale>=1.1&&reaction.phase>0)ctx.translate(Math.sin(t*26)*(reaction.lossScale-1)*2,0);
     if(['cry', 'scared'].includes(face))ctx.translate(Math.sin(t*24)*.8, 0);
-    const spriteTime=reaction?.scoldResponse?.stomp&&pose==='stomp'?0:t;
-    const im=sprite(kind, originalKind, pose, face, spriteTime,damage,supportsLimbLoss(kind)?missingLimbs:0);
+    const weaponThreat=sasumataPresent&&!weaponFloor&&pose==='threat';
+    const weaponPlay=playFrame!==null&&sasumataPresent&&!weaponFloor;
+    const weaponPosed=weaponThreat||weaponPlay;
+    const weaponViewport=weaponPlay?sasumataPlayViewport:sasumataThreatViewport;
+    const spritePose=weaponPlay?'sasumataPlay':weaponThreat?'sasumataThreat':pose;
+    const spriteTime=weaponPlay?playFrame:reaction?.scoldResponse?.stomp&&pose==='stomp'?0:t;
+    const im=sprite(kind, originalKind, spritePose, face, spriteTime,damage,supportsLimbLoss(kind)?missingLimbs:0);
     if(roughPress?.flinch)ctx.translate(-w*.022*roughPress.flinch,h*.014*roughPress.flinch);
-    if(spriteReady(im))ctx.drawImage(im, -w/2, spriteTop, w, h);
+    if(capePresent)drawCape(ctx,w,h,pose,t,dead);
+    if(spriteReady(im))ctx.drawImage(im, -w/2-(weaponPosed?w*weaponViewport.padding/224:0), spriteTop, w*(weaponPosed?weaponViewport.width/224:1), h);
     if(roughPress?.flinch)ctx.translate(w*.022*roughPress.flinch,-h*.014*roughPress.flinch);
     if(!dead&&(toiletPress!==null||roughPress)){
       const belly=supineSpritePoint(bunaSupineLayout.belly,w,h);
@@ -203,6 +223,11 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const angle=-.28+depth*(roughPress ? .15 : .1);
       const drawHand=roughPress?drawFist:drawPalm;
       drawHand(belly.x,spriteTop+belly.y+offset*w,angle,w/320);
+    }
+    if(sasumataPresent&&!weaponFloor&&!weaponPosed){
+      const weaponX=(weaponHand==='right'?-1:1)*w*.33;
+      const weaponY=afterglow?.step.type==='sasumataPride'?-h*.06*Math.min(afterglow.age/1.2,1):0;
+      drawSasumata(ctx,weaponX,weaponY,weaponScale);
     }
     if(halo)drawDeathHalo(ctx,halo);
     if(pochettePresent&&adult){
@@ -294,15 +319,16 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const playing=reaction?.action==='pochette'&&!reaction.poisonImmobile;
       const pride=kind!=='buna'&&afterglow?.step.type==='pochettePride'?Math.min(afterglow.age/1.2,1):0;
       ctx.save();
-      ctx.translate(x+(55-30*pride)*CHARACTER_SCALE,y+3-25*pride*CHARACTER_SCALE);
+      ctx.translate(x+loosePochetteLayout.x-30*pride*CHARACTER_SCALE,y+loosePochetteLayout.y-25*pride*CHARACTER_SCALE);
       ctx.rotate(playing?Math.sin(t*5)*.16:0);
-      drawPochette(0, 0, .8 * CHARACTER_SCALE);
+      drawPochette(0, 0, loosePochetteLayout.scale);
       ctx.restore();
     }
     if(toyPresent){
       const showingToy=afterglow?.step.type==='toyPride';
       const hug=showingToy||afterglow?.step.type==='cuddle'?Math.min(afterglow.age/1.4,1):0;
-      if(kind==='buna')drawKumacha(x-w*.22*(1+hug*.1),y-8,heldToyScale);
+      if(kickItemsOnFloor)drawKumacha(itemX-w*.28,itemY-49*heldToyScale,heldToyScale);
+      else if(kind==='buna')drawKumacha(x-w*.22*(1+hug*.1),y-8,heldToyScale);
       else{
         const leftOffset=adult?w*(.28-.15*hug):w*(.33-.09*hug);
         drawKumacha(x-leftOffset,y-(21+37*hug)*CHARACTER_SCALE+Math.sin(t*3)*hug*1.5,heldToyScale);

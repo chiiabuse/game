@@ -2,6 +2,9 @@ import { temperamentKeyFor } from './temperament.js';
 import { hateRules } from './emotion-config.js';
 
 export const toiletUrgeLimit=10;
+export function drawInitialToiletUrge(random=Math.random){
+  return Math.floor(random()*(toiletUrgeLimit+1));
+}
 export const bunaToiletTiming={warning:45,death:60};
 export const toiletTripTiming={arrival:1.6,assistedDeposit:3.2,end:4.2};
 // Timings after the character is lying on its back (in real seconds).
@@ -48,7 +51,8 @@ function readToiletMarks(value,spots){
     : [];
 }
 export function readToilet(saved,id){
-  // Without a saved value, the same individual always starts with the same urge.
+  // Legacy saves without an explicit initial value retain their ID-based fallback.
+  // New pickups pass a separately drawn and saved 0–10 initial value.
   const initialUrge=Number.isInteger(saved?.initialUrge)
     ?Math.max(0,Math.min(toiletUrgeLimit,saved.initialUrge))
     :2+Array.from(id).reduce((sum,char)=>sum+char.charCodeAt(0),0)%9;
@@ -188,6 +192,9 @@ export function approachToiletMeal(target,x,y,seconds){
 }
 export function toiletDirtEffect({marks:{sheet,floor}}){
   return toiletDirtEffects[Math.min(sheet.length+floor.length,toiletDirtEffects.length-1)];
+}
+export function applyOutdoorToiletDeposit(toilet){
+  toilet.urge=0;toilet.bunaWait=0;toilet.despairMealReadyAt=null;
 }
 export function depositToiletMark(toilet,{spot,slot,protest},elapsed){
   if(!hasToiletMarks(toilet))toilet.reminderAt=elapsed+toiletReminderDelay;

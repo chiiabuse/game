@@ -112,9 +112,12 @@
 <button id="shoo">手で追払う</button>
 <button id="clap">手を叩いて驚かす</button>
 <button id="tease">餌を見せて隠す</button>
+<button id="ignore">呼んで無視する</button>
 <button id="toy">ぬいぐるみを見せて隠す</button>
 <button id="takePochette">ポシェットを奪う</button>
-<button id="ignore">呼んで無視する</button>
+<button id="takeSasumata">さすまたを奪う</button>
+<button id="takeCape">マントを奪う</button>
+<button id="leaveOutside">屋外に放置する</button>
 <button id="shift">布団をずらす</button>
 <button id="blanket">布団を取上げる</button>
 </div>
@@ -135,6 +138,9 @@
 <button id="ballPlay">ボールで遊ぶ</button>
 <button id="gift">ぬいぐるみを渡す</button>
 <button id="pochette">ポシェットを渡す</button>
+<button id="sasumata">さすまたを渡す</button>
+<button id="cape">マントを渡す</button>
+<button id="bringInside">部屋に入れる</button>
 <button id="returnBlanket">布団を返す</button>
 </div>
 <div class="interact-buttons" role="group" aria-label="トイレのお世話">
@@ -262,7 +268,6 @@ SELECT GOMIKUZU
 </div>
 </div>
 <div id="custom-pickup" hidden>
-<button type="button" id="custom-pickup-back" class="custom-pickup-back">個体選択に戻る</button>
 <h2 id="custom-pickup-title">個体をカスタマイズ</h2>
 <form id="custom-pickup-form">
 <div class="custom-pickup-fields">
@@ -289,7 +294,10 @@ SELECT GOMIKUZU
 </select></label>
 </div>
 <p>お任せの項目は、確認時に決まります。</p>
+<div class="custom-pickup-actions">
+<button type="button" id="custom-pickup-back" class="custom-pickup-back">個体選択に戻る</button>
 <button type="submit" id="custom-pickup-confirm" class="choose">個体を確認する</button>
+</div>
 </form>
 </div>
 <div id="pickup-preview" hidden>

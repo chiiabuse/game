@@ -1,6 +1,11 @@
 import { temperamentKeyFor } from './temperament.js';
 
 const scoldResponses={
+  capePride:{modest:{line:'ゴメナサ……マント、ミセタカッタ……',text:'マントを見せるのをやめ、小さく謝った。'},brazen:{line:'ハァ？ チャル、エリートヒーロー！',text:'マントの自慢を止められ、ヒーローなのにと言い返した。'}},
+  sasumataPride:{
+    modest:{line:'ゴメナサ……サス、ミセタカッタ……',text:'さすまたを見せるのをやめ、小さく謝った。'},
+    brazen:{line:'ハァ？ サス、チャルノ！ ミセル、ケンリ！',text:'さすまたの自慢を止められ、こちらに言い返した。'}
+  },
   sing:{
     modest:{line:'アッ……ゴメナサ……',text:'歌を止め、怯えた様子で小さく謝った。'},
     brazen:{line:'ハァ？ チャル、ウタウ、ケンリ！',text:'歌うのをやめ、涙をこらえながら、歌ってもいいと言い返した。'}
@@ -31,6 +36,8 @@ const scoldResponses={
   }
 };
 const scoldVariants={
+  capePride:{modest:['マント……ミセルノ、ダメ……？','ゴメナサ……モウ、ヤメル……'],brazen:['チャルノ、マント、ホメル、ギム！','ヒーロー、オマ、トーバツ！']},
+  sasumataPride:{modest:['サス……ミセルノ、ダメ……？','ゴメナサ……モウ、ヤメル……'],brazen:['チャルノ、サス、ホメル、ギム！','サス、チャルニ、フサワシ！']},
   sing:{
     modest:["ゴメナサ……ウタ、ヤメル……","ウタ……メッ……？ ゴメナサ……"],
     brazen:["チャルノ、プリチーナ、ウタ、キケ！","ウタ、チャルノ、ケンリ！"]
@@ -68,7 +75,7 @@ const reviewedScoldText={
 const scoldDistanceTypes={protest:'stomp',approach:'approach'};
 
 export function isScoldedPride(type){
-  return type==='pochettePride'||type==='toyPride';
+  return type==='pochettePride'||type==='toyPride'||type==='sasumataPride'||type==='capePride';
 }
 
 export function isToiletScoldContext(type){

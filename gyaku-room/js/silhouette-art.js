@@ -1,3 +1,4 @@
+import { sasumataThreatArmsSVG, sasumataThreatViewport, sasumataPlayArmsSVG, sasumataPlayViewport } from './sasumata.js';
 import { injuryStage, injurySVG } from './injury-art.js';
 import { tearsSVG } from './tear-art.js';
 import { whiteBabyClothingSVG } from './white-baby-clothing.js';
@@ -119,6 +120,9 @@ function nannareArmsSVG(frame,missing,clip){
     limbSVG(arm.path,arm.path,'translate('+(Math.sin(arm.phase)*7).toFixed(2)+' '+(-Math.cos(arm.phase)*12).toFixed(2)+')','data-dance-arm="'+arm.name+'"',clip)).join('')+'</g>';
 }
 function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,markRoots=true){
+  const weaponPlay=pose==='sasumataPlay';
+  const weaponThreat=pose==='sasumataThreat';
+  if(weaponThreat||weaponPlay)pose='threat';
   const wounds=injuryStage(damage);
   if(!supportsLimbLoss(k))missing=0;
   if((pose==='threat'||pose==='nannare')&&!hasUsableArm(k,missing))pose='stand';
@@ -190,7 +194,7 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   const arms=remainingPaths(arm,missing,limbs.leftArm,limbs.rightArm);
   const armDetails=remainingPaths(armLine,missing,limbs.leftArm,limbs.rightArm);
   const sucking=pose==='suckle'?fingerSuckingSVG(k,frame,missing,detailClip):'';
-  const threatening=pose==='threat'?threateningArmsSVG(frame,missing,detailClip):'';
+  const threatening=pose==='threat'?(weaponPlay?sasumataPlayArmsSVG(silhouetteColor,frame,missing,silhouetteDetailColor):weaponThreat?sasumataThreatArmsSVG(silhouetteColor,frame,missing,silhouetteDetailColor):threateningArmsSVG(frame,missing,detailClip)):'';
   const dancing=pose==='nannare'?nannareArmsSVG(frame,missing,detailClip):'';
   const tailCenter=pose==='prone'?[185,194]:['sit','crouch'].includes(pose)?[176,192]:[164,188];
   const tail=missing&limbs.tail?'':'<circle cx="'+tailCenter[0]+'" cy="'+tailCenter[1]+'" r="11" fill="'+silhouetteColor+'" stroke-width="3.5"/>';
@@ -203,7 +207,8 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   const roots=markRoots?bodyLimbRootsSVG(outline,pose,missing):'';
   const ears=markRoots?earRootsSVG(head,headTransform,white,missing):'';
   const contents=detailClipSVG+tail+body+clothing+feet+looseFeet+dancingFeet+bodyInjuries+roots+headLayer+ears+limbSVG(arms,armDetails,pose==='sit'?'translate(0 9)':'','',detailClip)+sucking+threatening+dancing;
-  return wrapCharacterSVG(pose==='nannare'?'<g transform="rotate(4 104 210)">'+contents+'</g>':contents,bunaTransform);
+  const graphic=wrapCharacterSVG(pose==='nannare'?'<g transform="rotate(4 104 210)">'+contents+'</g>':contents,bunaTransform);
+  return weaponThreat||weaponPlay?graphic.replace('viewBox="-8 -8 224 240"',`viewBox="${(weaponPlay?sasumataPlayViewport:sasumataThreatViewport).viewBox}"`):graphic;
 }
 
 function supineBunaSVG(appearance,expression,damage,markRoots){

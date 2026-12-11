@@ -57,7 +57,7 @@ const behaviorDisplayOrder=new Map([
     'behavior.buna.crumb','behavior.evil.crumb','behavior.white.crumb','behavior.evil.wash','behavior.buna.wash'],
   // 感情表現：上機嫌・甘えから、不安・抗議・威嚇へ
   ['behavior.sing','behavior.white.guard','behavior.red.crumb','behavior.red.look',
-    'behavior.evil.walk','behavior.evil.look','behavior.threaten','behavior.nannare'],
+    'behavior.evil.walk','behavior.evil.look','behavior.threaten','behavior.nannare','behavior.outdoorCold'],
   // 体を伸ばす動作
   ['behavior.normal.stretch','behavior.buna.stretch'],
   // 布団・睡眠
@@ -68,11 +68,12 @@ const orderedBehaviors=[
   ...behaviorRecords,
   observationEntry('behavior.sing','behavior','歌う','機嫌がよく、にこにこしながら歌っている。',{pose:songAppearance.pose,face:songAppearance.face}),
   observationEntry('behavior.threaten','behavior','威嚇する','両腕では右手を左手で支え、片腕では残った腕を突き上げる。涙目でこらえながらプルプル震えて威嚇している。',{kind:'evil',pose:'threat',face:'worried'}),
+  observationEntry('behavior.outdoorCold','behavior','屋外で寒さに震える','屋外に放置され、寒さに震えて部屋へ入れてほしいと訴えた。',{outdoors:true,pose:'crouch',face:'scared'}),
   observationEntry('behavior.nannare','behavior','ナンナレダンス','何とかなるよう祈り、ナンナレと繰り返しながら腕を上下にぐるぐる回している。',{pose:'nannare',face:'surprise'})
 ].sort((a,b)=>(behaviorCharacterOrder[a.kind]??4)-(behaviorCharacterOrder[b.kind]??4)
   ||(behaviorDisplayOrder.get(a.id)??Number.MAX_SAFE_INTEGER)-(behaviorDisplayOrder.get(b.id)??Number.MAX_SAFE_INTEGER));
 export const observationCatalog=[
-  ...['injury','hunger','poisoning','toiletEating','toiletBlocked'].map(cause=>
+  ...['injury','hunger','poisoning','cold','toiletEating','toiletBlocked'].map(cause=>
     observationEntry('death.'+cause,'death',deathCauseInfo(cause).label,deathCauseInfo(cause).log,{pose:'collapsed',face:'despair',dead:true})),
   ...orderedBehaviors,
   observationEntry('individual.adult','individual','白鼠種（成体）','白い体をした、成体の白鼠種。',{pose:'stand'}),
@@ -90,16 +91,22 @@ export const observationCatalog=[
   observationEntry('reaction.attachmentLoss','reaction','大切な持ち物を失い、強く反応する','長く持っていたぬいぐるみやポシェットを取り上げられ、強くこたえた。',{pose:'fists',face:'cry'}),
   observationEntry('item.cuddle','item','ぬいぐるみと寄り添う','クマのぬいぐるみを大切そうにそばに寄せている。',{prop:'toy',pose:'fists',face:'smile'}),
   observationEntry('item.toySleep','item','ぬいぐるみと眠る','クマのぬいぐるみをそばに寄せ、一緒に眠っている。',{prop:'toy',pose:'prone',face:'sleep',inFuton:true}),
+  observationEntry('item.sasumataPride','item','さすまたを見せる','さすまたを少し持ち上げ、こちらに見せている。',{prop:'sasumata',pose:'stand',face:'smug'}),
+  observationEntry('item.sasumataPlay','item','さすまたで遊ぶ','機嫌よく声を上げ、さすまたを突き出して遊んだ。',{prop:'sasumata',pose:'stand',face:'smile'}),
+  observationEntry('item.sasumataThreat','item','さすまたで威嚇する','さすまたを持ち、トーバツを叫んで威嚇した。',{prop:'sasumata',pose:'threat',face:'worried'}),
   observationEntry('item.toyPride','item','ぬいぐるみを見せる','クマのぬいぐるみをこちらに見せている。',{prop:'toy',pose:'fists',face:'smug'}),
   observationEntry('item.pochettePride','item','ポシェットを見せる','お気に入りのポシェットをこちらに見せている。',{prop:'pochette',pose:'fists',face:'smug'}),
+  observationEntry('item.capePride','item','マントを見せる','赤いマントを着け、ヒーローになった気分でこちらへ見せた。',{kind:'evil',prop:'cape',pose:'fists',face:'smug'}),
   observationEntry('waste.sheet','waste','シートでヤンパァをする','ペットシートにヤンパァをした。'),
   observationEntry('waste.miss','waste','シートを外す','ペットシートを外し、床にヤンパァをした。'),
   observationEntry('waste.protest','waste','抗議のヤンパァ','抗議するように、わざと床にヤンパァをした。',{face:'smug'}),
+  observationEntry('waste.outdoors','waste','屋外でヤンパァをする','屋外でヤンパァをした。排泄物は屋外に残るが表示されない。',{outdoors:true,pose:'crouch',face:'scared'}),
   observationEntry('waste.assisted','waste','ポンヨチでヤンパァをする','お腹を押してもらい、ヤンパァが出た。',{kind:'buna',pose:'supine'}),
   observationEntry('waste.rough','waste','ポンヨチ（虐）でヤンパァをする','お腹を拳で叩かれた衝撃で、ヤンパァが出た。',{kind:'buna',pose:'supine',face:'hurt'}),
   observationEntry('waste.hungerMeal','waste','空腹でヤンパァを食べる','飢えをしのぐため、ヤンパァを食べた。',{pose:'collapsed',face:'despair'}),
   observationEntry('waste.despairMeal','waste','絶望してヤンパァを食べる','何もかも諦めたまま、ヤンパァを食べた。',{pose:'collapsed',face:'despair'})
 ];
+const canonicalObservationId=id=>id==='reaction.outdoorCold'?'behavior.outdoorCold':id;
 const observationById=new Map(observationCatalog.map(entry=>[entry.id,entry]));
 const observationsByCategory=new Map(observationCategories.map(category=>[category.id,[]]));
 for(const entry of observationCatalog)observationsByCategory.get(entry.category).push(entry);
@@ -116,11 +123,12 @@ export function createObservationBook(storage){
       if(savedRevision<revision)return;
       if(savedRevision>revision){unlocked.clear();revision=savedRevision;}
       const ids=Array.isArray(data)?data:data?.unlocked;
-      if(Array.isArray(ids))for(const id of ids)if(observationById.has(id))unlocked.add(id);
+      if(Array.isArray(ids))for(const oldId of ids){const id=canonicalObservationId(oldId);if(observationById.has(id))unlocked.add(id);}
     }catch{/* Records remain available in memory if browser storage is unavailable. */}
   }
   refresh();
   function unlock(id){
+    id=canonicalObservationId(id);
     if(!observationById.has(id))return;
     refresh();
     if(unlocked.has(id))return;

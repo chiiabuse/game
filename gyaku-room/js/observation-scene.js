@@ -9,11 +9,11 @@ const scenes={
   'waste.assisted':'assisted','waste.rough':'rough',
   'waste.hungerMeal':'meal','waste.despairMeal':'meal'
 };
-const heldItemScenes={'item.cuddle':'cuddle','item.toyPride':'toyPride','item.pochettePride':'pochettePride'};
+const heldItemScenes={'item.sasumataPride':'sasumataPride','item.sasumataPlay':'sasumataPlay','item.cuddle':'cuddle','item.toyPride':'toyPride','item.pochettePride':'pochettePride'};
 export function createObservationScene(ctx,painter,entry){
   const type=scenes[entry.id],held=heldItemScenes[entry.id];
   if(!type&&!held)return null;
-  const character=held?{afterglow:{step:{type:held},age:1.4}}:{x:130,y:200,spriteScale:.8};
+  const character=held?{afterglow:{step:{type:held},age:held==='sasumataPlay'?1.5:1.4}}:{x:130,y:200,spriteScale:.8};
   let mark=null,sheet=null;
   if(['sheet','assisted','rough'].includes(type)){
     sheet={x:170,y:220,scale:.9};mark={x:245,y:205};

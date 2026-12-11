@@ -55,6 +55,8 @@ export function resolvePose({kind:k,key,emotions,reaction,lastReply,despairActiv
     if(a==='ballHit')return reaction.age<attackTiming.ballHit.contact?'fists':reaction.age<attackTiming.ballHit.motionEnd?'open':'crouch';
     if(phase===0&&reaction.memory)return reaction.memory.pose;
     if(a==='kick')return reaction.age<attackTiming.kick.motionEnd?'open':'crouch';
+    if(a==='sasumata')return 'stand';
+    if(a==='cape'||a==='takeCape')return k==='buna'?'open':phase===0?'reach':'fists';
     if(a==='pochette')return phase===0?'reach':baby?'sit':'fists';
     if(a==='feed'||a==='snack')return phase===0?'reach':'sit';
     if(a==='gift')return phase===0?'reach':'fists';

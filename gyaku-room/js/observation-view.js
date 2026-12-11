@@ -1,3 +1,5 @@
+import { drawOutdoorScene } from './outdoor-scene.js';
+import { createRoomPainter } from './room-painter.js';
 import { createObservationScene } from './observation-scene.js';
 import { observationCategories } from './observation-book.js';
 import { createCanvasPainter } from './canvas-painter.js';
@@ -16,6 +18,12 @@ function drawObservationArt(canvas,entry){
     ctx.clearRect(0,0,320,240);
     const originalKind=entry.originalKind||entry.kind;
     const baby=originalKind==='red'||originalKind==='white';
+    if(entry.outdoors){
+      ctx.save();ctx.translate(-66,-45);
+      createRoomPainter(ctx,painter).drawRoom({night:false,blanketPresent:false,bedOffset:0,crumbsEaten:true});
+      drawOutdoorScene(ctx,drawCharacter,{kind:entry.kind,originalKind,baby,spriteScale:1,t:0,face:entry.face,pose:entry.pose,cold:true,damage:0,missingLimbs:0});
+      ctx.restore();return;
+    }
     const sleep=entry.inFuton===true;
     const characterY=sleep?futonCenter.y:218;
     scene?.drawBehind();
@@ -25,7 +33,7 @@ function drawObservationArt(canvas,entry){
     drawCharacter({kind:entry.kind,originalKind,baby,spriteScale:sleep&&entry.kind==='buna'?1:baby?1.35:.9,
       key:entry.behaviorKey||'look',x:160,y:characterY,t:0,target:{x:160,y:characterY},pose:entry.pose,face:entry.face,
       dead:!!entry.dead,missingLimbs:entry.missingLimbs||0,
-      toyPresent:entry.prop==='toy',pochettePresent:entry.prop==='pochette',
+      capePresent:entry.prop==='cape',sasumataPresent:entry.prop==='sasumata',toyPresent:entry.prop==='toy',pochettePresent:entry.prop==='pochette',
       futonX:sleep?160:null,toyInFuton:sleep&&entry.prop==='toy',...scene?.character});
     ctx.restore();
     scene?.drawFront();

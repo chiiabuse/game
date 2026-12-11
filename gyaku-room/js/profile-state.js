@@ -9,13 +9,14 @@ import { readEmotions } from './emotion-core.js';
 import { readDespair } from './despair-state.js';
 import { readAttachment } from './item-attachment.js';
 import { allBodyParts, supportsLimbLoss } from './limb-loss.js';
+import { readOutdoor } from './outdoor-state.js';
 import { readToilet } from './toilet-state.js';
 
 export const journalLogLimit=20;
 
 function readFinalScene(saved){
   if(!Number.isFinite(saved?.x)||!Number.isFinite(saved?.y))return null;
-  return {x:saved.x,y:saved.y,night:saved.night===true,crumbsEaten:saved.crumbsEaten===true,pose:saved.pose==='supine'?'supine':'collapsed'};
+  return {...(saved.outdoors===true?{outdoors:true}:{}),x:saved.x,y:saved.y,night:saved.night===true,crumbsEaten:saved.crumbsEaten===true,pose:saved.pose==='supine'?'supine':'collapsed'};
 }
 function readNumber(value){
   const number=typeof value==='number'||typeof value==='string'?Number(value):0;
@@ -41,6 +42,8 @@ export function readProfileSnapshot(saved,originalKind){
     toyPresent:!!saved.toyPresent,
     ballX:readBallPosition(saved.ballX),
     pochettePresent:!!saved.pochettePresent,
+    capePresent:saved.capePresent===true,
+    sasumataPresent:['evil','normal'].includes(originalKind)&&saved.sasumataPresent===true,
     blanketPresent:saved.blanket!==false,
     bedOffset:readNumber(saved.bedOffset),
     actionCounts:actionCounts&&typeof actionCounts==='object'&&!Array.isArray(actionCounts)?actionCounts:{},
@@ -48,6 +51,7 @@ export function readProfileSnapshot(saved,originalKind){
     emotions:readEmotions(saved.emotions,originalKind),
     despair:readDespair(saved.despair),
     toilet:readToilet(saved.toilet,individual.id),
+    outdoor:readOutdoor(saved.outdoor,elapsed),
     itemAttachment:readAttachment(saved.itemAttachment),
     eventMemory:readEventMemory(saved.eventMemory)
   };

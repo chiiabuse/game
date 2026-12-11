@@ -13,7 +13,7 @@ export function drawInitialHunger(random=Math.random){
     ? Math.floor(roll/initialHungerLowChance*initialHungerHighStart)
     : initialHungerHighStart+Math.floor((roll-initialHungerLowChance)/(1-initialHungerLowChance)
       *(initialHungerMaxPercent-initialHungerHighStart+1));
-  // Round up to a whole game second so the displayed percentage matches the draw.
+  // Round up to a whole internal hunger point so the displayed percentage matches the draw.
   return Math.ceil(percent*vitalLimits.hungerSeconds/100);
 }
 const physicalDamage={slap:15,poke:6,kick:40,ballHit:25,roughToilet:35};
@@ -21,6 +21,7 @@ const nourishment={feed:vitalLimits.hungerSeconds*.70,snack:vitalLimits.hungerSe
 const bodyRecovery={feed:10,snack:7,treat:30};
 const bodyRecoveryRates={idle:.2,sleep:1};
 const deathCauses={
+  cold:{label:'凍死',log:'屋外の寒さで身体ダメージが限界に達し、凍死した。'},
   hunger:{label:'餓死',log:'食事を取らない時間が続き、餓死した。'},
   poisoning:{label:'中毒死',log:'ちいコロリを食べた個体が、力尽きた。'},
   injury:{label:'身体ダメージ',log:'身体ダメージが限界に達し、死亡した。'},
@@ -118,12 +119,18 @@ function recoverBodyDamage(vitals,seconds,resting,recovering){
     vitals.recoveryProgress=vitals.damage>0?Math.max(0,credit-recovered):0;
   }
 }
+export function applyColdDamage(vitals,damage,elapsed){return applyBodyDamage(vitals,damage,'cold',elapsed);}
+// Preserve the 0–240 saved hunger scale; these are game-second accumulation rates.
+export function hungerIncreaseRate(sleeping=false){return .8*(sleeping?.25:1);}
+export function hungerTimeRemaining(hunger,sleeping=false){
+  return Math.max(0,(vitalLimits.hungerSeconds-hunger)/hungerIncreaseRate(sleeping));
+}
 export function advanceVitals(vitals,seconds,{elapsed=0,resting=false,recovering=false,sleeping=false}={}){
   if(vitals.dead||!Number.isFinite(seconds)||seconds<=0)return false;
-  const hungerRate=sleeping?.25:1;
+  const hungerRate=hungerIncreaseRate(sleeping);
   if(vitals.poisonDeadline!==undefined&&elapsed+1e-9>=vitals.poisonDeadline){
     const start=elapsed-seconds;
-    const hungerRemaining=(vitalLimits.hungerSeconds-vitals.hunger)/hungerRate;
+    const hungerRemaining=hungerTimeRemaining(vitals.hunger,sleeping);
     const poisonRemaining=Math.max(0,vitals.poisonDeadline-start);
     const hungerFirst=hungerRemaining<poisonRemaining-1e-9;
     const spent=hungerFirst?hungerRemaining:poisonRemaining;

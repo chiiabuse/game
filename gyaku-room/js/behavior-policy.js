@@ -1,11 +1,16 @@
 import { individualStateWeight, traitFactor } from './individuality.js';
 import { distanceBehavior, neutralDistance } from './distance-behavior.js';
+import { hasUsableArm } from './limb-loss.js';
+import { temperamentKeyFor } from './temperament.js';
+import { capePrideStep } from './cape.js';
+import { sasumataPlayPreparation } from './sasumata.js';
 import { itemMomentSteps } from './item-attachment.js';
 import { strongFearReply, fearVoiceLines } from './temperament-dialogue.js';
 
 import { isFingerSucking } from './profile-data.js';
 
 const fingerSuckingWeight=3;
+const itemMomentAttachmentKeys={toySleep:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',capePride:'cape'};
 const nightBehaviorRules={sleepProbability:.85,otherProbability:.15,nextActionDelay:1.5};
 const distanceBehaviorKeys={hide:['guard','look'],protest:['look','walk'],approach:['look','walk','stretch']};
 
@@ -25,12 +30,25 @@ export function distanceNarration(behavior,kind,individual,fear){
   }
   return behavior.mode==='hide'?{...behavior,lines:fearVoiceLines('hide',kind,individual,behavior.lines)}:behavior;
 }
-export function idleItemPlan({kind,baby,toyPresent,pochettePresent,night,individual,itemAttachment}){
-  const steps=itemMomentSteps(baby,toyPresent,pochettePresent,kind).filter(step=>!night||step.type==='toySleep');
-  const toyAttachment=itemAttachment.kumacha/600;
+export function idleItemPlan({kind,baby,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,missingLimbs=0,night,individual,itemAttachment,emotions,poisoned=false}){
+  const steps=itemMomentSteps(baby,toyPresent,pochettePresent,kind,sasumataPresent&&hasUsableArm(kind,missingLimbs)).filter(step=>!night||step.type==='toySleep').map(step=>step.type==='sasumataPride'&&temperamentKeyFor(kind,individual)==='modest'?{...step,face:'smile',text:'さすまたを少し持ち上げ、うれしそうにこちらへ見せている。',lines:['サス……ミテ……！','チャル、サス、ニアウ……？','サス、モッテル……ウレシッ！']}:step);
+  if(capePresent&&!night)steps.push(capePrideStep(kind,individual));
+  if(sasumataPresent&&!baby&&['evil','normal'].includes(kind)&&hasUsableArm(kind,missingLimbs)&&!night&&!poisoned
+    &&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45)steps.push(sasumataPlayPreparation());
+  // Count held objects, not the number of authored behaviors for each object.
+  const groupSizes=new Map();
+  for(const step of steps){
+    const key=itemMomentAttachmentKeys[step.type];
+    groupSizes.set(key,(groupSizes.get(key)??0)+1);
+  }
+  const daytimeProbability=Math.min(.9,.5+.2*Math.max(0,groupSizes.size-1));
   return {
-    probability:Math.min(.9,(night?.55:.3)*traitFactor(individual,'attachment',1)),
-    candidates:steps.map(step=>({step,weight:step.type==='pochettePride'?1+itemAttachment.pochette/600:(night?4:1)+toyAttachment}))
+    probability:Math.min(.9,(night?.55:daytimeProbability)*traitFactor(individual,'attachment',night?1:.6)),
+    candidates:steps.map(step=>{
+      const key=itemMomentAttachmentKeys[step.type];
+      const attachmentBonus=Math.min(1,Math.max(0,itemAttachment[key]??0)/600);
+      return {step,weight:(1+attachmentBonus)/groupSizes.get(key)};
+    })
   };
 }
 export function nightSleepTransition({night,blanketPresent,reaction,afterglow,despairActive,distanceMode,key,stateTime,duration}){

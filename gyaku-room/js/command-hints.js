@@ -1,6 +1,6 @@
 import { despairLimits } from './despair-state.js';
 
-const scoldScenes=new Set(['toiletMiss','sing','stomp','pochettePride','toyPride']);
+const scoldScenes=new Set(['toiletMiss','sing','stomp','pochettePride','toyPride','capePride','sasumataPride']);
 const treatmentThreshold=75;
 
 // Preserve the old contextual priority, highlighting only the existing command buttons.

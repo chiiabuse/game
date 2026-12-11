@@ -1,3 +1,4 @@
+import { drawOutdoorScene, drawIndoorOutdoorItems, outdoorWindow } from './outdoor-scene.js';
 import { ballFloorY } from './ball-play.js';
 import { createCanvasPainter } from './canvas-painter.js';
 import { createCharacterPainter } from './character-painter.js';
@@ -15,18 +16,20 @@ export function createResultScene(canvas,bubble){
 
   function drawScene(){
     if(!scene)return;
-    const {kind,originalKind,profile,vitals,finalScene,toyPresent,pochettePresent,blanketPresent,bedOffset,ballX,toiletMarks}=scene;
-    const x=Math.max(85,Math.min(815,finalScene.x));
-    const y=Math.max(205,Math.min(575,finalScene.y));
+    const {kind,originalKind,profile,vitals,finalScene,toyPresent,pochettePresent,capePresent,sasumataPresent,blanketPresent,bedOffset,ballX,toiletMarks}=scene;
+    const x=finalScene.outdoors?outdoorWindow.characterX:Math.max(85,Math.min(815,finalScene.x));
+    const y=finalScene.outdoors?outdoorWindow.characterY:Math.max(205,Math.min(575,finalScene.y));
     const {width,height}=canvas;
     const left=Math.max(0,Math.min(900-width,x-width/2));
     const top=Math.max(0,Math.min(620-height,y-height*.76));
     ctx.setTransform(1,0,0,1,-left,-top);
     drawRoom({night:finalScene.night,blanketPresent,bedOffset,crumbsEaten:finalScene.crumbsEaten,toiletMarks,toiletScale:profile.baby?.65:profile.spriteScale});
+    if(finalScene.outdoors)drawIndoorOutdoorItems(ctx,painter,{position:{x:finalScene.x,y:finalScene.y},originalKind,kind,baby:profile.baby,spriteScale:profile.spriteScale,toyPresent,sasumataPresent,pochettePresent});
     if(ballX!==null)painter.drawBall(ballX,ballFloorY);
-    const anchor=drawCharacter({
+    const renderCharacter=finalScene.outdoors?frame=>drawOutdoorScene(ctx,drawCharacter,frame):drawCharacter;
+    const anchor=renderCharacter({
       kind,originalKind,baby:profile.baby,spriteScale:profile.spriteScale,x,y,t:0,face:'despair',pose:kind==='buna'&&finalScene.pose==='supine'?'supine':'collapsed',dead:true,
-      damage:vitals.damage,missingLimbs:vitals.missingLimbs,toyPresent,pochettePresent
+      damage:vitals.damage,missingLimbs:vitals.missingLimbs,toyPresent,pochettePresent,capePresent,sasumataPresent
     });
     bubble.textContent=deathUtterance(kind);
     bubble.style.left=(anchor.x-left)/width*100+'%';

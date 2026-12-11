@@ -76,6 +76,10 @@ export const emotionDeltas = {
   "washBody": [-18, 20, -24],
   "gift": [-5, 22, -10],
   "pochette": [-5, 24, -9],
+  "sasumata": [-5, 24, -9],
+  "cape": [-5, 24, -9],
+  "takeCape": [14, -24, 8],
+  "takeSasumata": [14, -24, 8],
   "takePochette": [
     14,
     -24,

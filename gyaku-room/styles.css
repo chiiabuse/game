@@ -375,7 +375,8 @@ transform-origin:center}
 transform:scale(.7)}
 .option[data-pickup-type="buna"] > svg{
 transform:scale(1.15)}
-.picker-foot{
+.picker-foot,
+.custom-pickup-actions{
 display:grid;
 grid-template-columns:repeat(2,minmax(0,1fr));
 align-items:stretch;
@@ -383,7 +384,9 @@ gap:12px;
 font-size:12px;
 color:#8c9483}
 .picker-foot>span{grid-column:1 / -1;line-height:1.6}
-.picker-foot button{
+.picker-foot button,
+.custom-pickup-back{
+color:var(--ink);
 min-height:48px;
 padding:12px 10px;
 background:#fffdf6;
@@ -409,13 +412,6 @@ height:24px;
 flex:none;
 color:#52694e}
 .custom-pickup-chevron{margin-left:auto}
-.custom-pickup-back{
-min-height:44px;
-border:0;
-padding:0;
-background:none;
-font-size:13px;
-text-decoration:underline}
 .custom-pickup-fields{
 display:grid;
 gap:8px;
@@ -443,7 +439,7 @@ padding:8px;
 color:#65775e}
 #custom-pickup-confirm{
 width:100%;
-min-height:44px;
+min-height:48px;
 margin:0;
 background:#52694e;
 color:#fffdf6;
@@ -668,7 +664,7 @@ border-color:#d6c8ba}
   .interact-title{display:none}
   .desktop-commands{display:none}
   .mobile-command-grid:not([hidden]){display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;flex:1 1 auto;min-height:0;align-content:start;overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
-  .mobile-command-grid :is(#scold,#tease,#ignore,#pet,#gift){grid-column-start:1}
+  .mobile-command-grid :is(#scold,#ignore,#leaveOutside,#pet,#gift){grid-column-start:1}
   .mobile-command-grid button{min-width:0;min-height:40px;font-size:12px;line-height:1.35;padding:2px 5px;overflow-wrap:anywhere;touch-action:manipulation}
   .mobile-command-grid :is(#toy,#cleanToilet){font-size:11px}
   .secondary-panel{display:none}

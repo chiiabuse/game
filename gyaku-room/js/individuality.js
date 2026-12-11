@@ -119,7 +119,7 @@ export function individualDeltaFactor(individual,action,key,delta){
   if(key==='hate')return traitFactor(individual,'defiance',delta>0?.9:-.35);
   if(key==='fear')return traitFactor(individual,'timidity',delta>0?1.1:-.4);
   if(action==='feed'||action==='snack'||action==='tease')return traitFactor(individual,'appetite',.9);
-  if(['gift','pochette','takePochette','toy','blanket','restore','shift'].includes(action))return traitFactor(individual,'attachment',.8);
+  if(['gift','pochette','cape','takeCape','sasumata','takeSasumata','takePochette','toy','blanket','restore','shift'].includes(action))return traitFactor(individual,'attachment',.8);
   return 1;
 }
 export function individualStateWeight(key,individual){

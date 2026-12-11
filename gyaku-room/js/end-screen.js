@@ -1,15 +1,15 @@
 import { missingPartsLabel } from './subject-state-view.js';
 import { deathCauseInfo } from './vital-state.js';
 import { renderSubjectProfile } from './subject-profile.js';
-import { actionIds, careIds } from './action-data.js';
+import { actionIds, careIds, extraActions } from './action-data.js';
 import { createResultScene } from './result-scene.js';
 import { listRunHighlights } from './run-highlights.js';
 import { actionTitle } from './reaction-description.js';
 import { toiletCareIds } from './toilet-state.js';
 import { groupLogEntries, createJournalEntry, createHighlightEntry } from './journal-log.js';
 
-const resultActions=[...actionIds,'poisonFeed','roughToilet','restore',...toiletCareIds];
-const resultCareIds=new Set([...careIds,...toiletCareIds]);
+const resultActions=[...new Set([...actionIds,...Object.keys(extraActions),'poisonFeed','roughToilet','restore',...toiletCareIds])];
+const resultCareIds=new Set([...careIds,'bringInside',...toiletCareIds]);
 
 export function createEndScreen(doc){
   const get=id=>doc.getElementById(id);
