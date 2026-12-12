@@ -50,19 +50,66 @@ const toiletProtestLines=[
   'チャルノ、カチ！ クソニンゲン、メッ！',
   'チャル、マケナ！ ワカッタカ！'
 ];
-// Keep both floor reactions available for a follow-up scold for six real seconds.
-const toiletScoldWindow=6;
+// Keep the follow-up window equally long at every game speed.
+const toiletResponseWindow=6;
+const toiletSuccessScenes={
+  modest:{
+    pose:'fists',face:'plead',text:'シートでできた。褒めてほしそうに、じっとこちらを見ている。',
+    lines:['ニンゲンサン……ミテタ？','チャル、チャント、デキタ……！','チャル、エライ……？'],
+    praise:{
+      opening:'シートでできたことを褒めながら、頭を撫でた。',
+      first:['ホメテ、クレル……？','ナデナデ……？'],
+      later:['エヘヘ……ホメテ、モラッタ！','ニンゲンサン、アリガト！','チャル、ツギモ、ガンバル！'],
+      text:'シートでできたことを褒められ、嬉しそうに目を細めた。'
+    }
+  },
+  brazen:{
+    pose:'reach',face:'smug',text:'シートでできたと得意げに、ご褒美を要求している。',
+    lines:['チャル、エライ！ ゴホウビ！','フッ！ チャル、カンペキ！ ホメロ！','ヤンパァ、デキタ！ ウマウマ、ハヨ！'],
+    praise:{
+      opening:'シートでできたご褒美に、頭を撫でた。',
+      first:['フフン！ ホメロ！','ナデナデ、タークタク、ネッ！？'],
+      later:['フッ！ ヤッパ、チャル、エリート！','モット、モット、ホメロ！','ナデナデ、ヨシ！ ツギ、アマアマ、ハヨ！'],
+      text:'ご褒美に撫でられ、満足そうに笑った。'
+    }
+  }
+};
 
 export function toiletAfterglowStep(type,brazen,baby,buna){
+  if(type==='toiletSuccess')return {
+    type,duration:toiletResponseWindow,fixedFace:true,...toiletSuccessScenes[brazen?'brazen':'modest']
+  };
   if(type==='toiletProtest')return {
-    type,duration:toiletScoldWindow,pose:'stand',face:'smug',fixedFace:true,literal:true,
+    type,duration:toiletResponseWindow,pose:'stand',face:'smug',fixedFace:true,literal:true,
     text:'床にヤンパァをして、得意そうにこちらを見ている。',lines:toiletProtestLines
   };
   const {face,fixedFace,text,line,bunaLine}=toiletAfterglowReplies[type][brazen?'brazen':'modest'];
   const literal=buna&&Boolean(bunaLine);
   const utterance=literal?bunaLine:line;
-  const duration=type==='dirtySheet'?speechTiming(baby&&!literal?babyVoice(utterance):utterance,3).duration:toiletScoldWindow;
+  const duration=type==='dirtySheet'?speechTiming(baby&&!literal?babyVoice(utterance):utterance,3).duration:toiletResponseWindow;
   return {type,duration,pose:brazen?'stand':'crouch',face,fixedFace,text:!buna&&type==='toiletMiss'&&brazen?'床のヤンパァを見て、悪びれる様子もなく声を漏らした。':text,lines:buna?[utterance]:toiletSceneLines(type,brazen),literal};
+}
+
+export function drinkingSteps(kind,baby,brazen,travel,hungry=false){
+  const buna=kind==='buna';
+  const drinking=hungry?'空腹を紛らわせようと、水を飲んでいる。':buna?'腹ばいで水面に口をつけ、水を飲んでいる。':
+    baby?'水入れに顔を突っ込んで、夢中で水を飲んでいる。':'水入れに口を寄せ、こくこくと水を飲んでいる。';
+  const steps=[
+    {type:'waterApproach',duration:travel,pose:'stand',face:'neutral',lines:[],
+      text:buna?'水入れのそばまで床を這っている。':'水入れに向かって歩いている。'},
+    {type:'drinkWater',duration:4,pose:'collapsed',face:'neutral',text:drinking,lines:[]}
+  ];
+  if(hungry){
+    steps.push({type:'waterRequest',hungryDrink:true,duration:4,pose:'sit',face:brazen?'angry':'plead',fixedFace:true,
+      text:brazen?'水を飲んでも物足りず、餌を要求している。':'水を飲んだ後も、お腹が空いているようだ。',
+      lines:brazen?['ミズ、ダケ！？ タパスタ、ヨコセ！','ポンポン、ペーコペコ！ ミズ、イラナッ！']:
+        ['ミズ、ノンデ……ガマン……','ニンゲンサン……タパスタ、オネシマ……']});
+  }else if(!buna&&brazen&&Math.random()<.3){
+    steps.push({type:'waterRequest',duration:4,pose:'sit',face:'angry',fixedFace:true,
+      text:'水を飲み終えると、新しい水に替えるよう要求した。',
+      lines:['ミズ、カエロ！','ニンゲン！ アタラシ、ミズ、ヨコセ！','ハヨ、ミズ、カエル、ギム！']});
+  }
+  return steps;
 }
 
 export function satisfiedSongStep(kind,emotions){

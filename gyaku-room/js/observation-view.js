@@ -22,7 +22,7 @@ function drawObservationArt(canvas,entry){
     if(entry.outdoors){
       ctx.save();ctx.translate(-66,-45);
       createRoomPainter(ctx,painter).drawRoom({night:false,blanketPresent:false,bedOffset:0,crumbsEaten:true});
-      drawOutdoorScene(ctx,drawCharacter,{kind:entry.kind,originalKind,baby,spriteScale:1,t:0,face:entry.face,pose:entry.pose,cold:true,damage:0,missingLimbs:0});
+      drawOutdoorScene(ctx,drawCharacter,{kind:entry.kind,originalKind,baby,spriteScale:1,t:0,face:entry.face,pose:entry.pose,cold:true,freezing:entry.freezing,damage:entry.damage??0,missingLimbs:0});
       ctx.restore();return;
     }
     const sleep=entry.inFuton===true;

@@ -157,14 +157,13 @@ export function canEatToiletMarkFromHunger(hunger){
 export function hungerWeaknessFace(hunger){
   return hunger>vitalLimits.hungerSeconds*hungerWeakness.cryPercent/100?'cry':'plead';
 }
-export function hungerStage(hunger){return hunger>=150?3:hunger>=120?2:hunger>=60?1:0;}
+export const hungerRequestThreshold=vitalLimits.hungerSeconds*.50;
+export function hungerStage(hunger){return hunger>=150?3:hunger>=hungerRequestThreshold?2:hunger>=60?1:0;}
 const hungerMoments={
     2:{type:'hunger',duration:6,pose:'fists',face:'plead',text:'空腹で動きが鈍り、器へ手を伸ばしている。',lines:['チャル、ポンポン、ペーコペコ……タパスタ……','ペーコペコ……タパスタ、チョーダイ……','ポンポン、ペーコペコ……タパスタ、タベタイ……']},
     3:{type:'hunger',duration:6,pose:'crouch',face:'plead',text:'飢えで力が入らず、うずくまりながら餌を訴えている。',lines:['ポンポン……ペーコペコ……タス……！','タパスタ……ポンポン、ペーコペコ……ウゴケナ……','ペーコペコ……モウ、チカラ、ナイ……']}
 };
-export const hungerRequestThreshold=vitalLimits.hungerSeconds*.50;
 export function hungerMoment(hunger){
-  if(hunger<hungerRequestThreshold)return null;
   const moment=hungerMoments[hungerStage(hunger)];
   // Each reaction can change the face on its own step.
   return moment?{...moment,lines:[...moment.lines]}:null;

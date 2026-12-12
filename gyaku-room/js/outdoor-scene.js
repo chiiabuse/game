@@ -1,3 +1,4 @@
+import { shiverOffset } from './outdoor-state.js';
 import { characterDimensions, heldToyScale, loosePochetteLayout } from './character-painter.js';
 import { pochetteIsWorn } from './item-attachment.js';
 import { drawSasumata, sasumataDrawScale } from './sasumata.js';
@@ -9,7 +10,8 @@ export function drawOutdoorScene(ctx,drawCharacter,frame){
   const scale=frame.baby?g.babyScale:g.scale;
   ctx.save();ctx.beginPath();ctx.rect(g.x,g.y,g.width,g.height);ctx.clip();
   ctx.translate(g.characterX,g.characterY);ctx.scale(scale,scale);
-  if(frame.cold){ctx.translate(Math.sin(frame.t*23)*1.4,0);}
+  if(frame.freezing)ctx.translate(shiverOffset(frame.t),0);
+  else if(frame.cold){ctx.translate(Math.sin(frame.t*23)*1.4,0);}
   const anchor=drawCharacter({...frame,toyPresent:false,sasumataPresent:false,pochettePresent:Boolean(frame.pochettePresent&&pochetteIsWorn(frame.kind,frame.baby)),x:0,y:0,target:{x:0,y:0},key:'look',futonX:null,reaction:null,afterglow:frame.afterglow?.step.type==='nannare'?frame.afterglow:null});
   ctx.restore();
   ctx.save();ctx.fillStyle='#d7e1db22';ctx.fillRect(g.x,g.y,g.width,g.height);

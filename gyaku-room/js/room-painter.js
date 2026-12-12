@@ -5,7 +5,8 @@ import { futonCenter } from './futon-sleep-art.js';
 export const feedingBowl={x:197,y:546,scale:1.45};
 const petSheetBorder=[[706,498],[831,498],[861,574],[673,574]];
 const petSheetSurface=[[713,505],[826,505],[850,566],[685,566]];
-const waterDishOutline=[[155,463],[239,463],[229,485],[167,485]];
+export const waterDish={x:197,y:463};
+const waterDishOutline=[[-42,0],[42,0],[32,22],[-30,22]].map(([dx,dy])=>[waterDish.x+dx,waterDish.y+dy]);
 const crumbOutlines=[[269,502],[287,510],[309,497]].map(([x,y])=>[[x,y],[x+5,y-2],[x+7,y+3],[x+2,y+5]]);
 const petSheetDots=new Path2D();
 for(let row=0;row<4;row++)for(let col=0;col<5;col++){
@@ -152,6 +153,26 @@ export function drawToiletMark(ctx,painter,{x,y},scale=1){
   ctx.restore();
 }
 
+export function drawWaterDish(ctx,painter,night,age=null){
+  const {ellipse,path,line}=painter;
+  const {x,y}=waterDish;
+  ellipse(x,y+25,50,12,'#7b81671a');
+  path(waterDishOutline,'#d9ddd1','#b1baa7');
+  ellipse(x,y-1,42,12,'#e8eadf','#b1baa7');
+  ellipse(x,y,33,7,night?'#9badb3':'#b7cfd0');
+  line(x-17,y-2,x-3,y-4,'#e8f1e7',2);
+  if(age===null)return;
+  const wave=age%1;
+  ctx.save();
+  ctx.globalAlpha=1-wave;
+  ellipse(x,y,7+23*wave,1+5*wave,'transparent','#f6ffff',1.5);
+  const dropY=y-2-12*Math.sin(wave*Math.PI);
+  for(let side=-1;side<=1;side+=2){
+    ellipse(x+side*(11+12*wave),dropY,2,3,'#b7dce6','#f6ffff',1);
+  }
+  ctx.restore();
+}
+
 export function drawPetSheet(ctx,painter,night=false){
   const {ellipse,path,line}=painter;
   ellipse(774,582,91,8,'#554a371d');
@@ -165,7 +186,7 @@ export function drawPetSheet(ctx,painter,night=false){
 export function createRoomPainter(ctx,painter,createCanvas){
   const {drawShelter,drawBackground}=createRoomScenery(ctx,painter);
   const drawCachedBackground=createCanvas?createBackgroundLayer(ctx,createCanvas):null;
-  const {ellipse,path,line,drawCloudBed,drawTapasta}=painter;
+  const {path,line,drawCloudBed,drawTapasta}=painter;
 
 function drawToiletArea(night,toiletMarks,toiletScale,hiddenToiletMark){
   drawPetSheet(ctx,painter,night);
@@ -178,16 +199,12 @@ function drawToiletArea(night,toiletMarks,toiletScale,hiddenToiletMark){
   }
 }
 
-function drawRoom({night,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,poisonedFood=false,toiletScale=1}){
+function drawRoom({night,waterInFront=false,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,poisonedFood=false,toiletScale=1}){
   if(!drawCachedBackground?.(night))drawBackground(night);
   // Cloud-shaped bedding; keep the existing ownership and bed movement.
   if(blanketPresent)drawCloudBed(futonCenter.x+bedOffset,futonCenter.y);
   // water dish and floor crumbs
-  ellipse(197, 488, 50, 12, '#7b81671a');
-  path(waterDishOutline, '#d9ddd1', '#b1baa7');
-  ellipse(197, 462, 42, 12, '#e8eadf', '#b1baa7');
-  ellipse(197, 463, 33, 7, night?'#9badb3':'#b7cfd0');
-  line(180, 461, 194, 459, '#e8f1e7', 2);
+  if(!waterInFront)drawWaterDish(ctx,painter,night);
   drawTapasta(feedingBowl.x,feedingBowl.y,feedingBowl.scale,foodServed,poisonedFood);
   if(!crumbsEaten){
     for(const outline of crumbOutlines)path(outline,'#ac9165');

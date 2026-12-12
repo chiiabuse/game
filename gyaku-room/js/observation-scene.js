@@ -1,15 +1,17 @@
-import { drawPetSheet, drawToiletMark } from './room-painter.js';
-import { bunaToiletPosition, toiletMealPosition } from './character-painter.js';
+import { drawWaterDish, waterDish, drawPetSheet, drawToiletMark } from './room-painter.js';
+import { bunaToiletPosition, loweredHeadPosition, drinkingPosition } from './character-painter.js';
 import { ballFloorY } from './ball-play.js';
 
 // Fixed reference scenes only: these snapshots never run simulation or unlock records.
+const referenceDish={x:144,y:193};
 const scenes={
+  'behavior.drinkWater':'water',
   'reaction.ballMemory':'ball','reaction.handMemory':'hand','reaction.clapAnticipation':'clap',
   'waste.sheet':'sheet','waste.miss':'miss','waste.protest':'protest',
   'waste.assisted':'assisted','waste.rough':'rough',
   'waste.hungerMeal':'meal','waste.despairMeal':'meal'
 };
-const heldItemScenes={'item.babyHeroPlay':'babyHeroFinish','item.heroPlay':'heroPlayFinish','item.sasumataPride':'sasumataPride','item.sasumataPlay':'sasumataPlay','item.cuddle':'cuddle','item.toyPride':'toyPride','item.pochettePride':'pochettePride'};
+const heldItemScenes={'item.babyHeroPlay':'babyHeroFinish','item.heroPlay':'heroPlayFinish','item.sasumataPride':'sasumataPride','item.sasumataPlay':'sasumataPlay','item.cuddle':'cuddle','item.toyTalk':'toyTalk','item.toyPride':'toyPride','item.pochettePride':'pochettePride'};
 export function createObservationScene(ctx,painter,entry){
   const type=scenes[entry.id],held=heldItemScenes[entry.id];
   if(!type&&!held)return null;
@@ -23,12 +25,16 @@ export function createObservationScene(ctx,painter,entry){
     character.x=100;sheet={x:245,y:220,scale:.6};mark={x:150,y:210};
   }else if(type==='meal'){
     mark={x:115,y:180};
-    Object.assign(character,toiletMealPosition(mark,false,entry.kind,.8),{eatingToiletMark:true});
+    Object.assign(character,loweredHeadPosition(mark,false,entry.kind,.8),{eatingToiletMark:true});
   }
   if(type==='assisted'||type==='rough'){
     Object.assign(character,bunaToiletPosition(mark,false,.8));
     if(type==='rough')character.roughPress={depth:.85,flinch:0};
     else character.toiletPress=.125;
+  }
+  if(type==='water'){
+    Object.assign(character,drinkingPosition(referenceDish,false,entry.kind,.8));
+    character.afterglow={step:{type:'drinkWater'},age:.25};
   }
   if(type==='hand')character.reaction={action:'pet',phase:0,age:.4,memory:{key:'hand'}};
   if(type)character.target={x:character.x,y:character.y};
@@ -45,6 +51,12 @@ export function createObservationScene(ctx,painter,entry){
   }
   function drawFront(){
     if(mark&&type!=='meal')drawToiletMark(ctx,painter,mark,.55);
+    if(type==='water'){
+      ctx.save();
+      ctx.translate(referenceDish.x-waterDish.x,referenceDish.y-waterDish.y);
+      drawWaterDish(ctx,painter,false,character.afterglow.age);
+      ctx.restore();
+    }
     if(type==='ball'){
       // drawBall uses the room's floor for its shadow; map both ball and shadow together.
       ctx.save();ctx.translate(258,214-ballFloorY*.55);ctx.scale(.55,.55);

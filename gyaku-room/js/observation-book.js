@@ -1,6 +1,7 @@
 import { profiles } from './profile-data.js';
 import { createBehaviorStates } from './profile-state.js';
 import { deathCauseInfo } from './vital-state.js';
+import { freezingDamage } from './outdoor-state.js';
 import { readEmotions } from './emotion-core.js';
 import { resolveIdleFace, resolvePose } from './display-policy.js';
 import { bunaPose } from './buna-species.js';
@@ -54,7 +55,7 @@ const behaviorDisplayOrder=new Map([
     'behavior.normal.guard','behavior.normal.walk','behavior.buna.walk'],
   // 食事・食後の動作
   ['behavior.evil.sniff','behavior.red.sniff','behavior.normal.crumb','behavior.red.wash',
-    'behavior.buna.crumb','behavior.evil.crumb','behavior.white.crumb','behavior.evil.wash','behavior.buna.wash'],
+    'behavior.buna.crumb','behavior.evil.crumb','behavior.white.crumb','behavior.drinkWater','behavior.evil.wash','behavior.buna.wash'],
   // 感情表現：上機嫌・甘えから、不安・抗議・威嚇へ
   ['behavior.sing','behavior.white.guard','behavior.red.crumb','behavior.red.look',
     'behavior.evil.walk','behavior.evil.look','behavior.threaten','behavior.nannare','behavior.outdoorCold'],
@@ -66,6 +67,7 @@ const behaviorDisplayOrder=new Map([
 ].flat().map((id,index)=>[id,index]));
 const orderedBehaviors=[
   ...behaviorRecords,
+  observationEntry('behavior.drinkWater','behavior','水を飲む','水入れに口を寄せ、こくこくと水を飲んでいる。',{pose:'collapsed'}),
   observationEntry('behavior.sing','behavior','歌う','機嫌がよく、にこにこしながら歌っている。',{pose:songAppearance.pose,face:songAppearance.face}),
   observationEntry('behavior.threaten','behavior','威嚇する','両腕では右手を左手で支え、片腕では残った腕を突き上げる。涙目でこらえながらプルプル震えて威嚇している。',{kind:'evil',pose:'threat',face:'worried'}),
   observationEntry('behavior.outdoorCold','behavior','屋外で寒さに震える','屋外に放置され、寒さに震えて部屋へ入れてほしいと訴えた。',{outdoors:true,pose:'crouch',face:'scared'}),
@@ -84,12 +86,14 @@ export const observationCatalog=[
   observationEntry('individual.eliteBuna','individual','エリートブナ','白ベビが手足・耳・尻尾をすべて失った姿。元の前髪と服装を残している。',{kind:'buna',originalKind:'white',pose:'crawl'}),
   observationEntry('reaction.despair','reaction','絶望する','反発する気力を失い、何もかも諦めて伏せた。',{pose:'collapsed',face:'despair'}),
   observationEntry('reaction.recovered','reaction','絶望から立ち直る','絶望状態から抜け出し、再び周囲に反応した。',{kind:'evil',pose:recoveredAppearance.pose,face:recoveredAppearance.face}),
+  observationEntry('reaction.freezing','reaction','寒さで動けなくなる','寒さに耐えきれず、伏せたまま動けなくなった。',{outdoors:true,freezing:true,damage:freezingDamage,pose:'collapsed',face:'despair'}),
   observationEntry('reaction.ballMemory','reaction','以前ぶつけられたボールを警戒する','ボールをぶつけられた経験を思い出し、転がるボールを警戒した。',{face:'alert'}),
   observationEntry('reaction.handMemory','reaction','撫でる手に身構える','叩かれたり追い払われたりした経験を思い出し、撫でる手にも身を縮めた。',{pose:'crouch',face:'alert'}),
   observationEntry('reaction.clapAnticipation','reaction','再び手を叩かれることを警戒する','さっきの音を覚えていて、手が合わさる前から身を縮めた。',{pose:'crouch',face:'scared'}),
   observationEntry('reaction.relieved','reaction','警戒が和らぎ、ほっとする','怖い思いをした後、今は大丈夫だと感じて、ほっとした反応を見せた。',{pose:'fists',face:'relieved'}),
   observationEntry('reaction.attachmentLoss','reaction','大切な持ち物を失い、強く反応する','長く持っていたぬいぐるみやポシェットを取り上げられ、強くこたえた。',{pose:'fists',face:'cry'}),
   observationEntry('item.cuddle','item','ぬいぐるみと寄り添う','クマのぬいぐるみを大切そうにそばに寄せている。',{prop:'toy',pose:'fists',face:'smile'}),
+  observationEntry('item.toyTalk','item','ぬいぐるみに話しかける','クマのぬいぐるみを友達のように扱い、話しかけている。',{prop:'toy',pose:'sit',face:'smile'}),
   observationEntry('item.toySleep','item','ぬいぐるみと眠る','クマのぬいぐるみをそばに寄せ、一緒に眠っている。',{prop:'toy',pose:'prone',face:'sleep',inFuton:true}),
   observationEntry('item.sasumataPride','item','さすまたを見せる','さすまたを少し持ち上げ、こちらに見せている。',{prop:'sasumata',pose:'stand',face:'smug'}),
   observationEntry('item.sasumataPlay','item','さすまたで遊ぶ','機嫌よく声を上げ、さすまたを突き出して遊んだ。',{prop:'sasumata',pose:'stand',face:'smile'}),
@@ -118,9 +122,19 @@ const observationHighlights={song:'behavior.sing',toySleep:'item.toySleep',toile
 export function createObservationBook(storage){
   const unlocked=new Set();
   let revision=0;
+  let lastSnapshot;
+  function save(nextRevision,ids){
+    const snapshot=JSON.stringify({revision:nextRevision,unlocked:ids});
+    storage.setItem(observationStorageKey,snapshot);
+    lastSnapshot=snapshot;
+  }
   function refresh(){
     try{
-      const data=JSON.parse(storage.getItem(observationStorageKey)||'[]');
+      // Outdoor observations can recur every frame. Still notice clears in another tab.
+      const snapshot=storage.getItem(observationStorageKey)||'[]';
+      if(snapshot===lastSnapshot)return;
+      lastSnapshot=snapshot;
+      const data=JSON.parse(snapshot);
       const savedRevision=Number.isSafeInteger(data?.revision)&&data.revision>=0?data.revision:0;
       if(savedRevision<revision)return;
       if(savedRevision>revision){unlocked.clear();revision=savedRevision;}
@@ -135,12 +149,12 @@ export function createObservationBook(storage){
     refresh();
     if(unlocked.has(id))return;
     unlocked.add(id);
-    try{storage.setItem(observationStorageKey,JSON.stringify({revision,unlocked:[...unlocked]}));}catch{}
+    try{save(revision,[...unlocked]);}catch{}
   }
   function clear(){
     refresh();
     const next=revision+1;
-    try{storage.setItem(observationStorageKey,JSON.stringify({revision:next,unlocked:[]}));}
+    try{save(next,[]);}
     catch{return false;}
     revision=next;
     unlocked.clear();

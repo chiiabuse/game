@@ -1,4 +1,4 @@
-import { pochetteIsWorn } from './item-attachment.js';
+import { toyTalkFrame, pochetteIsWorn } from './item-attachment.js';
 import { babyHeroFrame } from './hero-play.js';
 import { drawCape } from './cape.js';
 import { sasumataHand, drawSasumata, sasumataDrawScale, sasumataThreatViewport, sasumataPlayViewport, sasumataPlayFrame } from './sasumata.js';
@@ -42,10 +42,16 @@ export function bunaToiletPosition(mark,baby,spriteScale){
   const rear=supineSpritePoint(bunaSupineLayout.rear,width,height);
   return {x:mark.x-rear.x-12,y:mark.y-spriteTopOffset('buna',height)-rear.y-12};
 }
-export function toiletMealPosition(mark,baby,kind,spriteScale){
+export function loweredHeadPosition(mark,baby,kind,spriteScale){
   const {width,height}=characterDimensions(baby,kind,'collapsed',spriteScale);
   // The lowered face sits to the left of center in the collapsed drawing.
   return {x:mark.x+width*.10,y:mark.y-spriteTopOffset(kind,height)-height*.79};
+}
+export function drinkingPosition(dish,baby,kind,spriteScale){
+  const target=loweredHeadPosition(dish,baby,kind,spriteScale);
+  // Keep the rim just below the eyes at the top of each sip.
+  target.y-=baby?9:kind==='buna'?18:13;
+  return target;
 }
 // Shared foreground food position for gameplay and observation thumbnails.
 // Lower the food by 5% of body height; keep the existing .55 food / .8 body reference ratio.
@@ -114,7 +120,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     if(spriteReady(image)){lastReadyImage=image;lastReadyIdentity=identity;}
     return image;
   }
-  return function drawCharacter({kind,originalKind=kind,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,toyInFuton=false,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
+  return function drawCharacter({kind,originalKind=kind,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,sleepMotion=null,toyInFuton=false,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
     const adult=pochetteIsWorn(kind,baby);
     const kickItemsOnFloor=reaction?.action==='kick'&&reaction.age>=kickTiming.hit&&reaction.age<kickTiming.duration;
     const itemX=kickItemsOnFloor?reaction.originX:x;
@@ -131,7 +137,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const image=sprite(kind,originalKind,sleepPose,face,t,damage,missingLimbs);
       const readyImage=spriteReady(image)?image:null;
       const dimensions=characterDimensions(baby,kind,sleepPose,spriteScale);
-      const anchor=drawFutonSleeper(readyImage,{bedX:futonX,kind,baby,spriteScale,...dimensions,missingLimbs,wakeAge});
+      const anchor=drawFutonSleeper(readyImage,{bedX:futonX,kind,baby,spriteScale,...dimensions,missingLimbs,sleepMotion,wakeAge});
       if(toyPresent){
         const toyOffset=toyInFuton?(kind==='buna'?-96:baby?-43:-70):-114;
         drawKumacha(futonX+toyOffset,y-(toyInFuton?14:2),heldToyScale);
@@ -152,6 +158,12 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     const jumpHeight=kind==='buna'?(reaction?.bracesForClap?8:15):(reaction?.bracesForClap?19:34);
     const jump=clapProgress>0&&clapProgress<1?4*clapProgress*(1-clapProgress)*jumpHeight:0;
     let characterY=y+bob-jump;
+    if(baby&&afterglow?.step.type==='toiletSuccess'&&!(missingLimbs&(limbs.leftLeg|limbs.rightLeg))){
+      // Two short hops, with a moment on the ground between them.
+      const age=afterglow.age;
+      const progress=(age<.5?age:age-.5)/.4;
+      if(progress<1)characterY-=4*progress*(1-progress)*(age<.5?18:12);
+    }
     const bath=reaction?.action==='washBody'&&!dead?washingGeometry({x,y:characterY,width:w,height:h,kind,pose,
       head:speechAnchor(kind,pose,missingLimbs,x,characterY+spriteTop,w,h)}):null;
     if(bath&&bath.y>608){
@@ -168,6 +180,15 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     if(bath)drawWashingBack(ctx,bath);
     ctx.save();
     ctx.translate(x,characterY);
+    const talk=dead||reaction?null:toyTalkFrame(afterglow,kind,missingLimbs);
+    if(talk)ctx.rotate(talk.tilt);
+    if(sleepMotion){
+      const {turn,twitch,nod}=sleepMotion;
+      ctx.translate(w*(.07*turn+.018*twitch),-h*.28);
+      ctx.rotate(.22*turn+.035*twitch+.025*nod);
+      ctx.scale(1-.1*Math.abs(turn),1+.045*Math.abs(turn));
+      ctx.translate(0,h*.28);
+    }
     if(poisonedWobble){
       const {lean,tremble,sink}=poisonStumbleFrame(t);
       const low=kind==='buna';
@@ -187,6 +208,10 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     }
     if(afterglow?.step.type==='sniff')ctx.translate(0,-Math.max(0,Math.sin(afterglow.age*5))*1.5);
     if(afterglow?.step.type==='watch')ctx.rotate(Math.sin(afterglow.age*2)*.012);
+    if(afterglow?.step.type==='drinkWater'){
+      const dip=-Math.cos(afterglow.age*Math.PI*2);
+      ctx.translate(0,(baby?7:4)*dip);
+    }
     if(afterglow?.step.type==='sing')ctx.rotate(Math.sin(afterglow.age*4)*.04);
     const recoilDirection=Math.sign(reaction?.displacement?.x??1)||1;
     if(reaction?.action==='slap'&&reaction.age<.9)ctx.rotate(recoilDirection*Math.sin(recoilProgress(reaction.action,reaction.age,.9)*Math.PI)*.32);
@@ -330,6 +355,17 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const showingToy=afterglow?.step.type==='toyPride';
       const hug=showingToy||afterglow?.step.type==='cuddle'?Math.min(afterglow.age/1.4,1):0;
       if(kickItemsOnFloor)drawKumacha(itemX-w*.28,itemY-49*heldToyScale,heldToyScale);
+      else if(talk){
+        const {side}=talk;
+        const offset=Math.max(40,w*.37);
+        const base=49*heldToyScale;
+        const lift=talk.holding?Math.max(0,h*.43-base)*talk.approach:0;
+        ctx.save();
+        ctx.translate(x+side*offset,y-base-lift);
+        ctx.rotate(-side*.32*talk.approach);
+        drawKumacha(0,0,heldToyScale);
+        ctx.restore();
+      }
       else if(kind==='buna')drawKumacha(x-w*.22*(1+hug*.1),y-8,heldToyScale);
       else{
         const leftOffset=adult?w*(.28-.15*hug):w*(.33-.09*hug);

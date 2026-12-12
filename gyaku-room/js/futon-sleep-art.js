@@ -1,6 +1,6 @@
 import { bunaSupineLayout } from './buna-appearance.js';
 import { characterOutlineWidth, silhouetteColor } from './silhouette-art.js';
-import { limbs } from './limb-loss.js';
+import { hasUsableArm, limbs } from './limb-loss.js';
 
 export const futonCenter={x:485,y:535};
 const futonArtOrigin={x:250,y:304.5};
@@ -21,6 +21,17 @@ export function createFutonSleepPainter(ctx){
     new Path2D('M286 226 C280 229 278 235 281 239 C285 244 294 243 298 238 Q301 233 296 230')
   ];
 
+  const suckingHand=new Path2D('M-10 2 C-13 -9 -7 -21 3 -26 C9 -30 18 -27 18 -20 C19 -14 13 -10 7 -9 L7 2 Q0 9 -10 2Z');
+  function drawSuckingHand(fur,weight,right,motion){
+    ctx.save();
+    ctx.translate(252,232);
+    if(right)ctx.scale(-1,1);
+    ctx.translate(-38+23*motion.suckle,4-3*motion.suckle+1.6*Math.sin(motion.age*14));
+    ctx.scale(1,.45+.55*motion.suckle);
+    fillFutonPath(suckingHand,fur,'#ffffff',weight);
+    ctx.restore();
+  }
+
   const wakingHands={
     adult:{x:178,y:253,path:new Path2D('M173 253 C169 245 175 227 185 217 C191 210 203 205 209 210 C216 216 208 225 201 226 C195 230 194 243 192 251')},
     baby:{x:209,y:240,path:new Path2D('M204 240 C201 235 206 224 212 217 C217 211 226 209 230 213 C234 218 229 223 223 224 Q218 229 218 239')}
@@ -37,7 +48,7 @@ export function createFutonSleepPainter(ctx){
     strokeFutonPath(path,outline,width);
   }
 
-  return function drawFutonSleeper(image,{bedX,kind,baby,spriteScale,width,height,missingLimbs,wakeAge=null}){
+  return function drawFutonSleeper(image,{bedX,kind,baby,spriteScale,width,height,missingLimbs,wakeAge=null,sleepMotion=null}){
     const buna=kind==='buna';
     const scale=.68*(buna?Math.max(1,spriteScale):1);
     const headX=buna?194:252;
@@ -62,6 +73,13 @@ export function createFutonSleepPainter(ctx){
       ctx.beginPath();
       ctx.rect(0,-180,502,540);
       ctx.clip();
+      if(sleepMotion){
+        const {turn,twitch,nod}=sleepMotion;
+        ctx.translate(headX+18*turn+4*twitch,mouthY-3*Math.abs(turn)+2*nod);
+        ctx.rotate(.32*turn+.04*twitch+.03*nod);
+        ctx.scale(1-.12*Math.abs(turn),1+.04*Math.abs(turn));
+        ctx.translate(-headX,-mouthY);
+      }
       if(!buna){
         ctx.translate(headX,mouthY);
         ctx.rotate(baby?.09:.12);
@@ -70,13 +88,19 @@ export function createFutonSleepPainter(ctx){
       ctx.drawImage(image,left,top,width/scale,height/scale);
       ctx.restore();
     }
+    if(sleepMotion){
+      ctx.translate(5*sleepMotion.turn,-5*Math.abs(sleepMotion.turn)+2*sleepMotion.twitch);
+    }
     fillFutonPath(buna?bunaQuilt:quilt,'#fcfaf2','#928b7e',2.6);
     strokeFutonPath(quiltSeam,'#dfd9cd',4);
     strokeFutonPath(quiltFolds,'#c5bfb2',2.4);
     if(image&&!buna){
       const hands=baby?babyHands:adultHands;
       const fur=silhouetteColor;
-      if(!(missingLimbs&limbs.leftArm)){
+      const sucking=sleepMotion?.suckle>0&&kind==='red'&&hasUsableArm(kind,missingLimbs);
+      const usesRight=Boolean(missingLimbs&limbs.leftArm);
+      if(sucking)drawSuckingHand(fur,characterOutlineWidth*width/(224*scale),usesRight,sleepMotion);
+      if(!usesRight&&!sucking){
         const weight=characterOutlineWidth*width/(224*scale);
         if(wakeAge===null)fillFutonPath(hands[0],fur,silhouetteColor,weight);
         else{
@@ -90,7 +114,7 @@ export function createFutonSleepPainter(ctx){
           ctx.restore();
         }
       }
-      if(!(missingLimbs&limbs.rightArm))fillFutonPath(hands[1],fur,silhouetteColor,characterOutlineWidth*width/(224*scale));
+      if(!(missingLimbs&limbs.rightArm)&&!(sucking&&usesRight))fillFutonPath(hands[1],fur,silhouetteColor,characterOutlineWidth*width/(224*scale));
     }
     ctx.restore();
     return {x:bedX+(headX-futonArtOrigin.x)*scale,y:futonCenter.y+(top-futonArtOrigin.y)*scale+(faceY+8)*height/240-12};

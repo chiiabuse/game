@@ -5,6 +5,22 @@ import { temperamentKeyFor } from './temperament.js';
 
 export const outdoorRates={damage:.5,hate:.4,fear:.6,satisfaction:-.5};
 export const outdoorNightDamageMultiplier=1.5;
+export const freezingDamage=80;
+export const thawSeconds=5;
+const freezingCommon=['ア……ァ……','サム……モームリ……','チャル……シヌ……？','タス……タス……'];
+const freezingBaby={
+  red:'シャミュ……ミャンミャ、タシュ……！',
+  white:'チャリュ……エリーチョ、ナノニ……'
+};
+export function freezingLines(kind,individual){
+  const lines=temperamentKeyFor(kind,individual)==='brazen'
+    ?['サム……カラダ、ウゴカナ……','セッ……ナカ、イレテ……']
+    :['ニンゲンサン……タスケテ……','チャル……イイコ、スル……'];
+  lines.push(...freezingCommon);
+  if(freezingBaby[kind])lines.push({text:freezingBaby[kind],weight:3});
+  return lines;
+}
+export function shiverOffset(t){return Math.sin(t*32)*.65;}
 export function readOutdoor(saved,elapsed=0){
   return {active:saved?.active===true,enteredAt:Number.isFinite(saved?.enteredAt)?Math.max(0,Math.min(elapsed,saved.enteredAt)):elapsed,indoorPosition:Number.isFinite(saved?.indoorPosition?.x)&&Number.isFinite(saved?.indoorPosition?.y)?{x:saved.indoorPosition.x,y:saved.indoorPosition.y}:null,coldCredit:Number.isFinite(saved?.coldCredit)?Math.max(0,Math.min(1-Number.EPSILON,saved.coldCredit)):0,
     marks:Array.isArray(saved?.marks)?saved.marks.filter(mark=>Number.isFinite(mark?.time)&&mark.time>=0).map(mark=>({time:mark.time})):[]};

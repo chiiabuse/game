@@ -4,11 +4,7 @@ const scoldScenes=new Set(['toiletMiss','sing','stomp','pochettePride','toyPride
 const treatmentThreshold=75;
 
 // Preserve the old contextual priority, highlighting only the existing command buttons.
-function primaryCommand({blocked,assistRequested,canAssist,assistUrgent,toilet,toiletMeal,
-  weakened,step,scoldScene,damage}){
-  // Urgent assistance may interrupt an ordinary care reaction.
-  if(assistRequested&&assistUrgent)return canAssist?'assistToilet':null;
-  if(blocked)return null;
+function primaryCommand({assistRequested,canAssist,toilet,toiletMeal,weakened,step,scoldScene,damage}){
   if(toiletMeal)return 'cleanToilet';
   if(weakened)return 'feed';
   if(step==='dirtySheet'&&toilet.marks.sheet.length)return 'cleanToilet';
@@ -24,17 +20,22 @@ export function recommendCommands(hints){
   const {dead,blocked,weakened,step,scoldScene,distanceMode,despair,emotions,night,
     blanketPresent,returnToy,returnPochette,toilet,reminderActive,toiletMeal,poisonImmobile,damage}=hints;
   if(dead||toiletMeal?.eatUntil!=null)return [];
-  const primary=primaryCommand(hints);
-  const buttons=primary?[primary]:[];
-  if(blocked||hints.assistRequested&&hints.assistUrgent)return buttons;
+  // Urgent assistance may interrupt an ordinary care reaction.
+  if(hints.assistRequested&&hints.assistUrgent)return hints.canAssist?['assistToilet']:[];
+  if(blocked)return [];
   const dirtyCount=toilet.marks.sheet.length+toilet.marks.floor.length;
   const needsCleaning=dirtyCount>=3||(dirtyCount>0&&reminderActive);
   // Terminal poison prevents eating and mood recovery; only effective care remains.
-  if(poisonImmobile)return [
-    ...(damage>=treatmentThreshold?['treat']:[]),
-    ...(needsCleaning?['cleanToilet']:[])
-  ];
+  const buttons=[];
+  if(poisonImmobile){
+    if(damage>=treatmentThreshold)buttons.push('treat');
+    if(needsCleaning)buttons.push('cleanToilet');
+    return buttons;
+  }
+  const primary=primaryCommand(hints);
+  if(primary)buttons.push(primary);
   if(step==='hunger')buttons.push('feed');
+  if(step==='toiletSuccess')buttons.push('pet');
   if(scoldScene==='hunger'||scoldScene==='approach')buttons.push('scold');
   if(!step&&!weakened&&!despair.active&&(distanceMode==='approach'||distanceMode==='hide'))buttons.push('pet','washBody');
   if(needsCleaning)buttons.push('cleanToilet');
@@ -45,6 +46,6 @@ export function recommendCommands(hints){
   if(night&&!blanketPresent)buttons.push('returnBlanket');
   if(returnToy)buttons.push('gift');
   if(returnPochette)buttons.push('pochette');
-  return [...new Set(buttons)];
+  return buttons.length<2?buttons:[...new Set(buttons)];
 }
 
