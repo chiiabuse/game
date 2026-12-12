@@ -1,6 +1,10 @@
 import { hasUsableArm, limbs } from './limb-loss.js';
 import { temperamentKeyFor } from './temperament.js';
-import { traitFactor } from './individuality.js';
+import { traitFactor, traitLevel } from './individuality.js';
+
+export function toySleepChance(individual,baby){
+  return Math.min(1,.5+.25*traitLevel(individual,'attachment')+(baby?.25:0));
+}
 export function pochetteIsWorn(kind,baby){return !baby&&kind!=='buna';}
 export function readAttachment(saved) {
   return Object.fromEntries(['kumacha','pochette','sasumata','cape'].map(key=>[key,Number.isFinite(saved?.[key])?Math.min(86400,Math.max(0,saved[key])):0]));
@@ -9,10 +13,8 @@ export function lossAttachmentScale(action, attachment, toyPresent, pochettePres
   const seconds=action==='takeCape'&&capePresent?attachment.cape:action==='takeSasumata'&&sasumataPresent?attachment.sasumata:action==='toy'&&toyPresent?attachment.kumacha:action==='takePochette'&&pochettePresent?attachment.pochette:0;
   return 1+Math.min(.8,seconds/600*traitFactor(individual,'attachment',1.2));
 }
-export function itemMomentSteps({kind,baby,toyPresent,pochettePresent,armedAdult,holding,night,modest}){
+export function itemMomentSteps({kind,baby,toyPresent,pochettePresent,armedAdult,holding,modest}){
   const result=[];
-  if(toyPresent)result.push({type:'toySleep',duration:20,pose:'prone',face:'sleep',text:'クマのぬいぐるみをそばに引き寄せ、一緒に眠っている。',lines:['クマチャ……ネンネ……','……スゥ……']});
-  if(night)return result;
   if(toyPresent)result.push({
     type:'toyTalkPrepare',toyTalk:true,duration:1.5,pose:'sit',face:'neutral',lines:[],
     text:holding?'クマのぬいぐるみを顔の近くに寄せている。':'床のクマのぬいぐるみに顔を近づけている。'

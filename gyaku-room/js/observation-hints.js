@@ -30,6 +30,7 @@ export const observationHints=Object.freeze({
   "behavior.normal.stretch": "落ち着いて過ごす個体の、全身のしぐさにも注目。",
   "behavior.normal.blanket": "善良な成体は、柔らかな布団が気になるようです。",
   "behavior.evil.blanket": "悪辣な成体は、布団も自分のものにしたがります。",
+  "behavior.floorSleep": "布団のない夜、静かに見守っていると……。",
   "behavior.normal.sleep": "夜にして布団を残しておくと、眠くなるようです。",
   "behavior.red.guard": "拾われた赤ベビは、見慣れない部屋を気にしています。",
   "behavior.red.sniff": "赤ベビの、小さな食べ物の要求にも注目。",

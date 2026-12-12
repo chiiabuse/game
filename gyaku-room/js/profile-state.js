@@ -4,7 +4,7 @@ import { readVitals } from './vital-state.js';
 import { readRepeatStreak } from './action-repeat.js';
 import { individualProfile, readIndividual } from './individuality.js';
 import { readEventMemory } from './event-memory.js';
-import { baseStates, profiles, variants } from './profile-data.js';
+import { baseStates, profiles, variants, sleepDuration } from './profile-data.js';
 import { readEmotions } from './emotion-core.js';
 import { readDespair } from './despair-state.js';
 import { readAttachment } from './item-attachment.js';
@@ -91,7 +91,7 @@ export function createBehaviorStates(kind,profile){
     if(profile.baby){
       behavior.tx=448+Math.sin(index*1.3)*(kind==='red'?35:50);
       behavior.ty=532+Math.cos(index)*5;
-      behavior.duration=state.key==='sleep'?18:9+index%3*3;
+      behavior.duration=state.key==='sleep'?sleepDuration(true):9+index%3*3;
     }
     return [behavior];
   });

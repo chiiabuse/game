@@ -14,7 +14,7 @@ import { attackTiming, clapTiming, commandInputDelays, recoilProgress } from './
 import { ballHitTiming } from './ball-play.js';
 import { drawKickStrike } from './kick-art.js';
 import { kickFlightFrame, kickTiming, kickPivotY } from './kick-motion.js';
-import { createFutonSleepPainter } from './futon-sleep-art.js';
+import { createFutonSleepPainter, futonCenter } from './futon-sleep-art.js';
 import { washingGeometry, drawWashingBack, drawWashingFront } from './washing-art.js';
 
 const CHARACTER_SCALE = 1.2;
@@ -131,7 +131,6 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     const playFrame=sasumataPlayFrame(afterglow);
     const weaponHeld=playFrame!==null||pose==='threat'||afterglow?.step.type==='sasumataPride'||reaction?.action==='sasumata'&&!reaction.poisonImmobile;
     const weaponFloor=!weaponHeld||kickItemsOnFloor||!weaponHand||dead||kind==='buna'||futonX!==null||['collapsed','prone','supine','nannare'].includes(pose)||reaction?.action==='washBody';
-    if(sasumataPresent&&weaponFloor)drawSasumata(ctx,itemX-30,itemY+9,weaponScale,{floor:true});
     if(futonX!==null){
       const sleepPose=kind==='buna'?'supine':'stand';
       const image=sprite(kind,originalKind,sleepPose,face,t,damage,missingLimbs);
@@ -139,12 +138,17 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const dimensions=characterDimensions(baby,kind,sleepPose,spriteScale);
       const anchor=drawFutonSleeper(readyImage,{bedX:futonX,kind,baby,spriteScale,...dimensions,missingLimbs,sleepMotion,wakeAge});
       if(toyPresent){
-        const toyOffset=toyInFuton?(kind==='buna'?-96:baby?-43:-70):-114;
-        drawKumacha(futonX+toyOffset,y-(toyInFuton?14:2),heldToyScale);
+        if(toyInFuton){
+          const offset=kind==='buna'?68:baby?28:46;
+          drawKumacha(futonX-offset,futonCenter.y-(kind==='buna'?22:38),heldToyScale);
+        }else drawKumacha(futonX-114,y-2,heldToyScale);
       }
-      if(pochettePresent)drawPochette(futonX+112,y+(adult?-18:8),.8*CHARACTER_SCALE);
+      // Keep the horizontal prop in front of the quilt, clear of the bear and pouch.
+      if(sasumataPresent)drawSasumata(ctx,futonX+66-110*weaponScale,futonCenter.y+13,weaponScale,{floor:true});
+      if(pochettePresent)drawPochette(futonX+(sasumataPresent?132:112),y+(adult?-18:8),.8*CHARACTER_SCALE);
       return {...anchor,inFuton:Boolean(readyImage)};
     }
+    if(sasumataPresent&&weaponFloor)drawSasumata(ctx,itemX-30,itemY+9,weaponScale,{floor:true});
     const moving=pose!=='nannare'&&!dead&&!despairActive&&Math.hypot(target.x-x,target.y-y)>5,
     stepping=pose!=='nannare'&&!dead&&(moving||key==='walk');
     const bob=dead||kind==='buna'?0:stepping?Math.sin(t*13)*2:Math.sin(t*2)*.7;
@@ -366,6 +370,10 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
         drawKumacha(0,0,heldToyScale);
         ctx.restore();
       }
+      else if(key==='sleep'&&toyInFuton){
+        drawKumacha(x-w*(kind==='buna'?.16:.23),y-(kind==='buna'?17:32),heldToyScale);
+      }
+      else if(key==='sleep')drawKumacha(x-w*.48-30,y-30,heldToyScale);
       else if(kind==='buna')drawKumacha(x-w*.22*(1+hug*.1),y-8,heldToyScale);
       else{
         const leftOffset=adult?w*(.28-.15*hug):w*(.33-.09*hug);

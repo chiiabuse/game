@@ -63,10 +63,11 @@ const behaviorDisplayOrder=new Map([
   ['behavior.normal.stretch','behavior.buna.stretch'],
   // 布団・睡眠
   ['behavior.white.blanket','behavior.normal.blanket','behavior.evil.blanket',
-    'behavior.red.blanket','behavior.buna.blanket','behavior.normal.sleep']
+    'behavior.red.blanket','behavior.buna.blanket','behavior.normal.sleep','behavior.floorSleep']
 ].flat().map((id,index)=>[id,index]));
 const orderedBehaviors=[
   ...behaviorRecords,
+  observationEntry('behavior.floorSleep','behavior','床で眠る','布団のない夜、床で小さくなって眠っている。',{pose:'crouch',face:'sleep'}),
   observationEntry('behavior.drinkWater','behavior','水を飲む','水入れに口を寄せ、こくこくと水を飲んでいる。',{pose:'collapsed'}),
   observationEntry('behavior.sing','behavior','歌う','機嫌がよく、にこにこしながら歌っている。',{pose:songAppearance.pose,face:songAppearance.face}),
   observationEntry('behavior.threaten','behavior','威嚇する','両腕では右手を左手で支え、片腕では残った腕を突き上げる。涙目でこらえながらプルプル震えて威嚇している。',{kind:'evil',pose:'threat',face:'worried'}),

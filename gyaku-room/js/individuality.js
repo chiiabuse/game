@@ -54,6 +54,10 @@ export function traitValue(individual,key){
   const value=individual?.traits?.[key];
   return Number.isFinite(value)?Math.max(0,Math.min(1,value)):.5;
 }
+export function traitLevel(individual,key){
+  const value=traitValue(individual,key);
+  return value>=.67?2:value<=.33?0:1;
+}
 export function traitFactor(individual,key,spread=1){
   return 1+(traitValue(individual,key)-.5)*spread;
 }
@@ -92,7 +96,7 @@ export function createIndividual(type,random=Math.random,now=Date.now,custom={})
 }
 export function individualProfile(base,kind,individual){
   const standardAdult=!base.baby&&kind!=='buna';
-  const personality=Object.entries(traitNames).map(([key,label])=>label+' '+(traitValue(individual,key)>=.67?'強め':traitValue(individual,key)<=.33?'控えめ':'普通')).join('\n');
+  const personality=Object.entries(traitNames).map(([key,label])=>label+' '+['控えめ','普通','強め'][traitLevel(individual,key)]).join('\n');
   const lengthCm=Math.round(individual.lengthCm);
   const size=base.baby?undefined:adultLengthBand(lengthCm);
   return {

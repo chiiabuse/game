@@ -44,7 +44,7 @@ import { chooseApproachLine } from './approach-dialogue.js';
 import { chooseWeighted } from './random-choice.js';
 import { commandReplyCandidates, rememberCommandReply } from './command-reply-variety.js';
 import { dialogueFace, faceTones, characterVoice, softenModestRequests } from './dialogue-policy.js';
-import { toyTalkFace, toyTalkSteps, finishToyTalk, lossAttachmentScale, pochetteIsWorn } from './item-attachment.js';
+import { toySleepChance, toyTalkFace, toyTalkSteps, finishToyTalk, lossAttachmentScale, pochetteIsWorn } from './item-attachment.js';
 import { drinkingSteps, planAfterglow, satisfiedSongStep, toiletAfterglowStep, toiletSceneLines, modestToiletMissFace } from './afterglow-plan.js';
 import { reactionDescription, reactionOpeningText, reducedReactionText, commandWindupText, actionTitle } from './reaction-description.js';
 import { profiles, careIds, actionIds, extraActions } from './game-data.js';
@@ -185,8 +185,9 @@ let distanceMode='neutral';
 let threatObservedInEpisode=false;
 let lastIdleObservation=null;
 let afterglow=null;
-let pendingFutonSleepSpeech=null;
+let pendingFutonSleepSpeech=false;
 let sleepEpisode=null;
+let bedCompanion=false;
 let poisonSpeechUntil=0;
 let reaction=null;
 // Bowl contents outlive a refused feeding reaction, like other room props.
@@ -458,9 +459,11 @@ function attachmentReplies(action){
   return attachmentReplyCandidates(action,reaction,profile.baby);
 }
 function startItemMoment(){
-  if(poisonStage(vitals,elapsed)>=2)return false;
+  if(night||!(toyPresent||pochettePresent||capePresent||sasumataPresent))return false;
+  const stage=poisonStage(vitals,elapsed);
+  if(stage>=2)return false;
   if(vitals.dead||weakenedByHunger()||reaction||afterglow||paused||despair.active||emotions.fear>=35||emotions.hate>=45)return false;
-  const plan=idleItemPlan({kind,baby:profile.baby,toyPresent,pochettePresent,capePresent,sasumataPresent,missingLimbs:vitals.missingLimbs,night,individual,itemAttachment,emotions,poisoned:poisonStage(vitals,elapsed)>0});
+  const plan=idleItemPlan({kind,baby:profile.baby,toyPresent,pochettePresent,capePresent,sasumataPresent,missingLimbs:vitals.missingLimbs,night,individual,itemAttachment,emotions,poisoned:stage>0});
   const candidates=plan.candidates.filter(({step})=>t>=(scoldedPrideUntil.get(step.type)??0));
   if(!candidates.length||Math.random()>plan.probability)return false;
   const choice=chooseWeighted(candidates).step;
@@ -591,8 +594,8 @@ function incrementActionCount(action){
 function canPerformAction(action) {
   return !commandsBlocked({allowOutdoor:action==='bringInside'})&&actionAvailable(action);
 }
-function contextualScoldAvailable(){
-  return !vitals.dead&&!isPoisonImmobile()&&!despair.active&&!weakenedByHunger();
+function contextualScoldAvailable(weakened=weakenedByHunger(),poisonImmobile=isPoisonImmobile()){
+  return !vitals.dead&&!poisonImmobile&&!despair.active&&!weakened;
 }
 function commandScoldFace(action){
   if(action==='scold'&&contextualScoldAvailable())return scoldFace(temperamentKeyFor(kind,individual));
@@ -678,13 +681,14 @@ function commandHintContext(blocked=commandsBlocked()){
   const {dead,damage}=vitals;
   const weakened=weakenedByHunger();
   const step=afterglow?.step.type;
+  const poisonImmobile=isPoisonImmobile();
   const assistNeeded=!dead&&toiletHelpAvailable(weakened);
   const assistRequested=assistNeeded&&(nextToiletHelpCueAt>0||showingBunaToiletDistress);
-  const scoldScene=!reaction&&!toiletTrip&&!toiletProtestPending&&contextualScoldAvailable()
+  const scoldScene=!reaction&&!toiletTrip&&!toiletProtestPending&&contextualScoldAvailable(weakened,poisonImmobile)
     ?scoldSceneType(step,distanceMode):null;
   return {
     dead,damage,weakened,step,assistRequested,scoldScene,blocked,toilet,despair,toiletMeal,emotions,distanceMode,night,blanketPresent,
-    poisonImmobile:isPoisonImmobile(),
+    poisonImmobile,
     assistUrgent:showingBunaToiletDistress,
     canAssist:canAssistToilet(assistNeeded),
     returnToy:!toyPresent&&itemSceneFor('gift',actionCounts,toyPresent)==='giftReturn',
@@ -934,7 +938,7 @@ function applyCommandItems(action){
     toyPresent=true;
     if(!actionCounts.gift)recordRunHighlight('bearGift');
   }
-  if(action==='toy')toyPresent=false;
+  if(action==='toy'){toyPresent=false;bedCompanion=false;}
   if(action==='blanket')blanketPresent=false;
 }
 function reactWhilePoisoned(command,action,poisonedFeed,itemScene){
@@ -964,7 +968,7 @@ function interfere(command){
   const action=poisonedFeed?'feed':command;
   const itemScene=itemSceneFor(action,actionCounts,toyPresent);
   nextToiletHelpCueAt=0;
-  pendingFutonSleepSpeech=null;
+  pendingFutonSleepSpeech=false;
   lastIdleObservation=null;
   toiletMeal=null;
   if(terminal&&immobileCommandResponses[action]){
@@ -1277,18 +1281,10 @@ function advanceReaction(d){
 function showAfterglowStep(){
   const step=afterglow.steps[afterglow.index];
   afterglow.step=step;
-  pendingFutonSleepSpeech=null;
-  if(step.type==='toySleep')sleepEpisode=null;
-  if(step.type==='toySleep'&&toySleepUsesFuton()){
-    deferFutonSleepSpeech('toySleep');
-    showActivity(futonActionTexts.toyWalk);
-    setText('mood','クマのぬいぐるみをそばに寄せ、眠る支度をしている。');
-    return;
-  }
+  pendingFutonSleepSpeech=false;
   presentAfterglowStep(step);
 }
 const afterglowMoods={
-  toySleep:'クマのぬいぐるみのそばで、眠気に身を任せている。',
   pochettePride:'お気に入りを見せびらかし、得意になっている。',
   relax:'怖さが和らぎ、ほっとしている。'
 };
@@ -1296,7 +1292,6 @@ const variedAfterglowTypes=new Set(['sniff','watch','cuddle','relax','settle','t
 // Register at the start of the visible step, never when the sequence is planned.
 const afterglowRecords={
   sing:{highlight:'song'},
-  toySleep:{highlight:'toySleep'},
   drinkWater:{observation:'behavior.drinkWater'},
   nannare:{highlight:'nannare',observation:'behavior.nannare'},
   heroPatrol:{highlight:'heroPlay',observation:'item.heroPlay'},
@@ -1380,34 +1375,27 @@ function advanceAfterglow(d){
     if(afterglow.index>=afterglow.steps.length){
       const {onComplete,step,action}=afterglow;
       if(step.type==='toyTalk')finishToyTalk(emotions,kind);
-      const sleepMode=step.type==='toySleep'&&!onComplete?sleepingInFuton():null;
       afterglow=null;
       if(onComplete){onComplete();return;}
       if((action==='feed'||action==='snack')&&startWaterMoment(true))return;
-      leaveSleepOrEnter(nextEmotionalState(),sleepMode);
+      enter(nextEmotionalState());
     }else showAfterglowStep();
   }
 }
 function currentDistanceBehavior(){
-  return idleDistanceBehavior({emotions,baby:profile.baby,individual,night,blanketPresent});
-}
-function toySleepUsesFuton(){
-  return blanketPresent&&afterglow?.step.type==='toySleep'
-    &&Math.hypot(x-(futonCenter.x+bedOffset),y-futonCenter.y)<=96;
+  return idleDistanceBehavior({emotions,baby:profile.baby,individual,night});
 }
 function atFutonTarget(target){
   return target.mode==='neutral'&&Math.hypot(target.x-x,target.y-y)<=8;
 }
-function distanceTarget(toyToFuton=toySleepUsesFuton()){
+function distanceTarget(){
   if(afterglow?.waterRoute)return afterglow.waterRoute.target;
   if(afterglow?.heroRoute){
     const route=afterglow.heroRoute;
     return {x:isHeroPatrol(afterglow.step.type)?route.x+route.dx:x,y,mode:'neutral'};
   }
   if(weakenedByHunger()||afterglow?.step.praise)return {x,y,mode:'neutral'};
-  if(toyToFuton){
-    return {mode:'neutral',x:futonCenter.x+bedOffset,y:states[behaviorIndex.sleep].ty};
-  }
+  if(!afterglow&&isFloorSleep())return {x,y,mode:'neutral'};
   const behavior=currentDistanceBehavior();
   const s=states[current];
   if(behavior.mode!=='neutral')return behavior;
@@ -1436,9 +1424,8 @@ function presentDistance(behavior){
 function advanceDistance(d){
   if(paused||vitals.dead)return;
   if(afterglow?.waterRoute||afterglow?.heroRoute||afterglow?.step.type==='nannare'){threatObservedInEpisode=false;return;}
-  const toyToFuton=toySleepUsesFuton();
-  if(weakenedByHunger()||despair.active||(!toyToFuton&&afterglow?.step.type==='toySleep')){threatObservedInEpisode=false;return;}
-  const target=distanceTarget(toyToFuton);
+  if(weakenedByHunger()||despair.active){threatObservedInEpisode=false;return;}
+  const target=distanceTarget();
   if(target.mode!==distanceMode)approachGreeted=approachWalked=false;
   if(target.mode==='approach'&&!afterglow&&d>0&&!isFingerSucking(kind,states[current].key)){
     if(!highlights.friendlyApproach)recordRunHighlight('friendlyApproach');
@@ -1457,7 +1444,7 @@ function advanceDistance(d){
     }
   }
   // Follow-through gestures continue while the creature changes its distance.
-  if(!afterglow||target.mode!=='neutral'||toyToFuton){
+  if(!afterglow||target.mode!=='neutral'){
     const stage=hungerStage(vitals.hunger);
     const fatigue=stage===3?.35:stage===2?.6:1;
     const poisonSlowdown=poisonStage(vitals,elapsed)>=2?.45:1;
@@ -1511,6 +1498,7 @@ function currentPose(k,key,approaching=toiletTrip&&isToiletTripApproaching(toile
     if(stage===3&&!inImpactMotion)return k==='buna'?'crawl':'collapsed';
 
   }
+  if(key==='sleep'&&isFloorSleep()&&!reaction&&!afterglow&&!toiletTrip&&!despair.active&&!weakenedByHunger())return k==='buna'?'curl':'crouch';
   const toiletPose=toiletTrip&&(approaching?'stand':'sit');
   const pose=lethalImpact?.pose||toiletPose||resolvePose({kind:k,key,emotions,reaction,lastReply,despairActive:despair.active,hungerWeakened:weakenedByHunger(),afterglow,distanceMode,baby:profile.baby,individual,missingLimbs:vitals.missingLimbs,dead:vitals.dead});
   return k==='buna'?bunaPose(pose):pose;
@@ -1538,7 +1526,7 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   uneatenFood=null;
   pendingLossReport=null;
   afterglow=null;
-  pendingFutonSleepSpeech=null;
+  pendingFutonSleepSpeech=false;
   toiletTrip=null;
   toiletReminderUntil=0;
   toiletProtestPending=false;
@@ -1821,12 +1809,13 @@ function persist(){
     writeLastResult(lastResult);
   }
 }
-function enter(i,wokeUp=false,arriving=false){
+function enter(i,wokeUp=false,arriving=false,sleepCompanion=null){
+  bedCompanion=false;
   sleepEpisode=null;
   if(vitals.dead||isPoisonImmobile())return false;
-  pendingFutonSleepSpeech=null;
+  pendingFutonSleepSpeech=false;
   if(i===behaviorIndex.sleep&&poisonStage(vitals,elapsed)>=2)i=behaviorIndex.look;
-  if(!blanketPresent&&(i===behaviorIndex.blanket||i===behaviorIndex.sleep))i=behaviorIndex.look;
+  if(!blanketPresent&&(i===behaviorIndex.blanket||i===behaviorIndex.sleep&&!night))i=behaviorIndex.look;
   current=i;
   stateTime=0;
   if(weakenedByHunger()){presentHungerWeakness();return false;}
@@ -1845,8 +1834,18 @@ function enter(i,wokeUp=false,arriving=false){
   }
   const wakingStretch=wokeUp&&s.key==='stretch';
   if(s.key==='sleep'){
-    deferFutonSleepSpeech('sleep');
-    if(!atFutonTarget(distanceTarget(false))){
+    bedCompanion=sleepCompanion;
+    if(!blanketPresent){
+      distanceMode='neutral';
+      chooseBedCompanion();
+      observationBook.unlock('behavior.floorSleep');
+      if(bedCompanion)recordRunHighlight('toySleep');
+      speak('……スゥ……',1.5,{faceOverride:'sleep',tone:'sleep',interruptible:true});
+      presentActivity(floorSleepText(),'floorSleep');
+      return true;
+    }
+    deferFutonSleepSpeech();
+    if(!atFutonTarget(distanceTarget())){
       presentActivity(futonActionTexts.walk,'futon:walk');
     }
   }else{
@@ -1994,53 +1993,63 @@ function performReset(){
   $('compact-timer').textContent='00:00';
   actionUI();
 }
+function isFloorSleep(){
+  return night&&!blanketPresent&&states[current]?.key==='sleep';
+}
+function currentStateDuration(){
+  return states[current].duration*(isFloorSleep()?.5:1);
+}
+function chooseBedCompanion(){
+  // null means this nap has not rolled yet. A solo nap keeps false across intervals.
+  bedCompanion??=toyPresent&&Math.random()<toySleepChance(individual,profile.baby);
+}
+function floorSleepText(){
+  return bedCompanion?'クマチャをそばに寄せ、床で眠っている。':'床で小さくなって眠っている。';
+}
 const futonActionTexts={
   walk:'布団へ向かっている。',
   sleep:'布団にくるまって、すやすや眠っている。',
   waking:'目を覚まし、布団の中でぼんやりしている。',
   toySleep:'クマチャをそばに寄せて、布団で眠っている。',
-  toyWalk:'クマチャと一緒に、布団へ向かっている。',
   reacting:'布団の中で、こちらに反応した。'
 };
 const futonActionLabels=new Set(Object.values(futonActionTexts));
-function deferFutonSleepSpeech(mode){
-  pendingFutonSleepSpeech=mode;
+function deferFutonSleepSpeech(){
+  pendingFutonSleepSpeech=true;
   clearSpeechTiming();
   $('speech').classList.remove('show');
 }
 function presentFutonSleepSpeech(mode){
-  if(mode!==pendingFutonSleepSpeech||!mode)return;
-  pendingFutonSleepSpeech=null;
-  if(mode==='toySleep'){
-    presentAfterglowStep(afterglow.step,futonActionTexts.toySleep);
-  }else{
-    speak(idleReply(states[current]),4,{face:'sleep'});
-    observationBook.observeBehavior(kind,'sleep');
-    presentActivity(futonActionTexts.sleep,'sleep');
-  }
+  if(!pendingFutonSleepSpeech||mode!=='sleep')return;
+  pendingFutonSleepSpeech=false;
+  speak(idleReply(states[current]),4,{face:'sleep'});
+  observationBook.observeBehavior(kind,'sleep');
+  if(bedCompanion)recordRunHighlight('toySleep');
+  presentActivity(bedCompanion?futonActionTexts.toySleep:futonActionTexts.sleep,bedCompanion?'toySleep':'sleep');
 }
-function advanceSleepMoment(asleep,withToy,d){
+function advanceSleepMoment(asleep,d){
   if(!asleep||attention>0||pendingFutonSleepSpeech){
     sleepEpisode=null;
     return;
   }
-  sleepEpisode??={delay:5+Math.random()*3,started:false,moment:null};
+  sleepEpisode??={delay:isFloorSleep()?2+Math.random():5+Math.random()*3,started:false,moment:null};
   const episode=sleepEpisode;
   if(episode.started){
     if(episode.moment&&t-episode.start>=sleepMomentDuration){
       episode.moment=null;
-      if(withToy&&!toySleepUsesFuton())showActivity(afterglow.step.text);
+      if(isFloorSleep())showActivity(floorSleepText());
     }
     return;
   }
   episode.delay-=d;
   if(episode.delay>0||speechClock<speechUntil||pendingSpeech)return;
   episode.started=true;
-  const remaining=withToy?afterglow.step.duration-afterglow.age:states[current].duration-stateTime;
-  if(remaining<Math.max(sleepMomentDuration,3.5*speed)+d)return;
+  const remaining=currentStateDuration()-stateTime;
+  const voiceSeconds=isFloorSleep()?2:3;
+  if(remaining<Math.max(sleepMomentDuration,(voiceSeconds+.5)*speed)+d)return;
   const recentScare=repeatStreak.action!==null&&elapsed-repeatStreak.lastAt<=60;
   const moment=chooseSleepMoment({kind,missingLimbs:vitals.missingLimbs,
-    inFuton:!withToy||toySleepUsesFuton(),recentScare});
+    inFuton:blanketPresent,recentScare});
   if(!moment)return;
   if(moment.type==='turn')moment.direction=Math.random()<.5?-1:1;
   episode.start=t;
@@ -2048,42 +2057,49 @@ function advanceSleepMoment(asleep,withToy,d){
   presentActivity(moment.text);
   const voice={tone:'sleep',faceOverride:'sleep',interruptible:true};
   if(kind==='buna'){
-    speak('ブニャ……',3,voice);
+    speak('ブニャ……',voiceSeconds,voice);
   }else if(moment.lines){
-    speakSceneLines(moment.lines,'sleep:'+moment.type,3,voice);
+    speakSceneLines(moment.lines,'sleep:'+moment.type,voiceSeconds,voice);
   }
 }
 function sleepingInFuton(){
   if(bunaToiletDistressed())return null;
-  const withToy=toySleepUsesFuton();
-  const mode=futonDisplayMode(afterglow?'look':states[current].key,distanceTarget(withToy),withToy);
-  return mode==='sleep'||mode==='toySleep'?mode:null;
+  return futonDisplayMode(afterglow?'look':states[current].key,distanceTarget())==='sleep'?'sleep':null;
 }
 function leaveSleepOrEnter(next,sleepMode){
-  if(!sleepMode||states[next].key==='sleep'){
-    enter(next,Boolean(sleepMode));
+  if(!sleepMode){
+    enter(next);
+    return;
+  }
+  // A new sleep interval is still the same nap.
+  if(states[next].key==='sleep'){
+    enter(next,false,false,bedCompanion);
+    return;
+  }
+  if(sleepMode==='floor'){
+    enter(next,true);
     return;
   }
   const step={type:'futonWake',duration:3,text:futonActionTexts.waking};
-  afterglow={steps:[step],step,index:0,age:0,realTime:true,toyInFuton:sleepMode==='toySleep',onComplete:()=>enter(next,true)};
-  pendingFutonSleepSpeech=null;
+  afterglow={steps:[step],step,index:0,age:0,realTime:true,toyInFuton:bedCompanion,onComplete:()=>enter(next,true)};
+  pendingFutonSleepSpeech=false;
   clearSpeechTiming();
   $('speech').classList.remove('show');
   showActivity(step.text);
   setText('mood',emotionMood(emotions,kind,individual));
 }
-function futonDisplayMode(key,target,toyToFuton){
+function futonDisplayMode(key,target){
   const cuddle=afterglow?.step.type==='cuddle'&&states[current].key==='sleep';
   const waking=isFutonWaking();
-  if(key!=='sleep'&&!toyToFuton&&!cuddle&&!waking)return null;
+  if(key!=='sleep'&&!cuddle&&!waking)return null;
   if(vitals.dead||toiletTrip||reaction||despair.active||weakenedByHunger()||toiletProtestPending
     ||!blanketPresent||poisonStage(vitals,elapsed)>=2)return null;
   if(waking)return 'waking';
   if(target.mode!=='neutral')return null;
-  if(!atFutonTarget(target))return toyToFuton?'toyWalk':key==='sleep'?'walk':null;
+  if(!atFutonTarget(target))return key==='sleep'?'walk':null;
   if(attention>0)return 'reacting';
   if(cuddle)return 'cuddle';
-  return toyToFuton?'toySleep':'sleep';
+  return 'sleep';
 }
 function sideEffectX(view,anchorX,distance,margin){
   const {left,right}=visibleSceneBounds(view,canvas.width);
@@ -2116,13 +2132,13 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const key=isHeroPatrol(afterglow?.step.type)||afterglow?.step.type==='waterApproach'?'walk':stage===3&&!toiletTrip?'look':walkingToFood?'walk':toiletTrip?(approachingToilet?'walk':'look'):
     vitals.dead||reaction||afterglow||despair.active||weakenedByHunger()||toiletProtestPending||nextToiletHelpCueAt>0||distanceOverridesIdle?'look':idleKey;
   const dead=vitals.dead&&!lethalImpact&&!toiletTrip;
-  const toyToFuton=toySleepUsesFuton();
-  const target=toiletTrip?.target||toiletMeal?.target||(stage===3?{x,y,mode:'neutral'}:distanceTarget(toyToFuton));
-  const futonMode=toiletDistress?null:futonDisplayMode(key,target,toyToFuton);
-  const walkingToFuton=futonMode==='walk'||futonMode==='toyWalk';
+  const target=toiletTrip?.target||toiletMeal?.target||(stage===3?{x,y,mode:'neutral'}:distanceTarget());
+  const futonMode=toiletDistress?null:futonDisplayMode(key,target);
+  const walkingToFuton=futonMode==='walk';
   const futonX=futonMode&&!walkingToFuton?futonCenter.x+bedOffset:null;
-  const sleepingMoment=(futonMode==='sleep'||afterglow?.step.type==='toySleep')?sleepEpisode?.moment:null;
-  const useSleepFace=futonMode==='sleep'||futonMode==='toySleep';
+  const onFloor=key==='sleep'&&isFloorSleep()&&!toiletDistress&&attention===0;
+  const useSleepFace=futonMode==='sleep'||onFloor;
+  const sleepingMoment=useSleepFace?sleepEpisode?.moment:null;
   const roughPress=roughToiletPressFrame(toiletTrip);
   const waking=futonMode==='waking';
   const face=!vitals.dead&&stage===3&&!reaction&&!toiletTrip?'hurt':waking?'waking':walkingToFuton&&attention===0?autoFace(kind,'walk'):
@@ -2130,14 +2146,16 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const walking=walkingToFuton||walkingToFood;
   const pose=approachingFood&&foodFrame.style==='crawl'?(kind==='buna'?'crawl':'collapsed'):approachingFood&&foodFrame.waiting?(kind==='buna'?'crawl':'stand'):walking?(kind==='buna'?'crawl':'stand'):currentPose(kind,key,approachingToilet,toiletDistress);
   if(isDetailsVisible())renderSubjectState($,{pose,face,missingLimbs:vitals.missingLimbs});
+  if(futonMode==='sleep')chooseBedCompanion();
+  const tuckedWithBear=futonMode==='sleep'&&bedCompanion;
   const anchor=drawCharacter({
     kind,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,
-    key:walkingToFuton?'walk':key,x:x+(!dead&&t<shiverUntil?shiverOffset(t):0),y,t,target,face,pose,reaction:lethalImpact||reaction,afterglow,
+    key:walkingToFuton?'walk':key,x:x+(!dead&&t<shiverUntil?shiverOffset(t):onFloor&&stateTime%4<.7?1.6*Math.sin(t*35):0),y,t,target,face,pose,reaction:lethalImpact||reaction,afterglow,
     despairActive:despair.active||weakenedByHunger(),eatingToiletMark:isEatingToiletMark(),
     toiletPress:toiletPressPhase(toiletTrip),roughPress,toiletDistress,futonX,
     sleepMotion:sleepingMoment?sleepMotionFrame(sleepingMoment,t-sleepEpisode.start):null,
     wakeAge:waking?afterglow.age:null,
-    toyInFuton:toyToFuton||(waking&&afterglow.toyInFuton)||(futonX!==null&&afterglow?.step.type==='cuddle'),
+    toyInFuton:(onFloor&&bedCompanion)||tuckedWithBear||(waking&&afterglow.toyInFuton)||(futonX!==null&&afterglow?.step.type==='cuddle'),
     toyPresent,pochettePresent,capePresent,sasumataPresent,dead,damage:vitals.damage,missingLimbs:vitals.missingLimbs,
     poisonedWobble:!vitals.dead&&stage>=2&&!reaction&&!toiletTrip
   });
@@ -2149,7 +2167,7 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
     painter.drawClap(sideEffectX(view,anchor.x,145,80),Math.max(64,anchor.y+88),reaction.age);
   }
   if(anchor.inFuton)presentFutonSleepSpeech(futonMode);
-  const futonAction=sleepingMoment?.text??futonActionTexts[futonMode];
+  const futonAction=sleepingMoment?.text??(onFloor?floorSleepText():futonActionTexts[tuckedWithBear?'toySleep':futonMode]);
   if(futonAction)showActivity(futonAction);
   else if(futonActionLabels.has($('action').textContent))showActivity(afterglow?.step.text??states[current].text);
   positionSpeechBubble(anchor,view,dead);
@@ -2175,7 +2193,7 @@ function presentPoisonStage(stage){
   vitals.poisonStageSeen=stage;
   if(stage>=2||afterglow?.waterRoute||sasumataPlayFrame(afterglow)!==null||babyHeroFrame(afterglow)!==null){
     afterglow=null;
-    pendingFutonSleepSpeech=null;
+    pendingFutonSleepSpeech=false;
     if(states[current].key==='sleep'){
       current=behaviorIndex.look;
       stateTime=0;
@@ -2277,7 +2295,7 @@ function changeOutdoorLocation(command){
   outdoorToiletNoticeUntil=0;
   outdoorToiletTrip=null;
   reaction=null;afterglow=null;toiletTrip=null;toiletMeal=null;toiletProtestPending=false;
-  nextToiletHelpCueAt=0;pendingFutonSleepSpeech=null;attention=0;stateTime=0;
+  nextToiletHelpCueAt=0;pendingFutonSleepSpeech=false;attention=0;stateTime=0;
   distanceMode='neutral';current=behaviorIndex.look??0;lastIdleObservation=null;
   clearSpeechTiming();
   const count=incrementActionCount(command);
@@ -2378,14 +2396,11 @@ function advanceSimulation(d){
   const recovering=!reaction&&!despair.active&&!toiletTrip?.rough;
   const wasWeakened=weakenedByHunger();
   const beforePoisonStage=poisonStage(vitals,elapsed-d);
-  const toySleep=beforePoisonStage<2&&!wasWeakened&&afterglow?.step.type==='toySleep';
-  const headingToFuton=toySleep&&toySleepUsesFuton();
-  const toyAsleep=toySleep&&(!headingToFuton||attention===0&&atFutonTarget(distanceTarget(true)));
-  const bedAsleep=beforePoisonStage<2&&!afterglow&&!toiletTrip&&!toiletProtestPending&&!wasWeakened&&blanketPresent
-    &&states[current].key==='sleep'&&distanceMode==='neutral'&&attention===0
-    &&!bunaToiletDistressed(wasWeakened)&&atFutonTarget(distanceTarget(false));
-  const asleep=recovering&&(toyAsleep||bedAsleep);
-  const resting=blanketPresent&&asleep;
+  const sleepReady=beforePoisonStage<2&&!afterglow&&!toiletTrip&&!toiletProtestPending&&!wasWeakened
+    &&states[current].key==='sleep'&&distanceMode==='neutral'&&attention===0&&!bunaToiletDistressed(wasWeakened);
+  const bedAsleep=sleepReady&&blanketPresent&&atFutonTarget(distanceTarget());
+  const asleep=recovering&&(bedAsleep||sleepReady&&isFloorSleep());
+  const resting=recovering&&bedAsleep;
   if(advanceVitals(vitals,d,{elapsed,resting,recovering,sleeping:asleep})){finishRun();return;}
   if(!asleep&&canCountBunaToiletWait(wasWeakened)&&advanceBunaToiletWait(toilet,d)){
     applyBunaToiletDeath(vitals,elapsed);
@@ -2411,7 +2426,7 @@ function advanceSimulation(d){
   const weakened=weakenedByHunger();
   if(afterglow?.step.praise&&(stage>0||toilet.urge>=toiletUrgeLimit))afterglow=null;
   const newPoisonNotice=presentPoisonStage(stage);
-  advanceSleepMoment(asleep&&stage===0&&!weakened&&!despair.active,toyAsleep,d);
+  advanceSleepMoment(asleep&&stage===0&&!weakened&&!despair.active,d);
   if(interruptedByPoison)presentActivity(interruptedByPoison);
   const helpAvailable=!asleep&&toiletHelpAvailable(weakened);
   const urgentHelp=helpAvailable&&bunaToiletUrgent();
@@ -2451,12 +2466,15 @@ function advanceSimulation(d){
   }else if(!asleep&&!limbLossSpeechActive()&&speechClock>=speechProtectedUntil&&consumeToiletReminder(toilet,elapsed)){
     presentToiletReminder();
   }else{
-    stateTime+=d;
+    // Walking to bed consumes game time, but none of the sleep interval.
+    const walkingToBed=states[current].key==='sleep'&&blanketPresent&&distanceMode==='neutral'
+      &&beforePoisonStage<2&&!bedAsleep;
+    if(!walkingToBed)stateTime+=d;
     attention=Math.max(0,attention-d);
     advanceDistance(d);
-    const stateFinished=stateTime>states[current].duration;
+    const stateFinished=stateTime>currentStateDuration();
     const startedMoment=!asleep&&startIdleMoment(stateFinished);
-    if(stateFinished&&!startedMoment)leaveSleepOrEnter(nextEmotionalState(),asleep?sleepingInFuton():null);
+    if(stateFinished&&!startedMoment)leaveSleepOrEnter(nextEmotionalState(),asleep?(bedAsleep?'sleep':'floor'):null);
   }
   advanceSaveClock(d);
 }
@@ -2607,7 +2625,7 @@ function initialize() {
   };
   $('light').onclick=()=>{
     if(vitals.dead||isEatingToiletMark())return;
-    const sleepMode=night?sleepingInFuton():null;
+    const sleepMode=isFloorSleep()&&!afterglow&&!reaction&&!despair.active&&!outdoor.active?'floor':sleepingInFuton();
     setNight(!night);
     if(outdoor.active){
       const presentation=currentOutdoorPresentation();
@@ -2617,6 +2635,7 @@ function initialize() {
     }
     if(isPoisonImmobile()){presentActivity(night?'部屋が暗くなった。':'部屋が明るくなった。');return;}
     if(isFutonWaking()||weakenedByHunger()||toiletTrip)return;
+    if(night&&sleepMode)return;
     if(sleepMode){
       leaveSleepOrEnter(behaviorIndex.stretch,sleepMode);
       return;
@@ -2649,16 +2668,12 @@ function initialize() {
       if(weakenedByHunger()){attention=6;presentHungerWeakness();return;}
       if(despair.active){presentDespair();return;}
       if(afterglow){
-        const tuckedWithToy=toySleepUsesFuton()&&atFutonTarget(distanceTarget());
         afterglow=null;
-        if(tuckedWithToy){
-          current=behaviorIndex.sleep;
-          stateTime=0;
-        }else enter(current);
+        enter(current);
       }
       attention=6;
       const key=states[current].key;
-      const tapKey=key==='sleep'&&!atFutonTarget(distanceTarget())?'walk':key;
+      const tapKey=key==='sleep'&&blanketPresent&&!atFutonTarget(distanceTarget())?'walk':key;
       speak(chooseReply(tapReplyCandidates(tapKey,kind,individual)));
       presentActivity('こちらの気配に反応して声を出した。');
     }

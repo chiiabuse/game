@@ -5,6 +5,7 @@ export function isFingerSucking(kind,key){
 
 import { bunaStateDescriptions } from './buna-species.js';
 // Individual profiles and their ordinary behavior.
+export function sleepDuration(baby){return baby?18:24;}
 export const baseStates = [
   {
     "key": "guard",
@@ -74,7 +75,7 @@ export const baseStates = [
     "observationName": "布団で眠る",
     "text": "布団のそばで、うとうと。",
     "say": "……スゥ……",
-    "duration": 24,
+    "duration": sleepDuration(false),
     "tx": 485,
     "ty": 522
   },

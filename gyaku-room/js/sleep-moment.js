@@ -1,5 +1,9 @@
 import { hasUsableArm } from './limb-loss.js';
 
+const coldDream={
+  type:'talk',text:'寒そうに身を縮め、寝言を言っている。',
+  lines:['サム……フーカフカ……','フワフワ……ホシ……','ヌークヌク……シタイ……']
+};
 const dreams={
   normal:{
     text:'幸せそうに、小さな声で寝言を言っている。',
@@ -29,11 +33,12 @@ const sleepingSuckle={text:'眠りながら、指をつっぱつっぱと舐め�
 
 // One opportunity per sleep period, including a new period when sleep continues at night.
 export function chooseSleepMoment({kind,missingLimbs,inFuton,recentScare},random=Math.random){
+  if(!inFuton)return random()<.65?coldDream:null;
   if(recentScare&&random()<.3)return {type:'nightmare',...badDream};
   const roll=random();
   if(roll<.2)return null;
   if(roll<.5)return {type:'turn',...(kind==='buna'?bunaTurn:turnOver)};
-  if(kind==='red'&&inFuton&&hasUsableArm(kind,missingLimbs)&&roll<.75){
+  if(kind==='red'&&hasUsableArm(kind,missingLimbs)&&roll<.75){
     return {type:'suckle',...sleepingSuckle};
   }
   return {type:'talk',...dreams[kind]};

@@ -11,13 +11,13 @@ import { strongFearReply, fearVoiceLines } from './temperament-dialogue.js';
 import { isFingerSucking } from './profile-data.js';
 
 const fingerSuckingWeight=3;
-const itemMomentAttachmentKeys={toySleep:'kumacha',toyTalkPrepare:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',heroPlayPrepare:'sasumata',capePride:'cape',babyHeroPrepare:'cape'};
-const nightBehaviorRules={sleepProbability:.85,otherProbability:.15,nextActionDelay:1.5};
+const itemMomentAttachmentKeys={toyTalkPrepare:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',heroPlayPrepare:'sasumata',capePride:'cape',babyHeroPrepare:'cape'};
+const nightBehaviorRules={sleepProbability:.85,floorProbability:.45,nextActionDelay:1.5};
 const distanceBehaviorKeys={hide:['guard','look'],protest:['look','walk'],approach:['look','walk','stretch']};
 
-export function idleDistanceBehavior({emotions,baby,individual,night,blanketPresent}){
+export function idleDistanceBehavior({emotions,baby,individual,night}){
   const behavior=distanceBehavior(emotions,baby,individual);
-  if(night&&blanketPresent&&behavior.mode==='approach')return neutralDistance;
+  if(night&&behavior.mode==='approach')return neutralDistance;
   return behavior;
 }
 
@@ -32,12 +32,13 @@ export function distanceNarration(behavior,kind,individual,fear){
   return behavior.mode==='hide'?{...behavior,lines:fearVoiceLines('hide',kind,individual,behavior.lines)}:behavior;
 }
 export function idleItemPlan({kind,baby,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,missingLimbs=0,night,individual,itemAttachment,emotions,poisoned=false}){
+  if(night)return {probability:0,candidates:[]};
   const holding=hasUsableArm(kind,missingLimbs);
   const armedAdult=sasumataPresent&&holding&&!baby&&['evil','normal'].includes(kind);
   const modest=temperamentKeyFor(kind,individual)==='modest';
-  const steps=itemMomentSteps({baby,kind,toyPresent,pochettePresent,armedAdult,holding,night,modest});
-  if(capePresent&&!night)steps.push(capePrideStep(kind,individual));
-  const canPlay=holding&&!night&&!poisoned&&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45;
+  const steps=itemMomentSteps({baby,kind,toyPresent,pochettePresent,armedAdult,holding,modest});
+  if(capePresent)steps.push(capePrideStep(kind,individual));
+  const canPlay=holding&&!poisoned&&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45;
   if(canPlay){
     if(armedAdult)steps.push(sasumataPlayPreparation());
     if(capePresent&&!(missingLimbs&(limbs.leftLeg|limbs.rightLeg))){
@@ -53,7 +54,7 @@ export function idleItemPlan({kind,baby,toyPresent,pochettePresent,capePresent=f
   }
   const daytimeProbability=Math.min(.9,.5+.2*Math.max(0,groupSizes.size-1));
   return {
-    probability:Math.min(.9,(night?.55:daytimeProbability)*traitFactor(individual,'attachment',night?1:.6)),
+    probability:Math.min(.9,daytimeProbability*traitFactor(individual,'attachment',.6)),
     candidates:steps.map(step=>{
       const key=itemMomentAttachmentKeys[step.type];
       const attachmentBonus=Math.min(1,Math.max(0,itemAttachment[key]??0)/600);
@@ -76,7 +77,7 @@ export function idleStateCandidates(states,{kind,emotions,individual,current,bla
   for(const [index,{key}] of states.entries()){
     const isSleep=key==='sleep';
     if(index===current&&!(night&&isSleep))continue;
-    if(!blanketPresent&&(key==='blanket'||isSleep))continue;
+    if(!blanketPresent&&(key==='blanket'||isSleep&&!night))continue;
     if(allowed&&!allowed.includes(key)&&!(distanceMode==='approach'&&isFingerSucking(kind,key)))continue;
     const weight=1+(key==='guard'||key==='wash'?f/15:0)+(key==='look'?h/15+f/30:0)+(key==='walk'?h/25:0)
       +(key==='crumb'||key==='stretch'?s/24:0)+(key==='blanket'?s/25+(night?2:0):0)+(isSleep?(night?5:0)+(100-f)/45:0);
@@ -86,6 +87,9 @@ export function idleStateCandidates(states,{kind,emotions,individual,current,bla
     if(night&&isSleep&&!sleep)sleep=candidate;
     else otherWeight+=candidate.weight;
   }
-  if(sleep&&otherWeight>0)sleep.weight=otherWeight*nightBehaviorRules.sleepProbability/nightBehaviorRules.otherProbability;
+  if(sleep&&otherWeight>0){
+    const chance=blanketPresent?nightBehaviorRules.sleepProbability:nightBehaviorRules.floorProbability;
+    sleep.weight=otherWeight*chance/(1-chance);
+  }
   return candidates;
 }
