@@ -21,11 +21,10 @@
 <div class="observation-heading"><button id="observation-back" type="button">戻る</button><h1 id="observation-heading">観察記録</h1></div>
 <nav id="observation-categories" class="observation-categories" aria-label="記録のカテゴリ"></nav>
 <p id="observation-message" class="observation-message" role="status">カテゴリを選択してください。</p>
-<section id="observation-content" aria-labelledby="observation-category-title" hidden>
-<h2 id="observation-category-title"></h2>
+<section id="observation-content" hidden>
 <div id="observation-grid" class="observation-grid"></div>
-<section id="observation-detail" class="observation-detail" aria-live="polite" aria-labelledby="observation-detail-title" hidden>
-<div class="observation-detail-heading"><h3 id="observation-detail-title"></h3><button id="observation-hint" type="button" aria-controls="observation-description" aria-expanded="false" hidden>ヒントを見る</button></div><p id="observation-description"></p>
+<section id="observation-detail" class="observation-detail" aria-live="polite" aria-labelledby="observation-detail-number observation-detail-title" hidden>
+<div class="observation-detail-heading"><h3><span id="observation-detail-number"></span> <span id="observation-detail-title"></span></h3><button id="observation-hint" type="button" aria-controls="observation-description" aria-expanded="false" hidden>ヒントを見る</button></div><p id="observation-description"></p>
 </section>
 </section>
 <div class="observation-actions"><button id="observation-delete" type="button">観察記録を削除</button></div>

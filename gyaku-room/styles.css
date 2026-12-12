@@ -745,8 +745,16 @@ border-color:#d6c8ba}
 .observation-categories{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:20px 0}
 .observation-categories button{min-height:52px;padding:9px 6px;border:1px solid #b4bba4;background:#f9f7ed;border-radius:9px;font-size:16px;font-weight:600;line-height:1.4}
 .observation-categories button[aria-pressed=true]{background:#c5d1ac;border-color:#71875c;color:#34432c}
-#observation-category-title{margin:0 0 14px;padding:8px 12px;border-radius:8px;background:#e4e8d4;font-size:20px}
-.observation-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;max-height:50svh;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-width:thin}
+#observation-screen{grid-template-rows:minmax(0,1fr)}
+.observation-panel{max-height:100%;display:flex;flex-direction:column;min-width:0}
+.observation-panel>*{flex:none}
+#observation-content:not([hidden]){display:flex;flex-direction:column;min-height:120px;flex:0 1 auto}
+.observation-categories button span{display:inline-block;white-space:nowrap}
+.observation-categories button .observation-count{display:block;font-size:.86em;font-weight:500;color:#536448;font-variant-numeric:tabular-nums}
+.observation-card::before,#observation-detail-number{font-size:13px;font-weight:500;color:#676c61;font-variant-numeric:tabular-nums;white-space:nowrap}
+.observation-card::before{content:attr(data-number);align-self:flex-start}
+.observation-detail{flex:none}
+.observation-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-width:thin}
 .observation-card{padding:6px 8px 12px;min-width:0;border:1px solid #bfc5af;border-radius:12px;background:#faf8ef;display:flex;align-items:center;flex-direction:column;gap:4px;font-size:15px;line-height:1.4}
 .observation-card[aria-pressed=true]{outline:3px solid #7c945e;outline-offset:-2px;background:#eff1df}
 .observation-card canvas{display:block;width:100%;height:auto;aspect-ratio:4 / 3;pointer-events:none}
@@ -767,13 +775,27 @@ border-color:#d6c8ba}
  .observation-heading h1{font-size:25px}
  .observation-categories{gap:6px;margin:16px 0}
  .observation-categories button{font-size:14px;min-height:54px}
- .observation-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-height:45svh}
+ .observation-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 }
 .observation-message{margin:24px 0;color:#727966;font-size:16px;line-height:1.7}
 .observation-card img{display:block;width:100%;height:auto;aspect-ratio:4 / 3;object-fit:contain;pointer-events:none}
-.observation-card.is-text-card{min-height:96px;padding:14px;justify-content:center}
+.observation-card.is-text-card{min-height:96px;padding:10px;justify-content:flex-start}
 .observation-actions{display:flex;justify-content:flex-end;margin-top:22px;padding-top:16px;border-top:1px solid var(--line)}
 .observation-actions button{min-height:44px;padding:10px 15px;border:1px solid #c4a99e;border-radius:9px;background:#fff9f4;color:#79594e;font-size:15px}
+@media(max-width:600px),(max-height:760px){
+ #observation-screen{padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+ .observation-panel{padding:10px}
+ .observation-heading{padding-bottom:8px}
+ .observation-categories{margin:8px 0;gap:5px}
+ .observation-categories button{padding:4px 2px;line-height:1.35}
+ .observation-detail{margin-top:8px;padding:8px 10px}
+ .observation-detail-heading{min-height:44px;gap:4px;padding-bottom:4px}
+ .observation-detail h3{font-size:16px}
+ #observation-hint{min-width:0;font-size:14px;padding:6px 9px}
+ .observation-detail p{margin-top:6px;font-size:14px;line-height:1.5;height:3em;min-height:3em}
+ .observation-actions{margin-top:8px;padding-top:6px}
+ .observation-actions button{font-size:14px;padding:6px 12px}
+}
 .observation-delete-dialog{z-index:110}
 .observation-delete-buttons{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:20px}
 .observation-delete-buttons button{min-height:46px;padding:10px;border:1px solid #adb8a0;border-radius:9px;background:#fffdf6;font-size:16px}

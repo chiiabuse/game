@@ -77,6 +77,7 @@ export function createObservationView(doc,book){
     button.hidden=!hint;
     button.textContent=hintOpen?'ヒントを隠す':'ヒントを見る';
     button.setAttribute('aria-expanded',String(hintOpen));
+    get('observation-detail-number').textContent=entry?.number??'';
     get('observation-detail-title').textContent=entry?.title??'';
     const description=get('observation-description');
     description.textContent=hintOpen?hint:entry?.description??'';
@@ -94,12 +95,19 @@ export function createObservationView(doc,book){
   };
   function render(){
     book.refresh();
-    for(const {id,button} of categoryButtons)button.setAttribute('aria-pressed',String(id===category));
+    let entries=[];
+    for(const {id,name,button,count} of categoryButtons){
+      const items=book.entries(id);
+      const found=items.filter(entry=>entry.unlocked).length;
+      count.textContent=found+'/'+items.length+(found===items.length?' ✓':'');
+      button.setAttribute('aria-pressed',String(id===category));
+      if(id===category){
+        get('observation-content').setAttribute('aria-label',name);
+        entries=items.map((entry,index)=>({...entry,number:'No.'+String(index+1).padStart(2,'0')}));
+      }
+    }
     get('observation-content').hidden=category===null;
     if(category===null){get('observation-grid').replaceChildren();showDetail(null);return;}
-    const entries=book.entries(category);
-    const discovered=entries.filter(entry=>entry.unlocked).length;
-    get('observation-category-title').textContent=observationCategories.find(item=>item.id===category).name+'（'+discovered+'/'+entries.length+'件）';
     if(!entries.length)showDetail(null);
     let selectedCard=null;
     function selectCard(card,entry){
@@ -112,6 +120,8 @@ export function createObservationView(doc,book){
     const cards=entries.map(entry=>{
       const card=doc.createElement('button');
       card.type='button';card.className='observation-card'+(category==='death'?' is-text-card':'')+(entry.unlocked?'':' is-unknown');
+      card.setAttribute('data-number',entry.number);
+      card.setAttribute('aria-label',entry.number+' '+entry.title);
       card.setAttribute('aria-pressed','false');
       if(category!=='death'){
         if(entry.unlocked){
@@ -131,10 +141,18 @@ export function createObservationView(doc,book){
     }
   }
   for(const item of observationCategories){
-    const button=doc.createElement('button');button.type='button';button.textContent=item.name;
+    const button=doc.createElement('button');button.type='button';
+    for(const part of item.name.split(/(?=状態の変化|との行動)/)){
+      const label=doc.createElement('span');
+      label.textContent=part;
+      button.append(label);
+    }
     button.setAttribute('aria-controls','observation-content');
     button.onclick=()=>{category=item.id;get('observation-message').hidden=true;render();resetScroll();};
-    categoryButtons.push({id:item.id,button});
+    const count=doc.createElement('span');
+    count.className='observation-count';
+    button.append(count);
+    categoryButtons.push({id:item.id,name:item.name,button,count});
     get('observation-categories').append(button);
   }
   function setDeleteOpen(open){
