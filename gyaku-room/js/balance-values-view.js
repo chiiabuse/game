@@ -18,7 +18,7 @@ export function createBalanceValuesView(doc,readValues){
     const {emotions,despair,toilet}=readValues();
     for(const [key,field] of emotionFields)updateField(field,String(Math.round(emotions[key])));
     const status=despair.active
-      ? `絶望中 · 回復 ${despair.recovery.toFixed(1)} / ${despairLimits.recoverySeconds}秒`
+      ? `絶望中 · 回復 ${Math.floor(despair.recovery)} / ${despairLimits.recoverySeconds}秒`
       : `絶望判定 ${Math.floor(despair.severe)} / ${despairLimits.severeSeconds}秒 · 追い打ち ${despair.followUps} / ${despairLimits.minFollowUps}回`;
     if(despairField.textContent!==status){
       despairField.textContent=status;

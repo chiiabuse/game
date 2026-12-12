@@ -1,6 +1,12 @@
 import { ballFloorY, ballRadius } from './ball-play.js';
 import { clapTiming } from './impact-timing.js';
 
+const foodPalettes={
+  feed:{base:'#b1a082',fill:'#927044',stroke:'#6b5133',top:'#c3a16a',edge:'#85623e',light:'#ad8c58',dot:'#684f32',speck:'#94733f'},
+  poisonFeed:{base:'#59ac21',fill:'#48b72b',stroke:'#26733a',top:'#9be64a',edge:'#40853b',light:'#7ed048',dot:'#216835',speck:'#4d9a37'},
+  disciplineFeed:{base:'#695873',fill:'#594363',stroke:'#35283f',top:'#9277a1',edge:'#483454',light:'#80648b',dot:'#33283e',speck:'#695375'}
+};
+
 const cloudBedOutline=new Path2D(
   'M-125 10 C-142 -4 -129 -30 -109 -29 C-118 -49 -91 -64 -74 -49 '+
   'C-68 -74 -32 -76 -19 -58 C-5 -80 28 -78 40 -58 C63 -74 93 -60 94 -38 '+
@@ -196,7 +202,8 @@ export function createCanvasPainter(ctx) {
     ctx.strokeStyle='#d0d0c5';ctx.lineWidth=2;ctx.lineCap='round';ctx.stroke(cloudBedFolds);
     ctx.restore();
   }
-  function drawTapasta(tx, ty, scale=1, filled=true,poisoned=false){
+  function drawTapasta(tx, ty, scale=1, filled=true,foodType='feed'){
+    const palette=foodPalettes[foodType];
     ctx.save();
     ctx.translate(tx,ty);
     ctx.scale(scale,scale);
@@ -205,7 +212,7 @@ export function createCanvasPainter(ctx) {
     ellipse(0,-1,29,9,'#f2f0e7','#a5aa9c',1.5);
     const quantity=Math.max(0,Math.min(1,Number(filled)));
     ellipse(0,-1,25,6.8,'#e5e4d9');
-    if(quantity>0)ellipse(0,-1,25*quantity,6.8*quantity,poisoned?'#59ac21':'#b1a082');
+    if(quantity>0)ellipse(0,-1,25*quantity,6.8*quantity,palette.base);
     if(!filled){ctx.restore();return;}
     // Short, dry cylinders: a dark side, a lighter cut end and a grainy surface.
     const pelletCount=Math.ceil(tapastaPellets.length*quantity);
@@ -217,15 +224,15 @@ export function createCanvasPainter(ctx) {
       ellipse(1,4,4,2,'#53412f38');
       ctx.beginPath();
       ctx.roundRect(-3.4,-4,6.8,9,1.8);
-      ctx.fillStyle=poisoned?'#48b72b':'#927044';
+      ctx.fillStyle=palette.fill;
       ctx.fill();
-      ctx.strokeStyle=poisoned?'#26733a':'#6b5133';
+      ctx.strokeStyle=palette.stroke;
       ctx.lineWidth=.8;
       ctx.stroke();
-      ellipse(0,-3.4,3.1,1.6,poisoned?'#9be64a':'#c3a16a',poisoned?'#40853b':'#85623e',.65);
-      line(-1,-.5,-1,2.6,poisoned?'#7ed048':'#ad8c58',.8);
-      ellipse(1.2,1,.55,.65,poisoned?'#216835':'#684f32');
-      ellipse(-.7,-3.5,.5,.35,poisoned?'#4d9a37':'#94733f');
+      ellipse(0,-3.4,3.1,1.6,palette.top,palette.edge,.65);
+      line(-1,-.5,-1,2.6,palette.light,.8);
+      ellipse(1.2,1,.55,.65,palette.dot);
+      ellipse(-.7,-3.5,.5,.35,palette.speck);
       ctx.restore();
     }
     // The opaque front of the bowl hides the lower ends of the pellets.

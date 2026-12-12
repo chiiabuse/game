@@ -66,7 +66,7 @@ const physicalReplyVariants={
     }
   }
 };
-const redMotherReplies={poke:['ミャンミャ……チャル、イヤ……','sad'],slap:['ホッペ、イヂャイ……！ ミャンミャァァー！','pain']};
+const redMotherReplies={poke:['ミャンミャニ、ダッコ、シテホシ……','sad'],slap:['ホッペ、イヂャイ……！ ミャンミャ！ ミャンミャァァー！','pain']};
 export function physicalReplyCandidates(items,{action,phase,kind,individual,fear,repeatCount=1}){
   const variants=physicalReplyVariants[action];
   if(!variants||repeatCount<2)return items;

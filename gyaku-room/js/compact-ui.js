@@ -1,5 +1,6 @@
+const commandTabs=['harm','care'];
 function setupCommandLayout(get,doc,media){
-  const panels=['harm','care'].map(name=>{
+  const panels=commandTabs.map(name=>{
     const grid=get('mobile-'+name+'-commands');
     const commands=[...get(name+'-panel').querySelectorAll('.desktop-commands button')];
     const originals=new Map();
@@ -25,15 +26,33 @@ function setupCommandLayout(get,doc,media){
   };
 }
 
+function selectCommandTab(doc,active){
+  doc.getElementById('play-panel').setAttribute('data-command-tab',active);
+  for(const name of commandTabs){
+    const button=doc.getElementById('tab-'+name);
+    button.setAttribute('aria-selected',String(name===active));
+    button.tabIndex=name===active?0:-1;
+  }
+}
+
+export function showOutdoorCommands(doc){
+  const moveFocus=doc.activeElement===doc.getElementById('leaveOutside');
+  selectCommandTab(doc,'care');
+  if(moveFocus)doc.getElementById('tab-care').focus({preventScroll:true});
+  // Reveal the return command inside a short grid without scrolling the room.
+  const grid=doc.getElementById('mobile-care-commands');
+  if(grid.hidden)return;
+  const button=doc.getElementById('bringInside').getBoundingClientRect();
+  const panel=grid.getBoundingClientRect();
+  if(button.bottom>panel.bottom)grid.scrollTop+=button.bottom-panel.bottom;
+  else if(button.top<panel.top)grid.scrollTop-=panel.top-button.top;
+}
+
 export function setupCompactUI(doc,win,onDetailsClose){
   const get=id=>doc.getElementById(id);
   const play=get('play-panel'),drawer=get('secondary-panel'),scrim=get('details-scrim');
-  const buttons=[get('tab-harm'),get('tab-care')];
+  const buttons=commandTabs.map(name=>get('tab-'+name));
   let returnFocus=null;
-  function selectTab(index){
-    play.setAttribute('data-command-tab',index===0?'harm':'care');
-    buttons.forEach((button,i)=>{button.setAttribute('aria-selected',String(i===index));button.tabIndex=i===index?0:-1;});
-  }
   function setOpen(open){
     const wasOpen=!scrim.hidden;
     if(open)returnFocus=doc.activeElement;
@@ -46,12 +65,12 @@ export function setupCompactUI(doc,win,onDetailsClose){
     if(wasOpen&&!open)onDetailsClose();
   }
   buttons.forEach((button,index)=>{
-    button.onclick=()=>selectTab(index);
+    button.onclick=()=>selectCommandTab(doc,commandTabs[index]);
     button.onkeydown=event=>{
       if(!['ArrowLeft','ArrowRight','Home','End'].includes(event.key))return;
       event.preventDefault();
       const next=event.key==='Home'?0:event.key==='End'?1:1-index;
-      selectTab(next);buttons[next].focus();
+      selectCommandTab(doc,commandTabs[next]);buttons[next].focus();
     };
   });
   get('open-details').onclick=()=>setOpen(true);
@@ -68,6 +87,6 @@ export function setupCompactUI(doc,win,onDetailsClose){
     });
     if(media.matches)updateCommandLayout();
   }
-  selectTab(0);
+  selectCommandTab(doc,'harm');
   return ()=>!media?.matches||!scrim.hidden;
 }

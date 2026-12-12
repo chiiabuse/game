@@ -350,7 +350,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       const playing=reaction?.action==='pochette'&&!reaction.poisonImmobile;
       const pride=kind!=='buna'&&afterglow?.step.type==='pochettePride'?Math.min(afterglow.age/1.2,1):0;
       ctx.save();
-      ctx.translate(x+loosePochetteLayout.x-30*pride*CHARACTER_SCALE,y+loosePochetteLayout.y-25*pride*CHARACTER_SCALE);
+      ctx.translate(itemX+loosePochetteLayout.x-30*pride*CHARACTER_SCALE,itemY+loosePochetteLayout.y-25*pride*CHARACTER_SCALE);
       ctx.rotate(playing?Math.sin(t*5)*.16:0);
       drawPochette(0, 0, loosePochetteLayout.scale);
       ctx.restore();

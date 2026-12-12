@@ -101,7 +101,10 @@ export function idleReplyCandidates(state,kind,baby,individual=null,wokeUp=false
     return pickupSceneVariants[temperamentKeyFor(kind,individual)].map(text=>({text:baby?babyVoice(text):text,tone:'happy',weight:1}));
   }
   const voice=dialogueKind(kind,individual);
-  const motherCall=kind==='red'&&(key==='look'||key==='sleep');
+  if(kind==='red'&&key==='sleep'){
+    return [say,...idleOverrides.red.sleep].map(text=>({text,tone:'sleep',weight:1}));
+  }
+  const motherCall=kind==='red'&&key==='look';
   const extras=[...(idleOverrides[voice]?.[key]||idleExtras[key]),...(motherCall?[]:idleSceneVariants[key]||[])];
   if(wokeUp&&key==='stretch')extras.push('チャル、オキタ！');
   const lines=[say,...(baby?extras.map(babyVoice):extras)];

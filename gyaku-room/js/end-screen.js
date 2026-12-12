@@ -8,7 +8,7 @@ import { actionTitle } from './reaction-description.js';
 import { toiletCareIds } from './toilet-state.js';
 import { groupLogEntries, createJournalEntry, createHighlightEntry } from './journal-log.js';
 
-const resultActions=[...new Set([...actionIds,...Object.keys(extraActions),'poisonFeed','roughToilet','restore',...toiletCareIds])];
+const resultActions=[...new Set([...actionIds,...Object.keys(extraActions),'poisonFeed','disciplineFeed','roughToilet','restore',...toiletCareIds])];
 const resultCareIds=new Set([...careIds,'bringInside',...toiletCareIds]);
 
 export function createEndScreen(doc){
@@ -36,10 +36,11 @@ export function createEndScreen(doc){
     }
     get('end-time').textContent=stamp(Math.round(vitals.diedAt||elapsed));
     get('end-emotions').textContent='ヘイト '+Math.round(emotions.hate)+' / 恐怖 '+Math.round(emotions.fear)+' / 満足 '+Math.round(emotions.satisfaction);
-    const entries=resultActions.filter(action=>Number.isFinite(actionCounts[action])&&actionCounts[action]>0);
+    const entries=resultActions.filter(action=>Number.isFinite(actionCounts[action])&&actionCounts[action]>0)
+      .sort((a,b)=>actionCounts[b]-actionCounts[a]);
     const total=entries.reduce((sum,action)=>sum+actionCounts[action],0);
     const care=entries.filter(action=>resultCareIds.has(action)).reduce((sum,action)=>sum+actionCounts[action],0);
-    get('end-summary').textContent='操作 '+total+'回 · ご機嫌取り '+care+'回 · 虐 '+(total-care)+'回';
+    get('end-summary').textContent='操作'+total+'回(虐'+(total-care)+'回・ご機嫌取り'+care+'回)';
     get('end-operations').replaceChildren();
     if(!entries.length){const text=doc.createElement('p');text.textContent='操作なし';get('end-operations').append(text);}
     for(const action of entries){

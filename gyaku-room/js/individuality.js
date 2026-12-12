@@ -5,9 +5,9 @@ import { readTemperament, temperamentRulesFor, temperamentLabelFor, hasRandomTem
 import { chooseWeighted } from './random-choice.js';
 
 export const pickupTypes = [
-  {type:'adult',art:'evil',name:'白鼠種（成体）',sub:'成体',description:'白い成体。気質は個体ごとに異なる。'},
-  {type:'red',art:'red',name:'赤ベビ',sub:'幼体 / 生後約2週間',description:'薄赤い体。舌足らずに話す。気質は個体ごとに異なる。'},
-  {type:'white',art:'white',name:'白ベビ',sub:'幼体 / エリートベビ',description:'巻き毛が目印。'+temperamentLabelFor('white')+'。'},
+  {type:'adult',art:'evil',name:'白鼠種（成体）',sub:'成体',description:'一般的な白い成体。気質は個体ごとに異なる。'},
+  {type:'red',art:'red',name:'赤ベビ',sub:'幼体 / 通常個体',description:'生後間もない薄赤い幼体。気質は個体ごとに異なる。'},
+  {type:'white',art:'white',name:'白ベビ',sub:'幼体 / エリートベビ',description:'生後間もない白い幼体。巻き毛が目印。気質は'+temperamentLabelFor('white')+'。'},
   {type:'buna',art:'buna',name:'白ブナ（成体）',sub:'成体 / ブナ',description:'手足・耳・尻尾なし。腹這いで移動。気質は個体ごとに異なる。'}
 ];
 export const capturePlaces=['路地裏の隅','公園の草陰','空き地の植え込み','駐輪場の裏','住宅街の物陰','商店街の裏路地'];
@@ -122,7 +122,7 @@ export function individualInitialEmotions(kind,individual){
 export function individualDeltaFactor(individual,action,key,delta){
   if(key==='hate')return traitFactor(individual,'defiance',delta>0?.9:-.35);
   if(key==='fear')return traitFactor(individual,'timidity',delta>0?1.1:-.4);
-  if(action==='feed'||action==='snack'||action==='tease')return traitFactor(individual,'appetite',.9);
+  if(action==='feed'||action==='disciplineFeed'||action==='snack'||action==='tease')return traitFactor(individual,'appetite',.9);
   if(['gift','pochette','cape','takeCape','sasumata','takeSasumata','takePochette','toy','blanket','restore','shift'].includes(action))return traitFactor(individual,'attachment',.8);
   return 1;
 }

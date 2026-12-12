@@ -14,10 +14,14 @@ const dreams={
     lines:['ニンゲン……タパスタ、ハヨ……','チャルノ……オセワ、ギム……','モット……ナデナデ、シロ……']
   },
   red:{
-    text:'眠りながら、母親を呼んでいる。',
-    lines:['ミャンミャ……ダッコ……','ミャンミャ……チャリュ、ココ……','ミャンミャ……ギュウ、シチェ……']
+    text:'眠りながら、小さな声で寝言を言っている。',
+    lines:['ウミャウミャ……ミョッチョ……','ピャ……ピャァ……','チャリュ……ヒーリョー……','ムニャ……ムニャ……'].map(text=>({text}))
   },
   white:{
+    text:'眠りながら、小さな声で寝言を言っている。',
+    lines:['アミャアミャ……ミョッチョ……','ケヘッ……チャリュ、プリチー……','ナデナデ……チュヂュケリュ……','エヒヒッ……ソレ、チャリュノ、ミョノ……'].map(text=>({text}))
+  },
+  whiteHero:{
     text:'夢の中でヒーローになりきっているようだ。',
     lines:['エヒヒッ……チャリュ、ヒーリョー……','エリーチョ……ヒーリョー……','ケヘッ……チャリュ、チュヨイ……']
   },
@@ -32,7 +36,7 @@ const bunaTurn={text:'小さく鳴きながら、ごろんと寝返りを打っ�
 const sleepingSuckle={text:'眠りながら、指をつっぱつっぱと舐めている。',lines:['つっぱ……つっぱ……']};
 
 // One opportunity per sleep period, including a new period when sleep continues at night.
-export function chooseSleepMoment({kind,missingLimbs,inFuton,recentScare},random=Math.random){
+export function chooseSleepMoment({kind,missingLimbs,inFuton,recentScare,motherCalled=false,capePresent=false},random=Math.random){
   if(!inFuton)return random()<.65?coldDream:null;
   if(recentScare&&random()<.3)return {type:'nightmare',...badDream};
   const roll=random();
@@ -41,6 +45,11 @@ export function chooseSleepMoment({kind,missingLimbs,inFuton,recentScare},random
   if(kind==='red'&&hasUsableArm(kind,missingLimbs)&&roll<.75){
     return {type:'suckle',...sleepingSuckle};
   }
+  if(kind==='red'&&!motherCalled&&random()<.25){
+    return {type:'talk',motherCall:true,text:'眠りながら、母親を呼んでいる。',
+      lines:[{text:'ミャンミャ……チャリュ、ヒチョリ……'}]};
+  }
+  if(kind==='white'&&random()<(capePresent?.6:.3))return {type:'talk',...dreams.whiteHero};
   return {type:'talk',...dreams[kind]};
 }
 

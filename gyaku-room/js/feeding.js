@@ -3,6 +3,24 @@ import { traitValue } from './individuality.js';
 
 export const feedingEatSeconds=3.8;
 
+const disciplineLines={
+  brazen:[
+    'コレ、ウマウマ、チガッ！','マズマズ！ ナンコレ！？','クソニンゲン！ ウマウマ、ハヨ、ヨコセ！','マズマズ、イヤッ！',
+    'コンナノ、タパスタ、チガッ！','チャル、エリート！ マズマズ、イラナッ！','コレ、マズマズ！ ウマウマ、アタエル、ギム！','チャル、コンナノ、キイテナッ！'
+  ],
+  modest:[
+    'アレ？ ウマウマ、チガ……？','マズマズ……デモ、タベル……','ウゥ……オイシク、ナ……','コレ、ゼンブ、タベル……？',
+    'チャル、ウマウマ、ホシカッタ……','ゴメナサ……コレ、マズマズ……','チャル、ワルイコト、シタカラ……？','マズマズ……ガマン、スル……'
+  ],
+  red:['ピャ……マズマズ……','コリェ、ヤヂャ！ ミャンミャァァー！','ウミャウミャ、ドコ……？'],
+  white:['マズマズ！ チャリュ、イヤッ！','ビャァァー！ ウミャウミャ、ヨコシュ、ギミュ！','チャリュ、エリーチョ！ ナンヂェ！？']
+};
+export function disciplineFoodLines(kind,temperament){
+  const common=temperament==='brazen'?disciplineLines.brazen:disciplineLines.modest;
+  const baby=kind==='red'||kind==='white';
+  return baby?common.concat(disciplineLines[kind].map(text=>({text,weight:2}))):common;
+}
+
 // Capture the mood before offering food changes the emotional values.
 export function createFeedingApproach({fear,remembered,low,individual}){
   const timidity=traitValue(individual,'timidity');
@@ -15,14 +33,14 @@ export function createFeedingApproach({fear,remembered,low,individual}){
 
 export function feedingFrame(reaction){
   if(reaction?.action!=='feed')return null;
-  if(reaction.poisonImmobile)return {food:1,poisoned:reaction.poisonedFeed};
+  const {foodType=reaction.action,age}=reaction;
+  if(reaction.poisonImmobile)return {food:1,foodType};
   const {travel,pause,arrival,style}=reaction.feeding;
-  const age=reaction.age;
   const pauseAt=travel*.45;
   const waiting=pause>0&&age>=pauseAt&&age<pauseAt+pause;
   const movingAge=Math.max(0,age-(age>pauseAt?Math.min(age-pauseAt,pause):0));
   return {
-    style,waiting,poisoned:reaction.poisonedFeed===true,approaching:age+1e-9<arrival,
+    style,waiting,foodType,approaching:age+1e-9<arrival,
     progress:age+1e-9>=arrival?1:Math.min(1,movingAge/travel),
     food:Math.max(0,1-Math.max(0,age-arrival)/feedingEatSeconds)
   };

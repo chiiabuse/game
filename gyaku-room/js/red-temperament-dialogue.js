@@ -33,7 +33,7 @@ export function redTemperamentCareCandidates(candidates,action,kind,individual){
 }
 export function redTemperamentAdverseCandidates(action,phase,kind,individual,angerWeight){
   if(!isBrazenRed(kind,individual)||phase===0)return [];
-  const lines=['チャル、ワルナイ！ ミャンミャ！','イヤッ！ ミャンミャ！','ニンゲン！ モーヤメッ！'];
+  const lines=['チャル、ワルナイ！ ミャンミャニ、アイタイ！','イヤッ！ ミャンミャノ、トコ、カエリタイ！','ニンゲン！ モーヤメッ！'];
   if(['blanket','takePochette','toy','shift'].includes(action)){
     const item=action==='takePochette'?'ポシェ':action==='toy'?'クマチャ':'フワフワ';
     lines.push(item+'、チャルノ！ カエシテ！');

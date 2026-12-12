@@ -68,7 +68,7 @@ const approachLines={
       ['lift','チャリュ、チャカイチャカイ、シチェ！']
     ],
     action:[['walk','ンショ、ンショ……ピャッ！'],['stretch','ピャーイ！ チャリュ、ノビノビ！']],
-    thought:[['mother','ミャンミャ……チャリュ、ゲンキ……！']]
+    thought:[['mother','ミャンミャニ、ゲンキナ、チャリュ、ミシェチャイ！']]
   },
   white:{
     call:[

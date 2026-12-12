@@ -98,13 +98,14 @@
 虐メニュー
 </div>
 <div class="command-groups desktop-commands">
-<div class="interact-buttons harm-strikes" role="group" aria-label="身体に当てる・ちいコロリ">
+<div class="interact-buttons harm-strikes" role="group" aria-label="身体に当てる・食べ物など">
 <button id="poke">小突く</button>
 <button id="slap">ビンタする</button>
 <button id="ballHit" disabled>ボールをぶつける</button>
-<button id="roughToilet" type="button" hidden disabled>ポンヨチ(虐)</button>
 <button id="kick">蹴り飛ばす</button>
+<button id="disciplineFeed">しつけ用フード<wbr>を与える</button>
 <button id="poisonFeed">ちいコロリを与える</button>
+<button id="roughToilet" type="button" hidden disabled>ポンヨチ(虐)</button>
 </div>
 <div class="interact-buttons harm-other" role="group" aria-label="その他の虐操作">
 <button id="scold">叱る</button>
@@ -253,7 +254,7 @@ SELECT GOMIKUZU
 <path d="M3 6h10m5 0h3M3 12h3m5 0h10M3 18h8m5 0h5"/>
 <circle cx="15.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="13.5" cy="18" r="2.5"/>
 </svg>
-カスタマイズ
+個体をカスタマイズ
 <svg class="custom-pickup-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
 <path d="m9 5 7 7-7 7"/>
 </svg>
@@ -388,9 +389,11 @@ SELECT GOMIKUZU
 <p id="end-highlights-empty" hidden>振り返れる出来事はありません。</p>
 </section>
 </section>
-<p id="end-summary" class="result-note"></p>
-<h3>操作の記録</h3>
+<section class="result-action-record" aria-labelledby="end-actions-title">
+<h3 id="end-actions-title">操作の記録</h3>
+<p id="end-summary"></p>
 <div id="end-operations" class="result-operations"></div>
+</section>
 <div class="result-buttons">
 <button id="end-pick">別の個体を拾う</button>
 <button id="end-retry">同じ個体でやり直す</button>

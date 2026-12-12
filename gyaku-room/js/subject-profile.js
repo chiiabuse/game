@@ -14,7 +14,7 @@ export function renderPortrait(element,kind,{spriteScale,...appearance}){
 export function subjectVitalLabels(vitals){
   const damage=formatBodyDamage(vitals.damage)+' / '+vitalLimits.damage;
   const percent=Math.floor(vitals.hunger/vitalLimits.hungerSeconds*100)+'%';
-  const label=vitals.dead?'終了':isHungerWeakened(vitals.hunger)?'衰弱':subjectHungerLabels[hungerStage(vitals.hunger)];
+  const label=isHungerWeakened(vitals.hunger)?'衰弱':subjectHungerLabels[hungerStage(vitals.hunger)];
   return {damage,percent,label,hunger:label+' · '+percent};
 }
 

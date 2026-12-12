@@ -97,13 +97,12 @@ export function createObservationView(doc,book){
     book.refresh();
     let entries=[];
     for(const {id,name,button,count} of categoryButtons){
-      const items=book.entries(id);
-      const found=items.filter(entry=>entry.unlocked).length;
-      count.textContent=found+'/'+items.length+(found===items.length?' ✓':'');
+      const {found,total}=book.progress(id);
+      count.textContent=found+'/'+total+(found===total?' ✓':'');
       button.setAttribute('aria-pressed',String(id===category));
       if(id===category){
         get('observation-content').setAttribute('aria-label',name);
-        entries=items.map((entry,index)=>({...entry,number:'No.'+String(index+1).padStart(2,'0')}));
+        entries=book.entries(id).map((entry,index)=>({...entry,number:'No.'+String(index+1).padStart(2,'0')}));
       }
     }
     get('observation-content').hidden=category===null;

@@ -199,13 +199,13 @@ function drawToiletArea(night,toiletMarks,toiletScale,hiddenToiletMark){
   }
 }
 
-function drawRoom({night,waterInFront=false,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,poisonedFood=false,toiletScale=1}){
+function drawRoom({night,waterInFront=false,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,foodType,toiletScale=1}){
   if(!drawCachedBackground?.(night))drawBackground(night);
   // Cloud-shaped bedding; keep the existing ownership and bed movement.
   if(blanketPresent)drawCloudBed(futonCenter.x+bedOffset,futonCenter.y);
   // water dish and floor crumbs
   if(!waterInFront)drawWaterDish(ctx,painter,night);
-  drawTapasta(feedingBowl.x,feedingBowl.y,feedingBowl.scale,foodServed,poisonedFood);
+  drawTapasta(feedingBowl.x,feedingBowl.y,feedingBowl.scale,foodServed,foodType);
   if(!crumbsEaten){
     for(const outline of crumbOutlines)path(outline,'#ac9165');
   }

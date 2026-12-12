@@ -14,7 +14,7 @@ export const observationCategories=[
   {id:'behavior',name:'通常行動'},
   {id:'reaction',name:'反応・状態の変化'},
   {id:'item',name:'持ち物との行動'},
-  {id:'waste',name:'排泄・摂食'}
+  {id:'waste',name:'ヤンパァ関連'}
 ];
 const observationStorageKey='chii-silhouette-observations-v1';
 const behaviorRecordIds=new Map();
@@ -113,14 +113,15 @@ export const observationCatalog=[
   observationEntry('waste.hungerMeal','waste','空腹でヤンパァを食べる','飢えをしのぐため、ヤンパァを食べた。',{pose:'collapsed',face:'despair'}),
   observationEntry('waste.despairMeal','waste','絶望してヤンパァを食べる','何もかも諦めたまま、ヤンパァを食べた。',{pose:'collapsed',face:'despair'})
 ];
+// Records saved before an entry moved categories still count once.
 const canonicalObservationId=id=>id==='reaction.outdoorCold'?'behavior.outdoorCold':id;
-const observationById=new Map(observationCatalog.map(entry=>[entry.id,entry]));
+const observationIds=new Set(observationCatalog.map(entry=>entry.id));
 const observationsByCategory=new Map(observationCategories.map(category=>[category.id,[]]));
 for(const entry of observationCatalog)observationsByCategory.get(entry.category).push(entry);
 const observationHighlights={song:'behavior.sing',toySleep:'item.toySleep',toiletProtest:'waste.protest',assistedToilet:'waste.assisted',toiletSuccess:'waste.sheet',toiletMiss:'waste.miss',despairMeal:'waste.despairMeal',despair:'reaction.despair',recovered:'reaction.recovered'};
 
 // Independent of individual saves. Store only discoveries; never import old logs or dates.
-export function createObservationBook(storage){
+export function createObservationBook(storage,events=null){
   const unlocked=new Set();
   let revision=0;
   let lastSnapshot;
@@ -131,7 +132,6 @@ export function createObservationBook(storage){
   }
   function refresh(){
     try{
-      // Outdoor observations can recur every frame. Still notice clears in another tab.
       const snapshot=storage.getItem(observationStorageKey)||'[]';
       if(snapshot===lastSnapshot)return;
       lastSnapshot=snapshot;
@@ -140,13 +140,19 @@ export function createObservationBook(storage){
       if(savedRevision<revision)return;
       if(savedRevision>revision){unlocked.clear();revision=savedRevision;}
       const ids=Array.isArray(data)?data:data?.unlocked;
-      if(Array.isArray(ids))for(const oldId of ids){const id=canonicalObservationId(oldId);if(observationById.has(id))unlocked.add(id);}
+      if(Array.isArray(ids))for(const oldId of ids){const id=canonicalObservationId(oldId);if(observationIds.has(id))unlocked.add(id);}
     }catch{/* Records remain available in memory if browser storage is unavailable. */}
   }
   refresh();
+  // Repeated outdoor observations can occur every frame. Browser storage events
+  // keep the in-memory set current when another tab clears the book.
+  events?.addEventListener('storage',event=>{
+    if(event.key===observationStorageKey)refresh();
+  });
   function unlock(id){
     id=canonicalObservationId(id);
-    if(!observationById.has(id))return;
+    if(!observationIds.has(id)||events&&unlocked.has(id))return;
+    // Always merge before writing. Without an event source, poll on every request.
     refresh();
     if(unlocked.has(id))return;
     unlocked.add(id);
@@ -165,11 +171,17 @@ export function createObservationBook(storage){
     const form=kind==='buna'?(originalKind==='red'?'redBuna':originalKind==='white'?'eliteBuna':'buna'):kind==='red'||kind==='white'?kind:'adult';
     unlock('individual.'+form);
   }
+  function progress(category){
+    const items=observationsByCategory.get(category);
+    let found=0;
+    for(const item of items)if(unlocked.has(item.id))found++;
+    return {found,total:items.length};
+  }
   function entries(category){
     return (observationsByCategory.get(category)||[])
       .map(entry=>unlocked.has(entry.id)?{...entry,unlocked:true}:{id:entry.id,category,title:'？？？',description:'まだ確認していません。',unlocked:false});
   }
-  return {unlock,refresh,clear,observeIndividual,entries,
+  return {unlock,refresh,clear,observeIndividual,entries,progress,
     observeBehavior:(kind,key)=>unlock(behaviorRecordIds.get(kind+':'+key)),
     observeHighlight:key=>unlock(observationHighlights[key])};
 }

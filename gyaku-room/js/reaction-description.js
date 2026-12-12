@@ -45,7 +45,7 @@ export function reactionDescription(action, tone, kind, baby, face, reason) {
 }
 
 const itemActionNames={toyTaken:'ぬいぐるみを奪う',toyShown:'ぬいぐるみを見せて隠す',giftReturn:'ぬいぐるみを返す'};
-const primaryActionNames={poisonFeed:'ちいコロリを与える',scold:'叱る',poke:'小突く',blanket:'布団を取り上げる',tease:'餌を見せて隠す',restore:'布団を返す',gift:'ぬいぐるみを渡す',toy:'ぬいぐるみを見せて隠す'};
+const primaryActionNames={disciplineFeed:'しつけ用フードを与える',poisonFeed:'ちいコロリを与える',scold:'叱る',poke:'小突く',blanket:'布団を取り上げる',tease:'餌を見せて隠す',restore:'布団を返す',gift:'ぬいぐるみを渡す',toy:'ぬいぐるみを見せて隠す'};
 export function actionTitle(action,scene){
   if(itemActionNames[scene])return itemActionNames[scene];
   return toiletCommandTitles[action]||primaryActionNames[action]||extraActions[action].name;

@@ -60,11 +60,7 @@ export const emotionDeltas = {
     -23,
     7
   ],
-  "shoo": [
-    6,
-    -8,
-    8
-  ],
+  "shoo": [3, -4, 4],
   "clap": [
     12,
     -10,
@@ -72,6 +68,7 @@ export const emotionDeltas = {
   ],
   "restore": [-4, 23, -10],
   "feed": [-4, 25, -5],
+  "disciplineFeed": [12, -5, 8],
   "pet": [-6, 14, -18],
   "washBody": [-18, 20, -24],
   "gift": [-5, 22, -10],

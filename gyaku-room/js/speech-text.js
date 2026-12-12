@@ -10,6 +10,8 @@ export function babyVoice(line){
   return normalizeChewing(line).replaceAll('ヤヤ〜ンパパ','ヤヤ〜ンピャピャ').replaceAll('ヤンパァ','ヤンピャァ').replace(babySyllablePattern,unit=>babySyllables[unit]||unit);
 }
 export function spokenText(text,kind){
+  // Keep the authored red-baby washing line intact without changing ダ in other lines.
+  if(kind==='red'&&text==='アワアワ、ダケ、ネ……？')return text;
   const baby=kind==='red'||kind==='white';
   const voiced=baby?babyVoice(text):normalizeChewing(text);
   // Family words such as ピャッピャ are whole words, not isolated cries.
