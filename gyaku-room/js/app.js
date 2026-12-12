@@ -2172,14 +2172,38 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   else if(futonActionLabels.has($('action').textContent))showActivity(afterglow?.step.text??states[current].text);
   positionSpeechBubble(anchor,view,dead);
 }
+// Cache CSS pixels so following a moving character never forces a layout read per frame.
+const speechBounds={width:0,height:0,roomWidth:0,roomHeight:0};
 function positionSpeechBubble(anchor,view,dead){
-  const bubbleStyle=$('speech').style;
-  const left=((anchor.x*view.scale+view.offsetX)/canvas.width*100)+'%';
-  if(bubbleStyle.left!==left)bubbleStyle.left=left;
-  const top=((anchor.y*view.scale+view.offsetY)/canvas.height*100)+'%';
-  // Clear the bubble's 7px pointer at every viewport scale.
+  const style=$('speech').style;
+  const x=(anchor.x*view.scale+view.offsetX)/canvas.width;
+  const y=(anchor.y*view.scale+view.offsetY)/canvas.height;
+  speechBounds.x=x;
+  speechBounds.y=y;
+  speechBounds.dead=dead;
+  const left=x*100+'%',top=y*100+'%';
+  if(style.left!==left)style.left=left;
   const bubbleTop=dead?'calc('+top+' - 10px)':top;
-  if(bubbleStyle.top!==bubbleTop)bubbleStyle.top=bubbleTop;
+  if(style.top!==bubbleTop)style.top=bubbleTop;
+  fitSpeechBubble();
+}
+function fitSpeechBubble(){
+  const {width,height,roomWidth,roomHeight}=speechBounds;
+  if(!width||!height||!roomWidth||!roomHeight||speechBounds.x===undefined)return;
+  const style=$('speech').style;
+  const x=speechBounds.x*roomWidth;
+  const y=speechBounds.y*roomHeight-(speechBounds.dead?10:0);
+  const inset=6,half=width/2;
+  const dx=Math.max(inset+half-x,Math.min(0,roomWidth-inset-half-x));
+  const dy=Math.max(inset+height-y,Math.min(0,roomHeight-inset-7-y));
+  if(speechBounds.dx!==dx){
+    speechBounds.dx=dx;
+    style.setProperty('--bubble-shift',dx+'px');
+  }
+  if(speechBounds.dy!==dy){
+    speechBounds.dy=dy;
+    style.marginTop=dy+'px';
+  }
 }
 function finalPoisonReply(lines=finalPoisonLines){
   return chooseReply(lines.map(text=>({text,tone:'pain',weight:1})));
@@ -2535,6 +2559,8 @@ function tick(now){
 }
 function resize(){
   const {width,height}=canvas.getBoundingClientRect();
+  Object.assign(speechBounds,{roomWidth:width,roomHeight:height});
+  fitSpeechBubble();
   const density=Math.min(devicePixelRatio||1,2);
   const pixelWidth=Math.round(width*density);
   const pixelHeight=Math.round(height*density);
@@ -2614,6 +2640,11 @@ function initialize() {
   bindDialogKeyboard($('reset-dialog'),document,()=>[$('reset-cancel'),$('reset-confirm')],()=>$('reset-cancel').onclick());
   $('reset').onclick=resetCurrent;
   new ResizeObserver(resize).observe(canvas);
+  new ResizeObserver(()=>{
+    const {width,height}=$('speech').getBoundingClientRect();
+    Object.assign(speechBounds,{width,height});
+    fitSpeechBubble();
+  }).observe($('speech'));
   $('pause').onclick=()=>{
     if(vitals.dead)return;
     setPaused(!paused);

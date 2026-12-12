@@ -83,6 +83,8 @@ padding:7px 10px;
 pointer-events:none}
 .scene-tag.scene-status{left:auto;right:16px;white-space:nowrap}
 .speech{
+--bubble-shift:0px;
+margin-left:var(--bubble-shift);
 position:absolute;
 left:50%;
 top:34%;
@@ -108,7 +110,7 @@ opacity:1}
 content:'';
 position:absolute;
 bottom:-7px;
-left:50%;
+left:clamp(12px,calc(50% - var(--bubble-shift)),100% - 12px);
 transform:translateX(-50%);
 border-width:7px 6px 0;
 border-style:solid;
