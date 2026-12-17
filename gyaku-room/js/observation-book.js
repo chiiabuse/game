@@ -52,10 +52,10 @@ const behaviorCharacterOrder={normal:0,evil:0,red:1,white:2,buna:3};
 const behaviorDisplayOrder=new Map([
   // 周囲の確認・移動
   ['behavior.red.guard','behavior.normal.sniff','behavior.white.look','behavior.normal.look',
-    'behavior.normal.guard','behavior.normal.walk','behavior.buna.walk'],
+    'behavior.normal.guard','behavior.normal.walk','behavior.buna.walk','behavior.windowView','behavior.cornerHide'],
   // 食事・食後の動作
   ['behavior.evil.sniff','behavior.red.sniff','behavior.normal.crumb','behavior.red.wash',
-    'behavior.buna.crumb','behavior.evil.crumb','behavior.white.crumb','behavior.drinkWater','behavior.evil.wash','behavior.buna.wash'],
+    'behavior.buna.crumb','behavior.evil.crumb','behavior.white.crumb','behavior.drinkWater','behavior.evil.wash','behavior.groom','behavior.buna.wash'],
   // 感情表現：上機嫌・甘えから、不安・抗議・威嚇へ
   ['behavior.sing','behavior.white.guard','behavior.red.crumb','behavior.red.look',
     'behavior.evil.walk','behavior.evil.look','behavior.threaten','behavior.nannare','behavior.outdoorCold'],
@@ -63,11 +63,16 @@ const behaviorDisplayOrder=new Map([
   ['behavior.normal.stretch','behavior.buna.stretch'],
   // 布団・睡眠
   ['behavior.white.blanket','behavior.normal.blanket','behavior.evil.blanket',
-    'behavior.red.blanket','behavior.buna.blanket','behavior.normal.sleep','behavior.floorSleep']
+    'behavior.red.blanket','behavior.buna.blanket','behavior.normal.sleep','behavior.floorSleep','behavior.soloJiku','reaction.jikuRequest']
 ].flat().map((id,index)=>[id,index]));
 const orderedBehaviors=[
+  observationEntry('reaction.jikuRequest','behavior','チンヨチをせがむ','こちらを見上げてチンヨチを求めた。成体のブナも鳴き声で訴える。',{pose:'fists',face:'worried'}),
   ...behaviorRecords,
+  observationEntry('behavior.groom','behavior','毛並みを整える','手でそっと顔の周りの毛並みを整えている。',{femaleMoment:'groom'}),
+  observationEntry('behavior.soloJiku','behavior','ソロジク','夜、こちらに背を向けて座り、ひとりで過ごしている。',{pose:'backSit',face:'neutral'}),
   observationEntry('behavior.floorSleep','behavior','床で眠る','布団のない夜、床で小さくなって眠っている。',{pose:'crouch',face:'sleep'}),
+  observationEntry('behavior.cornerHide','behavior','部屋の隅でうずくまる','隠れ場所がなく、部屋の隅まで逃げてうずくまっている。',{kind:'normal',pose:'crouch',face:'worried'}),
+  observationEntry('behavior.windowView','behavior','窓を見に行く','窓辺まで歩いていき、しばらく外を眺めている。',{kind:'normal',pose:'backSit',face:'neutral'}),
   observationEntry('behavior.drinkWater','behavior','水を飲む','水入れに口を寄せ、こくこくと水を飲んでいる。',{pose:'collapsed'}),
   observationEntry('behavior.sing','behavior','歌う','機嫌がよく、にこにこしながら歌っている。',{pose:songAppearance.pose,face:songAppearance.face}),
   observationEntry('behavior.threaten','behavior','威嚇する','両腕では右手を左手で支え、片腕では残った腕を突き上げる。涙目でこらえながらプルプル震えて威嚇している。',{kind:'evil',pose:'threat',face:'worried'}),
@@ -95,15 +100,21 @@ export const observationCatalog=[
   observationEntry('reaction.attachmentLoss','reaction','大切な持ち物を失い、強く反応する','長く持っていたぬいぐるみやポシェットを取り上げられ、強くこたえた。',{pose:'fists',face:'cry'}),
   observationEntry('item.cuddle','item','ぬいぐるみと寄り添う','クマのぬいぐるみを大切そうにそばに寄せている。',{prop:'toy',pose:'fists',face:'smile'}),
   observationEntry('item.toyTalk','item','ぬいぐるみに話しかける','クマのぬいぐるみを友達のように扱い、話しかけている。',{prop:'toy',pose:'sit',face:'smile'}),
+  observationEntry('item.toyRock','item','ぬいぐるみをあやす','両腕でクマを抱え、ゆらゆらとあやしている。',{prop:'toy',femaleMoment:'toyRock'}),
+  observationEntry('item.toyNuzzle','item','ぬいぐるみに頬ずりする','クマにそっと頬を寄せている。成体のブナも同じしぐさをする。',{prop:'toy',femaleMoment:'toyNuzzle'}),
   observationEntry('item.toySleep','item','ぬいぐるみと眠る','クマのぬいぐるみをそばに寄せ、一緒に眠っている。',{prop:'toy',pose:'prone',face:'sleep',inFuton:true}),
+  observationEntry('item.toyPride','item','ぬいぐるみを見せる','クマのぬいぐるみをこちらに見せている。',{prop:'toy',pose:'fists',face:'smug'}),
+  observationEntry('item.pochettePride','item','ポシェットを見せる','お気に入りのポシェットをこちらに見せている。',{prop:'pochette',pose:'fists',face:'smug'}),
+  observationEntry('item.dressUp','item','ポシェットで着飾る','ポシェットを身につけ、体を傾けてポーズを取っている。',{prop:'pochette',femaleMoment:'dressUp'}),
   observationEntry('item.sasumataPride','item','さすまたを見せる','さすまたを少し持ち上げ、こちらに見せている。',{prop:'sasumata',pose:'stand',face:'smug'}),
   observationEntry('item.sasumataPlay','item','さすまたで遊ぶ','機嫌よく声を上げ、さすまたを突き出して遊んだ。',{prop:'sasumata',pose:'stand',face:'smile'}),
   observationEntry('item.heroPlay','item','ヒーローごっこをする','マントとさすまたを身につけ、ヒーロー気取りで部屋を巡回した。',{kind:'evil',prop:'sasumata',pose:'stand',face:'smug'}),
   observationEntry('item.babyHeroPlay','item','ヒーローごっこをする（ベビ）','マントをなびかせて短く歩き、片腕を突き上げてヒーローになりきった。',{kind:'red',prop:'cape',pose:'stand',face:'smug'}),
   observationEntry('item.sasumataThreat','item','さすまたで威嚇する','さすまたを持ち、トーバツを叫んで威嚇した。',{prop:'sasumata',pose:'threat',face:'worried'}),
-  observationEntry('item.toyPride','item','ぬいぐるみを見せる','クマのぬいぐるみをこちらに見せている。',{prop:'toy',pose:'fists',face:'smug'}),
-  observationEntry('item.pochettePride','item','ポシェットを見せる','お気に入りのポシェットをこちらに見せている。',{prop:'pochette',pose:'fists',face:'smug'}),
   observationEntry('item.capePride','item','マントを見せる','赤いマントを着け、ヒーローになった気分でこちらへ見せた。',{kind:'evil',prop:'cape',pose:'fists',face:'smug'}),
+  observationEntry('item.favoriteDebut','item','お気に入りの誕生','大切にしてきた持ち物が、特別な宝物になった。',{prop:'toy',pose:'fists',face:'smile'}),
+  observationEntry('item.favoriteSearch','item','大切なものを探す','奪われたお気に入りを探し、返してほしいと訴えている。',{pose:'reach',face:'worried'}),
+  observationEntry('item.favoriteReunion','item','大切なものとの再会','奪われたお気に入りが手元に戻ってきた。',{prop:'toy',pose:'fists',face:'cry'}),
   observationEntry('waste.sheet','waste','シートでヤンパァをする','ペットシートにヤンパァをした。'),
   observationEntry('waste.miss','waste','シートを外す','ペットシートを外し、床にヤンパァをした。'),
   observationEntry('waste.protest','waste','抗議のヤンパァ','抗議するように、わざと床にヤンパァをした。',{face:'smug'}),
@@ -118,11 +129,18 @@ const canonicalObservationId=id=>id==='reaction.outdoorCold'?'behavior.outdoorCo
 const observationIds=new Set(observationCatalog.map(entry=>entry.id));
 const observationsByCategory=new Map(observationCategories.map(category=>[category.id,[]]));
 for(const entry of observationCatalog)observationsByCategory.get(entry.category).push(entry);
-const observationHighlights={song:'behavior.sing',toySleep:'item.toySleep',toiletProtest:'waste.protest',assistedToilet:'waste.assisted',toiletSuccess:'waste.sheet',toiletMiss:'waste.miss',despairMeal:'waste.despairMeal',despair:'reaction.despair',recovered:'reaction.recovered'};
+const observationHighlights={favoriteDebut:'item.favoriteDebut',favoriteReunion:'item.favoriteReunion',song:'behavior.sing',toySleep:'item.toySleep',toiletProtest:'waste.protest',assistedToilet:'waste.assisted',toiletSuccess:'waste.sheet',toiletMiss:'waste.miss',despairMeal:'waste.despairMeal',despair:'reaction.despair',recovered:'reaction.recovered'};
 
 // Independent of individual saves. Store only discoveries; never import old logs or dates.
 export function createObservationBook(storage,events=null){
   const unlocked=new Set();
+  const discoveries=new Set();
+  function restoreDiscoveries(saved){
+    refresh();
+    discoveries.clear();
+    if(saved?.revision!==revision||!Array.isArray(saved.ids))return;
+    for(const id of saved.ids)if(unlocked.has(id))discoveries.add(id);
+  }
   let revision=0;
   let lastSnapshot;
   function save(nextRevision,ids){
@@ -138,7 +156,7 @@ export function createObservationBook(storage,events=null){
       const data=JSON.parse(snapshot);
       const savedRevision=Number.isSafeInteger(data?.revision)&&data.revision>=0?data.revision:0;
       if(savedRevision<revision)return;
-      if(savedRevision>revision){unlocked.clear();revision=savedRevision;}
+      if(savedRevision>revision){unlocked.clear();discoveries.clear();revision=savedRevision;}
       const ids=Array.isArray(data)?data:data?.unlocked;
       if(Array.isArray(ids))for(const oldId of ids){const id=canonicalObservationId(oldId);if(observationIds.has(id))unlocked.add(id);}
     }catch{/* Records remain available in memory if browser storage is unavailable. */}
@@ -156,6 +174,7 @@ export function createObservationBook(storage,events=null){
     refresh();
     if(unlocked.has(id))return;
     unlocked.add(id);
+    discoveries.add(id);
     try{save(revision,[...unlocked]);}catch{}
   }
   function clear(){
@@ -165,6 +184,7 @@ export function createObservationBook(storage,events=null){
     catch{return false;}
     revision=next;
     unlocked.clear();
+    discoveries.clear();
     return true;
   }
   function observeIndividual(kind,originalKind=kind){
@@ -179,9 +199,10 @@ export function createObservationBook(storage,events=null){
   }
   function entries(category){
     return (observationsByCategory.get(category)||[])
-      .map(entry=>unlocked.has(entry.id)?{...entry,unlocked:true}:{id:entry.id,category,title:'？？？',description:'まだ確認していません。',unlocked:false});
+      .map(entry=>unlocked.has(entry.id)?{...entry,unlocked:true,isNew:discoveries.has(entry.id)}:{id:entry.id,category,title:'？？？',description:'まだ確認していません。',unlocked:false});
   }
-  return {unlock,refresh,clear,observeIndividual,entries,progress,
+  return {unlock,refresh,clear,observeIndividual,entries,progress,restoreDiscoveries,
+    saveDiscoveries:()=>({revision,ids:[...discoveries]}),
     observeBehavior:(kind,key)=>unlock(behaviorRecordIds.get(kind+':'+key)),
     observeHighlight:key=>unlock(observationHighlights[key])};
 }

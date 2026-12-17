@@ -52,6 +52,8 @@ const itemScenes={
 export function itemSceneFor(action,counts,toyHeld){
   if(action==='toy')return toyHeld?'toyTaken':'toyShown';
   if(action==='takePochette')return 'pochetteTaken';
+  if(action==='cape'&&counts.takeCape>0)return 'capeReturn';
+  if(action==='sasumata'&&counts.takeSasumata>0)return 'sasumataReturn';
   if(action==='restore')return 'futonReturn';
   if(action==='gift'&&counts.gift>0)return 'giftReturn';
   if(action==='pochette'&&counts.pochette>0)return 'pochetteReturn';

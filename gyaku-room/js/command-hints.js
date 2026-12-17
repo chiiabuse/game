@@ -16,6 +16,10 @@ function primaryCommand({assistRequested,canAssist,toilet,toiletMeal,weakened,st
   return canScold?'scold':null;
 }
 
+function suggest(buttons,id){
+  if(!buttons.includes(id))buttons.push(id);
+}
+
 export function recommendCommands(hints){
   const {dead,blocked,weakened,step,scoldScene,distanceMode,despair,emotions,night,
     blanketPresent,returnToy,returnPochette,toilet,reminderActive,toiletMeal,poisonImmobile,damage}=hints;
@@ -34,18 +38,23 @@ export function recommendCommands(hints){
   }
   const primary=primaryCommand(hints);
   if(primary)buttons.push(primary);
-  if(step==='hunger')buttons.push('feed');
+  if(step==='hunger')suggest(buttons,'feed');
   if(step==='toiletSuccess')buttons.push('pet');
   if(scoldScene==='hunger'||scoldScene==='approach')buttons.push('scold');
   if(!step&&!weakened&&!despair.active&&(distanceMode==='approach'||distanceMode==='hide'))buttons.push('pet','washBody');
-  if(needsCleaning)buttons.push('cleanToilet');
+  if(needsCleaning)suggest(buttons,'cleanToilet');
   if(despair.active){
     if(emotions.satisfaction<despairLimits.recoveryMinSatisfaction)buttons.push('snack');
-    if(emotions.fear>=despairLimits.recoveryMaxFear)buttons.push('pet','washBody');
+    if(emotions.fear>=despairLimits.recoveryMaxFear){
+      suggest(buttons,'pet');
+      buttons.push('washBody');
+    }
   }
   if(night&&!blanketPresent)buttons.push('returnBlanket');
   if(returnToy)buttons.push('gift');
   if(returnPochette)buttons.push('pochette');
-  return buttons.length<2?buttons:[...new Set(buttons)];
+  if(hints.returnSasumata)buttons.push('sasumata');
+  if(hints.returnCape)buttons.push('cape');
+  return buttons;
 }
 

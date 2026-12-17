@@ -9,10 +9,11 @@ const memoryEvents={
   slap:{key:'hand',amount:60},poke:{key:'hand',amount:30},shoo:{key:'hand',amount:25},
   ballHit:{key:'ball',amount:55},
   tease:{key:'food',amount:65},toy:{key:'kumacha',amount:55},
+  takeCape:{key:'cape',amount:65},takeSasumata:{key:'sasumata',amount:65},
   takePochette:{key:'pochette',amount:65},blanket:{key:'futon',amount:55},shift:{key:'futon',amount:25}
 };
-const memoryCare={pet:'hand',washBody:'hand',feed:'food',snack:'food',gift:'kumacha',pochette:'pochette',restore:'futon',ballPlay:'ball'};
-const memoryOrigins={slap:'頬を叩かれた',poke:'小突かれた',shoo:'手で追い払われた',tease:'餌を見せて隠された',toy:'クマのぬいぐるみを隠された',takePochette:'ポシェットを奪われた',blanket:'布団を取り上げられた',shift:'布団をずらされた',ballHit:'ボールをぶつけられた'};
+const memoryCare={pet:'hand',washBody:'hand',feed:'food',snack:'food',gift:'kumacha',cape:'cape',sasumata:'sasumata',pochette:'pochette',restore:'futon',ballPlay:'ball'};
+const memoryOrigins={takeCape:'マントを奪われた',takeSasumata:'さすまたを奪われた',slap:'頬を叩かれた',poke:'小突かれた',shoo:'手で追い払われた',tease:'餌を見せて隠された',toy:'クマのぬいぐるみを隠された',takePochette:'ポシェットを奪われた',blanket:'布団を取り上げられた',shift:'布団をずらされた',ballHit:'ボールをぶつけられた'};
 const memoryCues={
   ball:{
     pose:'sit',
@@ -59,6 +60,24 @@ const memoryCues={
     lines:['ポシェ……マタ、トル……？','ポシェ、トンナ……！'],
     evilLines:['ポシェ、チャルノ！ トンナ！','マタ、トル！ チャル、オボエテル！'],
     later:['ポシェ……ココ……チャルノ……','ポシェ、トンナ……メッ！']
+  },
+  cape:{
+    pose:'fists',
+    first:'戻ってきたマントを気にしながら、こちらを見ている。',
+    second:'マントを着けたまま、また取られないかこちらをうかがっている。',
+    afterglow:'マントの裾を振り返り、こちらの様子を見ている。',
+    lines:['マント……マタ、トル……？','マント……ツケテテ、イイ？'],
+    evilLines:['チャルノ、マント！ モウ、トンナ！','マント！ コンドハ、ズット、チャルノ！'],
+    later:['マント……モウ、トラナ……？','マント、ズット、ツケタイ……']
+  },
+  sasumata:{
+    pose:'fists',
+    first:'戻ってきたさすまたとこちらを交互に見ている。',
+    second:'さすまたを抱え、また取られないか警戒している。',
+    afterglow:'そばに置いたさすまたを気にしながら、こちらを見ている。',
+    lines:['サス……マタ、トル……？','サス、モッテテ、イイ……？'],
+    evilLines:['サス、チャルノ！ モウ、トンナ！','チャルノ、サス！ トル、メッ！'],
+    later:['サス……モウ、トラナ……？','サス……コレ、チャルノ……']
   },
   futon:{
     pose:'fists',
@@ -109,12 +128,12 @@ export function softenEventMemory(memory,action){
   const key=memoryCare[action];
   if(key)memory[key].strength=Math.max(0,memory[key].strength-(key==='hand'?14:18));
 }
-export function fadeEventMemory(memory,seconds,calm){
+export function fadeEventMemory(memory,seconds,calm,favorite=null){
   if(!calm||!Number.isFinite(seconds)||seconds<=0)return;
   const decay=seconds*eventMemoryLimits.calmDecayPerSecond;
   for(const key of memoryKeys){
     const entry=memory[key];
-    if(entry?.strength>0)entry.strength=Math.max(0,entry.strength-decay);
+    if(entry?.strength>0)entry.strength=Math.max(0,entry.strength-decay*(key===favorite?.5:1));
   }
 }
 export function recallEvent(memory,action,kind,baby,individual=null,itemScene=null){
@@ -123,7 +142,7 @@ export function recallEvent(memory,action,kind,baby,individual=null,itemScene=nu
   // A hidden-food memory uses different wording when the offered item is a cream puff.
   const cue=action==='washBody'?washingHandMemory:action==='snack'?snackCue:memoryCues[key];
   const firstToyGift=key==='kumacha'&&itemScene!=='giftReturn';
-  const brazen=kind==='evil'||isBrazenRed(kind,individual)||isBrazenBuna(kind,individual);
+  const brazen=kind==='evil'||(kind==='white'&&key==='cape')||isBrazenRed(kind,individual)||isBrazenBuna(kind,individual);
   const lines=brazen?cue.evilLines:baby&&cue.babyLines?cue.babyLines:cue.lines;
   const reply=firstToyGift?firstToyGiftMemory:{first:cue.first,lines,later:cue.later};
   const voice=line=>baby?babyVoice(line):line;

@@ -22,6 +22,12 @@
 <nav id="observation-categories" class="observation-categories" aria-label="記録のカテゴリ"></nav>
 <p id="observation-message" class="observation-message" role="status">カテゴリを選択してください。</p>
 <section id="observation-content" hidden>
+<div class="observation-filters" role="group" aria-label="確認状況で絞り込み">
+<button type="button" id="observation-all" aria-pressed="true">すべて</button>
+<button type="button" id="observation-unknown" aria-pressed="false">未確認のみ</button>
+<button type="button" id="observation-known" aria-pressed="false">確認済みのみ</button>
+</div>
+<p id="observation-empty" role="status" hidden></p>
 <div id="observation-grid" class="observation-grid"></div>
 <section id="observation-detail" class="observation-detail" aria-live="polite" aria-labelledby="observation-detail-number observation-detail-title" hidden>
 <div class="observation-detail-heading"><h3><span id="observation-detail-number"></span> <span id="observation-detail-title"></span></h3><button id="observation-hint" type="button" aria-controls="observation-description" aria-expanded="false" hidden>ヒントを見る</button></div><p id="observation-description"></p>
@@ -41,13 +47,13 @@
 <header id="game-header" hidden>
 <h1 class="brand">ちい虐ルーム</h1>
 <div class="elapsed">
-<small>飼育・操作時間</small><span id="timer">00:00</span>
+<small>飼育・操作時間</small><span id="timer">00:00.0</span>
 </div>
 </header>
 <main id="game-main" hidden>
 <div class="layout">
 <section id="play-panel" data-command-tab="harm" class="room-panel" aria-label="白豚を閉じ込めた部屋">
-<div class="mobile-bar"><strong id="mobile-profile">悪辣個体</strong><span id="compact-timer">00:00</span><button id="open-details" aria-controls="secondary-panel" aria-expanded="false">詳細・記録</button></div>
+<div class="mobile-bar"><strong id="mobile-profile">悪辣個体</strong><span id="compact-timer">00:00.0</span><button id="open-details" aria-controls="secondary-panel" aria-expanded="false">詳細・記録</button></div>
 <div class="frame-slot">
 <div class="frame">
 <div class="scene-surface">
@@ -72,6 +78,7 @@
 <span>満足度 <strong id="balance-satisfaction">—</strong></span>
 <span>恐怖 <strong id="balance-fear">—</strong></span>
 <span>便意 <strong id="balance-toilet-urge">—</strong></span>
+<span id="balance-jiku-row" hidden>ジク欲 <strong id="balance-jiku">—</strong></span>
 </div>
 <div id="balance-despair"></div>
 <div id="balance-despair-compact"></div>
@@ -90,46 +97,41 @@
 ☾ 夜にする
 </button>
 </div>
-<nav class="command-tabs" aria-label="コマンドの種類" role="tablist"><button id="tab-harm" role="tab" aria-controls="harm-panel" aria-selected="true">虐メニュー</button><button id="tab-care" role="tab" aria-controls="care-panel" aria-selected="false" tabindex="-1">ご機嫌取り</button></nav>
+<nav class="command-tabs" aria-label="コマンドの種類" role="tablist"><button id="tab-harm" role="tab" aria-controls="harm-panel" aria-selected="true">直接虐</button><button id="tab-indirect" role="tab" aria-controls="indirect-panel" aria-selected="false" tabindex="-1">間接虐</button><button id="tab-care" role="tab" aria-controls="care-panel" aria-selected="false" tabindex="-1">ご機嫌取り</button></nav>
 <div class="command-status" id="interact-status" aria-live="polite">操作を選んでください</div>
 <div class="command-panels">
 <section id="harm-panel" class="interact harm">
-<div class="interact-title">
-虐メニュー
-</div>
-<div class="command-groups desktop-commands">
-<div class="interact-buttons harm-strikes" role="group" aria-label="身体に当てる・食べ物など">
+<div class="command-grid">
 <button id="poke">小突く</button>
 <button id="slap">ビンタする</button>
 <button id="ballHit" disabled>ボールをぶつける</button>
 <button id="kick">蹴り飛ばす</button>
 <button id="disciplineFeed">しつけ用フード<wbr>を与える</button>
 <button id="poisonFeed">ちいコロリを与える</button>
+<button id="leaveOutside">屋外に放置する</button>
+<button id="pluck" type="button">毟り取る</button>
 <button id="roughToilet" type="button" hidden disabled>ポンヨチ(虐)</button>
+<button id="roughJiku" type="button" hidden disabled>チンヨチ(虐)</button>
 </div>
-<div class="interact-buttons harm-other" role="group" aria-label="その他の虐操作">
+</section>
+<section id="indirect-panel" class="interact harm">
+<div class="command-grid">
 <button id="scold">叱る</button>
 <button id="shoo">手で追払う</button>
 <button id="clap">手を叩いて驚かす</button>
-<button id="tease">餌を見せて隠す</button>
 <button id="ignore">呼んで無視する</button>
+<button id="tease">餌を見せて隠す</button>
 <button id="toy">ぬいぐるみを見せて隠す</button>
 <button id="takePochette">ポシェットを奪う</button>
 <button id="takeSasumata">さすまたを奪う</button>
 <button id="takeCape">マントを奪う</button>
-<button id="leaveOutside">屋外に放置する</button>
 <button id="shift">布団をずらす</button>
 <button id="blanket">布団を取上げる</button>
+<button id="takeBox">段ボールを奪う</button>
 </div>
-</div>
-<div class="mobile-command-grid" id="mobile-harm-commands" hidden></div>
 </section>
 <section id="care-panel" class="interact care">
-<div class="interact-title">
-ご機嫌を取る
-</div>
-<div class="command-groups desktop-commands">
-<div class="interact-buttons" role="group" aria-label="お世話・持ち物">
+<div class="command-grid" id="care-commands">
 <button id="feed">餌をあげる</button>
 <button id="snack">おやつをあげる</button>
 <button id="treat">手当をする</button>
@@ -142,13 +144,11 @@
 <button id="cape">マントを渡す</button>
 <button id="bringInside">部屋に入れる</button>
 <button id="returnBlanket">布団を返す</button>
-</div>
-<div class="interact-buttons" role="group" aria-label="トイレのお世話">
-<button id="assistToilet" type="button" hidden disabled>ポンヨチする</button>
+<button id="returnBox">段ボールを戻す</button>
 <button id="cleanToilet" type="button" disabled>ヤンパァを片付ける</button>
+<button id="assistToilet" type="button" hidden disabled>ポンヨチする</button>
+<button id="assistJiku" type="button" hidden disabled>チンヨチする</button>
 </div>
-</div>
-<div class="mobile-command-grid" id="mobile-care-commands" hidden></div>
 </section>
 </div>
 </section>
@@ -167,6 +167,8 @@
 </div>
 </div>
 <dl class="subject-facts">
+<div id="profile-sex-row" hidden><dt>性別</dt><dd id="profile-sex"></dd></div>
+<div id="jiku-loss" hidden><dt>ジク欲</dt><dd>機能喪失</dd></div>
 <div>
 <dt>気質</dt><dd id="profile-temperament">悪辣個体</dd>
 </div>
@@ -272,6 +274,7 @@ SELECT GOMIKUZU
 <form id="custom-pickup-form">
 <div class="custom-pickup-fields">
 <label>種類 <select id="custom-pickup-type"></select></label>
+<label id="custom-pickup-sex-row">性別 <select id="custom-pickup-sex"></select><span id="custom-pickup-sex-fixed" class="custom-pickup-fixed" hidden></span></label>
 <label>気質 <select id="custom-pickup-temperament"></select><span id="custom-pickup-temperament-fixed" class="custom-pickup-fixed" hidden></span></label>
 <label>体長 <select id="custom-pickup-length"></select><span id="custom-pickup-length-fixed" class="custom-pickup-fixed" hidden></span></label>
 <fieldset class="custom-personality" aria-label="性格"><div class="custom-personality-fields">
@@ -292,6 +295,12 @@ SELECT GOMIKUZU
 <option value="moderate">ほどほど（10段階中5）</option>
 <option value="max">最大（10段階中10）</option>
 </select></label>
+<label id="custom-pickup-jiku-row">ジク欲 <select id="custom-pickup-jiku" hidden disabled>
+<option value="">お任せ</option>
+<option value="0">なし（10段階中0）</option>
+<option value="5">ほどほど（10段階中5）</option>
+<option value="10">最大（10段階中10）</option>
+</select><span id="custom-pickup-jiku-fixed" class="custom-pickup-fixed">ー</span></label>
 </div>
 <p>お任せの項目は、確認時に決まります。</p>
 <div class="custom-pickup-actions">
@@ -307,6 +316,7 @@ SELECT GOMIKUZU
 <div><strong id="pickup-name"></strong><small id="pickup-sub"></small></div>
 </div>
 <dl class="pickup-facts">
+<div id="pickup-sex-row" hidden><dt>性別</dt><dd id="pickup-sex"></dd></div>
 <div><dt>気質</dt><dd id="pickup-temperament"></dd></div>
 <div><dt>性格</dt><dd id="pickup-personality" class="personality"></dd></div>
 <div><dt>捕獲場所</dt><dd id="pickup-place"></dd></div>
@@ -318,6 +328,25 @@ SELECT GOMIKUZU
 <button type="button" class="choose reset" id="pickup-back">選び直す</button>
 <button type="button" class="choose" id="pickup-confirm">この個体にする</button>
 </div>
+</div>
+</div>
+</div>
+<div class="veil pluck-veil" id="pluck-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="pluck-title" aria-describedby="pluck-help">
+<div class="picker pluck-picker">
+<div class="pluck-heading">
+<h2 id="pluck-title">どこを毟り取る？</h2>
+<button id="pluck-close" type="button" aria-label="閉じる">×</button>
+</div>
+<p id="pluck-help">左右は個体から見た向き</p>
+<div class="pluck-options">
+<button id="pluck-leftEar" type="button">右耳<span id="pluck-leftEar-missing" hidden>欠損</span></button>
+<button id="pluck-rightEar" type="button">左耳<span id="pluck-rightEar-missing" hidden>欠損</span></button>
+<button id="pluck-leftArm" type="button">右腕<span id="pluck-leftArm-missing" hidden>欠損</span></button>
+<button id="pluck-rightArm" type="button">左腕<span id="pluck-rightArm-missing" hidden>欠損</span></button>
+<button id="pluck-leftLeg" type="button">右脚<span id="pluck-leftLeg-missing" hidden>欠損</span></button>
+<button id="pluck-rightLeg" type="button">左脚<span id="pluck-rightLeg-missing" hidden>欠損</span></button>
+<button id="pluck-tail" type="button">尻尾<span id="pluck-tail-missing" hidden>欠損</span></button>
+<button id="pluck-random" type="button">おまかせ</button>
 </div>
 </div>
 </div>
@@ -363,6 +392,8 @@ SELECT GOMIKUZU
 <div><strong id="end-profile-title"></strong><small id="end-profile-sub"></small></div>
 </div>
 <dl class="subject-facts">
+<div id="end-profile-sex-row" hidden><dt>性別</dt><dd id="end-profile-sex"></dd></div>
+<div id="end-jiku-loss" hidden><dt>ジク欲</dt><dd>機能喪失</dd></div>
 <div><dt>気質</dt><dd id="end-profile-temperament"></dd></div>
 <div><dt>性格</dt><dd id="end-profile-personality" class="personality"></dd></div>
 <div><dt>捕獲場所</dt><dd id="end-capture-place"></dd></div>

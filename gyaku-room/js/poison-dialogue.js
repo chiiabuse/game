@@ -15,6 +15,8 @@ export const finalPoisonLines=[
 
 export const immobileCommandResponses={
   cape:{text:'伏せた体にマントを着けたが、苦しそうなまま動けない。'},
+  takeBox:{text:'伏せたまま動けず、段ボールを取り上げられた。'},
+  returnBox:{text:'段ボールが戻っても、伏せたまま動けない。'},
   takeCape:{text:'マントを取り上げられたが、伏せたまま動けない。'},
   feed:{text:'餌皿を出したが、伏せたまま口をつけられない。',lines:['タパスタ……タベラレナ……','タベタイ……クチ、ウゴカナ……','……タパスタ……ムリ……']},
   snack:{text:'おやつを出したが、伏せたまま口をつけられない。',lines:['アマアマ……タベラレナ……','アマアマ……タベタイノニ……','……ヒトクチモ、ムリ……']},

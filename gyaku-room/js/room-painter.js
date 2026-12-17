@@ -33,7 +33,7 @@ function drawShelter(){
   path([[557, 340], [629, 385], [593, 388], [521, 343]], '#dbc39c', '#aa9573');
   path([[629, 385], [772, 366], [796, 376], [653, 395]], '#dac098', '#aa9573');
 }
-function drawBackground(night){
+function drawBackground(night,boxPresent){
   let g=ctx.createLinearGradient(0, 0, 0, 620);
   g.addColorStop(0, night?'#8f9c9f':'#e9e6d8');
   g.addColorStop(1, night?'#b0ada2':'#f4f0df');
@@ -95,7 +95,7 @@ function drawBackground(night){
     ellipse(i%2?12:-12, 0, 17, 7, '#8fa381');
     ctx.restore()
   }
-  drawShelter();
+  if(boxPresent)drawShelter();
 }
   return {drawShelter,drawBackground};
 }
@@ -103,13 +103,13 @@ function drawBackground(night){
 // Cache only fixed scenery. The padding keeps the floor lines beyond the room edges.
 function createBackgroundLayer(ctx,createCanvas){
   let layer=null;
-  return function drawCachedBackground(night){
+  return function drawCachedBackground(night,boxPresent){
     const transform=ctx.getTransform?.();
     if(!transform||transform.b!==0||transform.c!==0||transform.a!==transform.d||transform.a<=0)return false;
     const {a:scale,e:x,f:y}=transform;
     const left=Math.floor(x-192*scale), top=Math.floor(y);
     const offsetX=x-left, offsetY=y-top;
-    if(!layer||layer.night!==night||layer.scale!==scale||layer.offsetX!==offsetX||layer.offsetY!==offsetY){
+    if(!layer||layer.boxPresent!==boxPresent||layer.night!==night||layer.scale!==scale||layer.offsetX!==offsetX||layer.offsetY!==offsetY){
       const width=Math.ceil(offsetX+(900+192)*scale), height=Math.ceil(offsetY+622*scale);
       if(width*height>4_000_000)return false;
       const canvas=layer?.canvas||createCanvas();
@@ -119,8 +119,8 @@ function createBackgroundLayer(ctx,createCanvas){
       const background=canvas.getContext('2d');
       if(!background)return false;
       background.setTransform(scale,0,0,scale,offsetX,offsetY);
-      createRoomScenery(background,createCanvasPainter(background)).drawBackground(night);
-      layer={canvas,night,scale,offsetX,offsetY};
+      createRoomScenery(background,createCanvasPainter(background)).drawBackground(night,boxPresent);
+      layer={canvas,boxPresent,night,scale,offsetX,offsetY};
     }
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
@@ -199,8 +199,8 @@ function drawToiletArea(night,toiletMarks,toiletScale,hiddenToiletMark){
   }
 }
 
-function drawRoom({night,waterInFront=false,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,foodType,toiletScale=1}){
-  if(!drawCachedBackground?.(night))drawBackground(night);
+function drawRoom({night,boxPresent=true,waterInFront=false,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,foodServed=false,foodType,toiletScale=1}){
+  if(!drawCachedBackground?.(night,boxPresent))drawBackground(night,boxPresent);
   // Cloud-shaped bedding; keep the existing ownership and bed movement.
   if(blanketPresent)drawCloudBed(futonCenter.x+bedOffset,futonCenter.y);
   // water dish and floor crumbs

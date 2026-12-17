@@ -52,6 +52,11 @@ export function resolvePose({kind:k,key,emotions,reaction,lastReply,despairActiv
     }
     if(reaction.bracesForClap)return 'crouch';
     if(a==='ballPlay')return reaction.ballPlay?.pose||'sit';
+    if(a==='pluck'){
+      const {grip,contact}=attackTiming.pluck;
+      if(reaction.age<grip)return 'stand';
+      return reaction.age>=contact&&reaction.age<contact+.48?'open':'crouch';
+    }
     if(a==='ballHit')return reaction.age<attackTiming.ballHit.contact?'fists':reaction.age<attackTiming.ballHit.motionEnd?'open':'crouch';
     if(phase===0&&reaction.memory)return reaction.memory.pose;
     if(a==='kick')return reaction.age<attackTiming.kick.motionEnd?'open':'crouch';

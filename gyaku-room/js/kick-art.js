@@ -62,6 +62,73 @@ function drawSockedFoot(ctx,x,y,rotation){
   ctx.restore();
 }
 
+// A downward step in the foreground, independent of the kick's flight path.
+export function drawDownStep(ctx,x,y,w,age,contact,launch){
+  if(age>=launch+.3)return;
+  const drop=Math.max(0,Math.min(1,(age-contact+.16)/.16));
+  const lift=Math.max(0,(age-launch)/.3);
+  const height=1-drop*drop+lift*lift;
+  ctx.save();
+  ctx.translate(x-w*(.22+.24*height),y-w*.42*height);
+  ctx.scale(w/136,w/136);
+  ctx.globalAlpha*=Math.min(1,age*10,(launch+.3-age)*10);
+  ctx.rotate(.16*height);
+  // Keep the heel under the ankle and the ball of the foot near the contact point.
+  ctx.beginPath();
+  ctx.moveTo(-17,-18);
+  ctx.lineTo(8,-19);
+  ctx.bezierCurveTo(9,-8,14,-4,22,-1);
+  ctx.bezierCurveTo(32,3,41,2,49,5);
+  ctx.bezierCurveTo(57,8,60,12,58,16);
+  ctx.bezierCurveTo(55,21,42,20,33,19);
+  ctx.bezierCurveTo(21,17,12,17,4,19);
+  ctx.bezierCurveTo(-11,23,-21,18,-22,9);
+  ctx.bezierCurveTo(-23,1,-19,-7,-17,-18);
+  ctx.closePath();
+  ctx.fillStyle=sock.fill;
+  ctx.fill();
+  ctx.strokeStyle=sock.outline;
+  ctx.lineWidth=2.5;
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-14,13);
+  ctx.bezierCurveTo(-2,19,9,13,22,14);
+  ctx.quadraticCurveTo(39,18,52,15);
+  ctx.strokeStyle=sock.shade;
+  ctx.lineWidth=2;
+  ctx.stroke();
+
+  // Draw the trouser leg and cuff over the sock so the ankle reads as one joint.
+  ctx.beginPath();
+  ctx.moveTo(-114,-146);
+  ctx.bezierCurveTo(-91,-137,-53,-119,-30,-103);
+  ctx.bezierCurveTo(-13,-92,-10,-78,-7,-62);
+  ctx.quadraticCurveTo(-2,-32,10,-16);
+  ctx.quadraticCurveTo(-2,-10,-20,-12);
+  ctx.bezierCurveTo(-28,-34,-33,-58,-42,-77);
+  ctx.bezierCurveTo(-63,-91,-92,-104,-124,-115);
+  ctx.closePath();
+  const fabric=ctx.createLinearGradient(-118,-135,-51,-91);
+  fabric.addColorStop(0,'#526d8e00');
+  fabric.addColorStop(1,denim.fill);
+  ctx.fillStyle=fabric;
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(-72,-124);
+  ctx.bezierCurveTo(-24,-103,-12,-86,-7,-62);
+  ctx.quadraticCurveTo(-2,-32,10,-16);
+  ctx.quadraticCurveTo(-2,-10,-20,-12);
+  ctx.bezierCurveTo(-28,-34,-33,-58,-42,-77);
+  ctx.quadraticCurveTo(-59,-88,-83,-98);
+  const edge=ctx.createLinearGradient(-75,-115,-34,-82);
+  edge.addColorStop(0,'#34425300');
+  edge.addColorStop(1,denim.outline);
+  ctx.strokeStyle=edge;
+  ctx.lineWidth=2.5;
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawKickStrike(ctx,line,reaction,w,h){
   const frame=kickStrikeFrame(reaction.age);
   if(!frame)return;

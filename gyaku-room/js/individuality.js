@@ -1,13 +1,13 @@
 import { emotionDefaults } from './emotion-config.js';
 import { fearVoiceLines } from './temperament-dialogue.js';
 import { babyVoice } from './speech-text.js';
-import { readTemperament, temperamentRulesFor, temperamentLabelFor, hasRandomTemperament, drawTemperament, pickupTemperaments } from './temperament.js';
+import { readTemperament, temperamentRulesFor, hasRandomTemperament, drawTemperament, pickupTemperaments } from './temperament.js';
 import { chooseWeighted } from './random-choice.js';
 
 export const pickupTypes = [
   {type:'adult',art:'evil',name:'白鼠種（成体）',sub:'成体',description:'一般的な白い成体。気質は個体ごとに異なる。'},
   {type:'red',art:'red',name:'赤ベビ',sub:'幼体 / 通常個体',description:'生後間もない薄赤い幼体。気質は個体ごとに異なる。'},
-  {type:'white',art:'white',name:'白ベビ',sub:'幼体 / エリートベビ',description:'生後間もない白い幼体。巻き毛が目印。気質は'+temperamentLabelFor('white')+'。'},
+  {type:'white',art:'white',name:'白ベビ',sub:'幼体 / エリートベビ',description:'生後間もない白い幼体。巻き毛が目印。気質は悪辣。'},
   {type:'buna',art:'buna',name:'白ブナ（成体）',sub:'成体 / ブナ',description:'手足・耳・尻尾なし。腹這いで移動。気質は個体ごとに異なる。'}
 ];
 export const capturePlaces=['路地裏の隅','公園の草陰','空き地の植え込み','駐輪場の裏','住宅街の物陰','商店街の裏路地'];
@@ -61,6 +61,12 @@ export function traitLevel(individual,key){
 export function traitFactor(individual,key,spread=1){
   return 1+(traitValue(individual,key)-.5)*spread;
 }
+export function hasAdultSex(kind){
+  return ['adult','normal','evil','buna'].includes(kind);
+}
+export function drawSex(random){
+  return random()<.5?'male':'female';
+}
 export function readIndividual(saved,kind){
   const id=typeof saved?.id==='string'&&/^[a-z0-9-]{1,80}$/i.test(saved.id)?saved.id:'legacy-'+kind;
   const {min,max}=pickupLengthRange(kind);
@@ -70,6 +76,7 @@ export function readIndividual(saved,kind){
   const fallback=lengthValid&&placeValid?null:legacyDetails(id,kind);
   return {
     id,
+    sex:hasAdultSex(kind)?(saved?.sex==='female'?'female':'male'):'unknown',
     ...(hasRandomTemperament(kind)?{temperament:readTemperament(saved)}:{}),
     traits:Object.fromEntries(Object.keys(traitNames).map(key=>[key,traitValue(saved,key)])),
     capturePlace:placeValid?saved.capturePlace:fallback.capturePlace,
@@ -92,6 +99,7 @@ export function createIndividual(type,random=Math.random,now=Date.now,custom={})
   const bands=pickupLengthBands(type);
   const lengthBand=bands.length?(bands.find(({key})=>key===custom.lengthBand)??chooseWeighted(bands,random)):undefined;
   Object.assign(individual,generatedDetails(placeDraw,random(),lengthBand));
+  individual.sex=hasAdultSex(kind)?(['male','female'].includes(custom.sex)?custom.sex:drawSex(random)):'unknown';
   return {kind,individual};
 }
 export function individualProfile(base,kind,individual){

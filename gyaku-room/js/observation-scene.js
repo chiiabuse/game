@@ -1,8 +1,10 @@
+import { femaleMoments } from './item-attachment.js';
 import { drawWaterDish, waterDish, drawPetSheet, drawToiletMark } from './room-painter.js';
 import { bunaToiletPosition, loweredHeadPosition, drinkingPosition } from './character-painter.js';
 import { ballFloorY } from './ball-play.js';
 
 // Fixed reference scenes only: these snapshots never run simulation or unlock records.
+const referenceMoments=femaleMoments({kind:'normal',missingLimbs:0,toyPresent:true,pochettePresent:true},true,false);
 const referenceDish={x:144,y:193};
 const scenes={
   'behavior.drinkWater':'water',
@@ -11,11 +13,18 @@ const scenes={
   'waste.assisted':'assisted','waste.rough':'rough',
   'waste.hungerMeal':'meal','waste.despairMeal':'meal'
 };
-const heldItemScenes={'item.babyHeroPlay':'babyHeroFinish','item.heroPlay':'heroPlayFinish','item.sasumataPride':'sasumataPride','item.sasumataPlay':'sasumataPlay','item.cuddle':'cuddle','item.toyTalk':'toyTalk','item.toyPride':'toyPride','item.pochettePride':'pochettePride'};
+const heldItemScenes={'item.favoriteDebut':'cuddle','item.favoriteReunion':'cuddle','item.babyHeroPlay':'babyHeroFinish','item.heroPlay':'heroPlayFinish','item.sasumataPride':'sasumataPride','item.sasumataPlay':'sasumataPlay','item.cuddle':'cuddle','item.toyTalk':'toyTalk','item.toyPride':'toyPride','item.pochettePride':'pochettePride'};
 export function createObservationScene(ctx,painter,entry){
-  const type=scenes[entry.id],held=heldItemScenes[entry.id];
+  const type=scenes[entry.id],held=entry.femaleMoment||heldItemScenes[entry.id];
   if(!type&&!held)return null;
   const character=held?{afterglow:{step:{type:held},age:held==='sasumataPlay'?1.5:1.4}}:{x:130,y:200,spriteScale:.8};
+  if(entry.femaleMoment){
+    character.sex='female';
+    const step=referenceMoments.find(step=>step.type===held);
+    character.afterglow.step=step;
+    character.pose=step.pose;
+    character.face=step.face;
+  }
   if(entry.id==='item.heroPlay')character.capePresent=true;
   let mark=null,sheet=null;
   if(['sheet','assisted','rough'].includes(type)){

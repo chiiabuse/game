@@ -5,13 +5,13 @@ import { temperamentKeyFor } from './temperament.js';
 import { babyHeroPreparation, heroPlayPreparation } from './hero-play.js';
 import { capePrideStep } from './cape.js';
 import { sasumataPlayPreparation } from './sasumata.js';
-import { itemMomentSteps } from './item-attachment.js';
+import { itemMomentSteps, femaleMoments } from './item-attachment.js';
 import { strongFearReply, fearVoiceLines } from './temperament-dialogue.js';
 
 import { isFingerSucking } from './profile-data.js';
 
 const fingerSuckingWeight=3;
-const itemMomentAttachmentKeys={toyTalkPrepare:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',heroPlayPrepare:'sasumata',capePride:'cape',babyHeroPrepare:'cape'};
+const itemMomentAttachmentKeys={toyRock:'kumacha',toyNuzzle:'kumacha',dressUp:'pochette',toyTalkPrepare:'kumacha',toyPride:'kumacha',pochettePride:'pochette',sasumataPride:'sasumata',sasumataPlayPrepare:'sasumata',heroPlayPrepare:'sasumata',capePride:'cape',babyHeroPrepare:'cape'};
 const nightBehaviorRules={sleepProbability:.85,floorProbability:.45,nextActionDelay:1.5};
 const distanceBehaviorKeys={hide:['guard','look'],protest:['look','walk'],approach:['look','walk','stretch']};
 
@@ -22,6 +22,7 @@ export function idleDistanceBehavior({emotions,baby,individual,night}){
 }
 
 export function distanceNarration(behavior,kind,individual,fear){
+  if(behavior.corner)return behavior;
   if(behavior.mode==='hide'||behavior.mode==='protest'){
     const reply=strongFearReply(kind,individual,fear);
     if(reply){
@@ -31,36 +32,56 @@ export function distanceNarration(behavior,kind,individual,fear){
   }
   return behavior.mode==='hide'?{...behavior,lines:fearVoiceLines('hide',kind,individual,behavior.lines)}:behavior;
 }
-export function idleItemPlan({kind,baby,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,missingLimbs=0,night,individual,itemAttachment,emotions,poisoned=false}){
+export function idleItemPlan({kind,baby,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,missingLimbs=0,night,individual,itemAttachment,emotions,poisoned=false,allowFemaleMoments=false}){
   if(night)return {probability:0,candidates:[]};
   const holding=hasUsableArm(kind,missingLimbs);
   const armedAdult=sasumataPresent&&holding&&!baby&&['evil','normal'].includes(kind);
   const modest=temperamentKeyFor(kind,individual)==='modest';
-  const steps=itemMomentSteps({baby,kind,toyPresent,pochettePresent,armedAdult,holding,modest});
-  if(capePresent)steps.push(capePrideStep(kind,individual));
+  const afraid=emotions?.fear>=35;
+  const steps=afraid?[]:itemMomentSteps({baby,kind,toyPresent,pochettePresent,armedAdult,holding,modest});
+  if(!afraid&&capePresent)steps.push(capePrideStep(kind,individual));
   const canPlay=holding&&!poisoned&&emotions?.satisfaction>=60&&emotions.fear<35&&emotions.hate<45;
-  if(canPlay){
+  if(canPlay&&(baby||individual?.sex!=='female')){
     if(armedAdult)steps.push(sasumataPlayPreparation());
     if(capePresent&&!(missingLimbs&(limbs.leftLeg|limbs.rightLeg))){
       if(armedAdult)steps.push(heroPlayPreparation(modest));
       else if(kind==='red'||kind==='white')steps.push(babyHeroPreparation());
     }
   }
+  if(allowFemaleMoments&&!baby&&individual?.sex==='female'&&!poisoned){
+    steps.push(...femaleMoments({kind,missingLimbs,toyPresent,pochettePresent},modest,afraid));
+  }
   // Count held objects, not the number of authored behaviors for each object.
   const groupSizes=new Map();
   for(const step of steps){
     const key=itemMomentAttachmentKeys[step.type];
-    groupSizes.set(key,(groupSizes.get(key)??0)+1);
+    if(key)groupSizes.set(key,(groupSizes.get(key)??0)+1);
   }
   const daytimeProbability=Math.min(.9,.5+.2*Math.max(0,groupSizes.size-1));
-  return {
-    probability:Math.min(.9,daytimeProbability*traitFactor(individual,'attachment',.6)),
-    candidates:steps.map(step=>{
-      const key=itemMomentAttachmentKeys[step.type];
-      const attachmentBonus=Math.min(1,Math.max(0,itemAttachment[key]??0)/600);
-      return {step,weight:(1+attachmentBonus)/groupSizes.get(key)};
-    })
-  };
+  // Preserve the per-item split. Scale the chance as well so a lone option is affected.
+  const sex=baby?null:individual?.sex;
+  let baseTotal=0,total=0;
+  const candidates=steps.map(step=>{
+    const key=itemMomentAttachmentKeys[step.type];
+    // Grooming is independent of inventory and does not add an attachment group.
+    if(step.type==='groom')return {step,weight:.25};
+    const attachmentBonus=Math.min(1,Math.max(0,itemAttachment[key]??0)/600);
+    const base=(1+attachmentBonus)/groupSizes.get(key);
+    const favoriteKey=step.type==='heroPlayPrepare'?'cape':key;
+    const favorite=itemAttachment.announced&&itemAttachment.favorite===favoriteKey;
+    const weight=base*itemActionFactor(step.type,sex)*(favorite?1.5:1);
+    baseTotal+=base;
+    total+=weight;
+    return {step,weight,favoriteItem:favorite?favoriteKey:null};
+  });
+  const chance=daytimeProbability*traitFactor(individual,'attachment',.6);
+  const probability=baseTotal?Math.min(.9,chance*(total/baseTotal)):candidates.length ? .125:0;
+  return {probability,candidates};
+}
+function itemActionFactor(type,sex){
+  if(type==='toyTalkPrepare')return sex==='female'?1.5:sex==='male'?.8:1;
+  if(type==='pochettePride'&&sex==='female')return 1.3;
+  return 1;
 }
 export function nightSleepTransition({night,blanketPresent,reaction,afterglow,despairActive,distanceMode,key,stateTime,duration}){
   const ready=night&&blanketPresent&&!reaction&&!afterglow&&!despairActive&&distanceMode==='neutral'&&key!=='sleep';

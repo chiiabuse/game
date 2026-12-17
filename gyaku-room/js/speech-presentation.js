@@ -1,5 +1,5 @@
 import { spokenText } from './speech-text.js';
-import { dialogueTone, dialogueFace, personalizeDialogue, isRedCrying } from './dialogue-policy.js';
+import { femaleWording, dialogueTone, dialogueFace, personalizeDialogue, isRedCrying } from './dialogue-policy.js';
 import { careIds } from './action-data.js';
 import { bunaUtterance } from './buna-species.js';
 
@@ -59,5 +59,5 @@ export function resolveSpeechPresentation({reply,kind,individual,emotions,presen
   const utterance=presentation.literal?text:kind==='buna'
     ? bunaUtterance({tone,face,previous:previousBunaUtterance,action:reaction?.action},random)
     : personalizeDialogue(text,kind,tone,individual);
-  return {face,redCry,utterance};
+  return {face,redCry,utterance:femaleWording(utterance,kind,individual)};
 }

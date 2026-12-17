@@ -1,3 +1,4 @@
+import { jikuRetryAt } from './jiku-action.js';
 import { readRunHighlights } from './run-highlights.js';
 import { readBallPosition } from './ball-play.js';
 import { readVitals } from './vital-state.js';
@@ -14,6 +15,23 @@ import { readToilet } from './toilet-state.js';
 
 export const journalLogLimit=20;
 
+export function readJiku(saved,elapsed=0){
+  const initial=Number.isInteger(saved?.initial)&&saved.initial>=0&&saved.initial<=10?saved.initial:0;
+  if(saved?.lost===true)return {initial,value:0,logged:saved.logged===true,retryAt:0,lost:true};
+  const value=Number.isFinite(saved?.value)?Math.max(0,Math.min(10,saved.value)):initial;
+  return {initial,value,logged:saved?.logged===true,retryAt:jikuRetryAt(saved,elapsed)};
+}
+
+// The caller handles outdoor time separately. Only a crossing creates a log.
+export function advanceJiku(state,seconds,asleep){
+  if(state.lost||state.endsAt!=null||state.value>=10)return false;
+  const next=state.value+seconds/(asleep?40:20);
+  state.value=next>=10-1e-9?10:next;
+  if(state.value<10||state.logged)return false;
+  state.logged=true;
+  return true;
+}
+
 function readFinalScene(saved){
   if(!Number.isFinite(saved?.x)||!Number.isFinite(saved?.y))return null;
   return {...(saved.outdoors===true?{outdoors:true}:{}),x:saved.x,y:saved.y,night:saved.night===true,crumbsEaten:saved.crumbsEaten===true,pose:saved.pose==='supine'?'supine':'collapsed'};
@@ -24,17 +42,24 @@ function readNumber(value){
 }
 
 // Startup, profile switching and reset share the same save hydration.
-export function readProfileSnapshot(saved,originalKind){
+export function readProfileSnapshot(saved,originalKind,favoriteDraw){
   const vitals=readVitals(saved.vitals);
   const elapsed=Math.max(0,readNumber(saved.elapsed));
+  // Preserve the whole seconds previously shown without shifting simulation deadlines.
+  const previousTime=vitals.dead ? vitals.diedAt||elapsed : elapsed;
+  const wholeSeconds=vitals.dead ? Math.round(previousTime) : Math.floor(previousTime);
+  const clockOffset=Number.isFinite(saved.clockOffset)&&Math.abs(saved.clockOffset)<1
+    ? saved.clockOffset : wholeSeconds-previousTime;
   const individual=readIndividual(saved.individual,originalKind);
   const logs=Array.isArray(saved.logs)?saved.logs.filter(entry=>typeof entry?.text==='string'&&Number.isFinite(entry.time)&&entry.time>=0):[];
   const seen=Array.isArray(saved.seen)?saved.seen.filter(key=>typeof key==='string'):[];
   const actionCounts=saved.actionCounts;
+  const itemAttachment=readAttachment(saved.itemAttachment,originalKind,individual,favoriteDraw);
+  if(itemAttachment.announced)itemAttachment.lossStreak=readRepeatStreak(saved.itemAttachment.lossStreak,elapsed);
   return {
     ...resolveProfileForm(originalKind,vitals,individual),
     vitals,
-    elapsed,
+    elapsed,clockOffset,
     logs,
     highlights:readRunHighlights(saved.highlights,logs),
     finalScene:readFinalScene(saved.finalScene),
@@ -44,15 +69,17 @@ export function readProfileSnapshot(saved,originalKind){
     pochettePresent:!!saved.pochettePresent,
     capePresent:saved.capePresent===true,
     sasumataPresent:['evil','normal'].includes(originalKind)&&saved.sasumataPresent===true,
+    boxPresent:saved.boxPresent!==false,
     blanketPresent:saved.blanket!==false,
     bedOffset:readNumber(saved.bedOffset),
     actionCounts:actionCounts&&typeof actionCounts==='object'&&!Array.isArray(actionCounts)?actionCounts:{},
     repeatStreak:readRepeatStreak(saved.repeatStreak,elapsed),
     emotions:readEmotions(saved.emotions,originalKind),
     despair:readDespair(saved.despair),
+    jiku:individual.sex==='male'?readJiku(saved.jiku,elapsed):undefined,
     toilet:readToilet(saved.toilet,individual.id),
     outdoor:readOutdoor(saved.outdoor,elapsed),
-    itemAttachment:readAttachment(saved.itemAttachment),
+    itemAttachment,
     eventMemory:readEventMemory(saved.eventMemory)
   };
 }

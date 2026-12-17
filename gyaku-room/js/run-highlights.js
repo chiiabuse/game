@@ -1,5 +1,10 @@
+import { favoriteNames } from './item-attachment.js';
+
+export const jikuLossText='チンパァは機能喪失した。';
+
 // Order entries by priority for the result screen when choices compete.
 const highlightTypes={
+  jikuLoss:{group:'condition',text:jikuLossText},
   becameBuna:{group:'condition',text:'すべての部位を失い、ブナになった。'},
   recovered:{group:'condition',text:'絶望から立ち直った。'},
   despairMeal:{group:'condition',text:'絶望したままヤンパァを食べ、身体ダメージを受けた。'},
@@ -7,6 +12,9 @@ const highlightTypes={
   firstLoss:{group:'condition',text:'初めて体の一部を失った。'},
   nannare:{group:'reaction',text:'追い詰められ、ナンナレダンスを踊った。'},
   threaten:{group:'reaction',text:'涙をこらえながら、こちらを威嚇した。'},
+  favoriteDebut:{group:'favorite',text:name=>name+'がお気に入りになった。'},
+  favoriteLoss:{group:'favorite',text:name=>'お気に入りの'+name+'を奪われた。'},
+  favoriteReunion:{group:'favorite',text:name=>'お気に入りの'+name+'が戻ってきた。'},
   heroPlay:{group:'play',text:'マントとさすまたを持ち、ヒーローになりきって巡回を始めた。'},
   babyHeroPlay:{group:'play',text:'マントを翻し、ヒーローごっこを始めた。'},
   sasumataPlay:{group:'play',text:'「ヤーッ！」と声を上げ、さすまたで遊んだ。'},
@@ -41,6 +49,10 @@ export function readRunHighlights(saved,logs){
     return Object.fromEntries(Object.keys(highlightTypes).flatMap(key=>{
       const entry=saved[key];
       if(!Number.isFinite(entry?.time)||entry.time<0)return [];
+      if(highlightTypes[key].group==='favorite'){
+        if(!Object.hasOwn(favoriteNames,entry.item))return [];
+        return [[key,{time:entry.time,item:entry.item}]];
+      }
       return [[key,{time:entry.time}]];
     }));
   }
@@ -53,9 +65,9 @@ export function readRunHighlights(saved,logs){
   return highlights;
 }
 
-export function addRunHighlight(highlights,key,time){
+export function addRunHighlight(highlights,key,time,item){
   if(highlights[key])return false;
-  highlights[key]={time};
+  highlights[key]=highlightTypes[key]?.group==='favorite'?{time,item}:{time};
   return true;
 }
 
@@ -63,11 +75,22 @@ export function listRunHighlights(highlights,limit=10){
   let moments=[];
   for(const [key,{group,text}] of highlightDefinitions){
     const entry=highlights[key];
-    if(entry)moments.push({group,time:entry.time,text});
+    if(entry)moments.push({group,time:entry.time,text:typeof text==='function'?text(favoriteNames[entry.item]):text});
   }
   if(moments.length>limit){
+    // Keep the opening and the latest three milestones in a ten-row result.
+    // Count reserved rows toward their groups before filling other slots.
+    const timeline=[...moments].sort((a,b)=>a.time-b.time);
+    const recentCount=Math.min(limit,Math.ceil(limit*.3));
+    const reserved=new Set(timeline.slice(timeline.length-recentCount));
+    if(reserved.size<limit)reserved.add(timeline[0]);
     const groupCounts=new Map();
+    for(const {group} of reserved)groupCounts.set(group,(groupCounts.get(group)??0)+1);
     for(const moment of moments){
+      if(reserved.has(moment)){
+        moment.round=-1;
+        continue;
+      }
       moment.round=groupCounts.get(moment.group)??0;
       groupCounts.set(moment.group,moment.round+1);
     }

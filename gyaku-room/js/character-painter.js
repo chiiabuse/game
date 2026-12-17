@@ -1,3 +1,6 @@
+import { drawDownStep } from './kick-art.js';
+import { jikuCommandDuration, jikuContact, jikuLaunch, jikuBounce } from './jiku-action.js';
+import { rearGear } from './rear-seat.js';
 import { toyTalkFrame, pochetteIsWorn } from './item-attachment.js';
 import { babyHeroFrame } from './hero-play.js';
 import { drawCape } from './cape.js';
@@ -20,7 +23,7 @@ import { washingGeometry, drawWashingBack, drawWashingFront } from './washing-ar
 const CHARACTER_SCALE = 1.2;
 export const heldToyScale = .7 * CHARACTER_SCALE;
 export const loosePochetteLayout={x:55*CHARACTER_SCALE,y:3,scale:.8*CHARACTER_SCALE};
-const spriteAnimations={babyHero:{rate:1,frames:4},stomp:{rate:7,frames:2},suckle:{rate:3,frames:2},threat:{rate:9,frames:2},sasumataThreat:{rate:9,frames:2},sasumataPlay:{rate:1,frames:8},nannare:{rate:8,frames:8}};
+const spriteAnimations={groom:{rate:10,frames:8},babyHero:{rate:1,frames:4},stomp:{rate:7,frames:2},flail:{rate:9,frames:2},suckle:{rate:3,frames:2},threat:{rate:9,frames:2},sasumataThreat:{rate:9,frames:2},sasumataPlay:{rate:1,frames:8},nannare:{rate:8,frames:8}};
 const spriteReady=image=>image.complete&&image.naturalWidth>0;
 export function characterDimensions(baby,kind=null,pose=null,spriteScale=1) {
   // Horizontal Buna needs the same apparent volume as its upright silhouette.
@@ -32,6 +35,17 @@ export function characterDimensions(baby,kind=null,pose=null,spriteScale=1) {
 function spriteTopOffset(kind,height){
   return -height+(kind==='buna'?height*.10:0);
 }
+// Contact points in the collapsed sprite's shared viewBox coordinates.
+const collapsedPluckPoints={
+  [limbs.leftEar]:[49,86],
+  [limbs.rightEar]:[153,89],
+  [limbs.leftArm]:[12,199],
+  [limbs.rightArm]:[112,215],
+  // The left foot is tucked underneath the body in this pose.
+  [limbs.leftLeg]:[60,207],
+  [limbs.rightLeg]:[202,203],
+  [limbs.tail]:[201,190]
+};
 function supineSpritePoint(point,width,height){
   const {offsetY,scale}=bunaSupineLayout;
   // Convert from the drawing's coordinates through the shared -8 -8 224 240 viewBox.
@@ -70,7 +84,7 @@ function speechAnchor(kind,pose,missingLimbs,x,spriteY,width,height){
   // Fractional coordinates in the SVG view box, whose top is mostly empty in low poses.
   const headCenter=collapsed?.40:.50;
   const headLift=kind==='white'&&pose==='prone'?whiteBabyProneHeadLift/240:0;
-  const headTop=collapsed?(noEars?.39:.36):pose==='prone'?(noEars?.41:.37):pose==='crouch'?(noEars?.30:.26):pose==='sit'?16/240:0;
+  const headTop=collapsed?(noEars?.39:.36):pose==='prone'?(noEars?.41:.37):pose==='crouch'?(noEars?.30:.26):(pose==='sit'||pose==='backSit')?16/240:0;
   return {x:x+(headCenter-.50)*width,y:spriteY+(headTop-headLift)*height-12};
 }
 
@@ -97,30 +111,30 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
   const spriteCache=new Map();
   let lastReadyImage=null,lastReadyIdentity='';
   const drawFutonSleeper=createFutonSleepPainter(ctx);
-  function sprite(kind,originalKind,pose,face,t,damage,missingLimbs){
+  function sprite(kind,originalKind,sex,pose,face,t,damage,missingLimbs,gear){
     const wounds=injuryStage(damage);
     const animation=spriteAnimations[pose];
     const frame=animation?Math.floor(t*animation.rate)%animation.frames:0;
     const tears=tearStyleKey(face);
-    const identity=kind+':'+originalKind+':'+wounds+':'+missingLimbs;
-    const id=identity+':'+pose+':'+tears;
+    const identity=kind+':'+sex+':'+originalKind+':'+wounds+':'+missingLimbs;
+    const id=identity+':'+pose+':'+tears+':'+gear;
     let images=spriteCache.get(id);
     if(!images){
       images=Array.from({length:animation?.frames??1},()=>new Image());
       spriteCache.set(id,images);
       images.forEach((image,index)=>{
         if(onSpriteLoad)image.onload=onSpriteLoad;
-        image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(posedSVG(kind,pose,tears,index,null,damage,missingLimbs,originalKind));
+        image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(posedSVG(kind,pose,tears,index,null,damage,missingLimbs,originalKind,sex,gear));
       });
     }
     let image=images[frame];
-    if(pose==='nannare'&&!spriteReady(image)){
+    if((pose==='nannare'||pose==='flail')&&!spriteReady(image)){
       image=images.find(spriteReady)||(lastReadyIdentity===identity?lastReadyImage:null)||image;
     }
     if(spriteReady(image)){lastReadyImage=image;lastReadyIdentity=identity;}
     return image;
   }
-  return function drawCharacter({kind,originalKind=kind,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,sleepMotion=null,toyInFuton=false,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
+  return function drawCharacter({kind,originalKind=kind,sex,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,sleepMotion=null,toyInFuton=false,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
     const adult=pochetteIsWorn(kind,baby);
     const kickItemsOnFloor=reaction?.action==='kick'&&reaction.age>=kickTiming.hit&&reaction.age<kickTiming.duration;
     const itemX=kickItemsOnFloor?reaction.originX:x;
@@ -129,11 +143,11 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     // Keep the prop's dimensions independent of its rotation, pose or loss of limbs.
     const weaponScale=sasumataPresent?sasumataDrawScale(characterDimensions(baby,originalKind,'stand',spriteScale).height):0;
     const playFrame=sasumataPlayFrame(afterglow);
-    const weaponHeld=playFrame!==null||pose==='threat'||afterglow?.step.type==='sasumataPride'||reaction?.action==='sasumata'&&!reaction.poisonImmobile;
+    const weaponHeld=playFrame!==null||(pose==='threat'&&sex!=='female')||afterglow?.step.type==='sasumataPride'||reaction?.action==='sasumata'&&!reaction.poisonImmobile;
     const weaponFloor=!weaponHeld||kickItemsOnFloor||!weaponHand||dead||kind==='buna'||futonX!==null||['collapsed','prone','supine','nannare'].includes(pose)||reaction?.action==='washBody';
     if(futonX!==null){
       const sleepPose=kind==='buna'?'supine':'stand';
-      const image=sprite(kind,originalKind,sleepPose,face,t,damage,missingLimbs);
+      const image=sprite(kind,originalKind,sex,sleepPose,face,t,damage,missingLimbs);
       const readyImage=spriteReady(image)?image:null;
       const dimensions=characterDimensions(baby,kind,sleepPose,spriteScale);
       const anchor=drawFutonSleeper(readyImage,{bedX:futonX,kind,baby,spriteScale,...dimensions,missingLimbs,sleepMotion,wakeAge});
@@ -161,7 +175,21 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       ? (reaction.age-clapTiming.contact)/clapTiming.startle : 0;
     const jumpHeight=kind==='buna'?(reaction?.bracesForClap?8:15):(reaction?.bracesForClap?19:34);
     const jump=clapProgress>0&&clapProgress<1?4*clapProgress*(1-clapProgress)*jumpHeight:0;
-    let characterY=y+bob-jump;
+    const impact=afterglow?.action==='roughJiku'&&!dead;
+    const still=impact||afterglow?.replyAt!=null||afterglow?.step.type==='jikuResult'&&afterglow.step.face==='hurt';
+    const baseline=y+(still?0:bob)-jump;
+    let characterY=baseline;
+    const bounce=impact?jikuBounce(afterglow.age):0;
+    const clearance=Math.max(0,baseline+spriteTop-28);
+    characterY-=clearance*bounce;
+    const pluckAge=reaction?.action==='pluck'?reaction.age:-1;
+    const {grip,contact,releaseEnd,travelEnd}=attackTiming.pluck;
+    const pluckRecoil=pluckAge-contact;
+    const pluckHop=pose!=='collapsed'&&pluckRecoil>=0&&pluckRecoil<.76
+      ? Math.sin(Math.PI*(pluckRecoil%.38)/.38)*(pluckRecoil<.38?28:13):0;
+    const pluckShake=pluckAge>=grip&&pluckAge<travelEnd
+      ? Math.sin(pluckAge*92)*(pluckAge<contact?.055:.085*(travelEnd-pluckAge)/(travelEnd-contact)):0;
+    characterY-=pluckHop*(baby?.7:1);
     if(baby&&afterglow?.step.type==='toiletSuccess'&&!(missingLimbs&(limbs.leftLeg|limbs.rightLeg))){
       // Two short hops, with a moment on the ground between them.
       const age=afterglow.age;
@@ -184,8 +212,27 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     if(bath)drawWashingBack(ctx,bath);
     ctx.save();
     ctx.translate(x,characterY);
+    if(pluckShake)ctx.rotate(pluckShake);
+    if(bounce){
+      const rock=Math.sin((afterglow.age-jikuLaunch)*Math.PI*(kind==='buna'?9:4));
+      ctx.translate(0,-h*.5);
+      ctx.rotate((kind==='buna'?.20:.10)*bounce*rock);
+      ctx.translate(0,h*.5);
+    }
     const talk=dead||reaction?null:toyTalkFrame(afterglow,kind,missingLimbs);
     if(talk)ctx.rotate(talk.tilt);
+    const moment=!dead&&!reaction&&afterglow?.step.femaleMoment?afterglow.step.type:null;
+    const age=moment?afterglow.age:0;
+    const sway=Math.sin(age*Math.PI);
+    const approach=moment?Math.min(1,age/.7,Math.max(0,afterglow.step.duration-age)/.7):0;
+    if(moment==='toyRock')ctx.rotate(.09*sway);
+    if(moment==='dressUp')ctx.rotate(.15*Math.sin(age*2*Math.PI/3.5));
+    if(moment==='groom')ctx.rotate(.045*sway);
+    const nuzzling=moment==='toyNuzzle'&&toyPresent;
+    const nuzzleSide=missingLimbs&limbs.leftArm?1:-1;
+    const holdingNuzzleToy=nuzzling&&pose==='reach';
+    if(nuzzling)ctx.rotate((holdingNuzzleToy?nuzzleSide:-1)*approach*
+      ((holdingNuzzleToy?.10:.17)+.045*sway));
     if(sleepMotion){
       const {turn,twitch,nod}=sleepMotion;
       ctx.translate(w*(.07*turn+.018*twitch),-h*.28);
@@ -209,6 +256,13 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     }else if(kind==='buna'&&!dead&&!reaction&&!poisonedWobble){
       const pulse=stepping?Math.sin(t*8)*.035:pose==='squirm'?Math.sin(t*22)*.025:0;
       ctx.translate(0,-h*.32);ctx.scale(1+pulse,1-pulse);ctx.translate(0,h*.32);
+    }
+    // Keep the seat grounded while the upper body gently rises and settles.
+    const soloSeatedMotion=pose==='backSit'&&!afterglow;
+    const assistedSeatedMotion=pose==='sit'&&afterglow?.step.type==='jikuCommand'&&!afterglow.rough;
+    if(!dead&&(soloSeatedMotion||assistedSeatedMotion)){
+      const motionTime=assistedSeatedMotion?afterglow.age:t;
+      ctx.scale(1,1+.014*Math.sin(motionTime*5));
     }
     if(afterglow?.step.type==='sniff')ctx.translate(0,-Math.max(0,Math.sin(afterglow.age*5))*1.5);
     if(afterglow?.step.type==='watch')ctx.rotate(Math.sin(afterglow.age*2)*.012);
@@ -240,12 +294,16 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     const weaponPosed=weaponThreat||weaponPlay;
     const weaponViewport=weaponPlay?sasumataPlayViewport:sasumataThreatViewport;
     const heroFrame=babyHeroFrame(afterglow);
-    const spritePose=heroFrame!==null?'babyHero':weaponPlay?'sasumataPlay':weaponThreat?'sasumataThreat':pose;
-    const spriteTime=heroFrame??(weaponPlay?playFrame:reaction?.scoldResponse?.stomp&&pose==='stomp'?0:t);
-    const im=sprite(kind, originalKind, spritePose, face, spriteTime,damage,supportsLimbLoss(kind)?missingLimbs:0);
+    const spritePose=moment==='groom'&&pose==='reach'?'groom':heroFrame!==null?'babyHero':bounce&&kind!=='buna'?'flail':weaponPlay?'sasumataPlay':weaponThreat?'sasumataThreat':pose;
+    const spriteTime=heroFrame??(weaponPlay?playFrame:bounce?afterglow.age-jikuLaunch:reaction?.scoldResponse?.stomp&&pose==='stomp'?0:t);
+    const im=sprite(kind, originalKind, sex, spritePose, face, spriteTime,damage,supportsLimbLoss(kind)?missingLimbs:0,rearGear(spritePose,capePresent,pochettePresent));
     if(roughPress?.flinch)ctx.translate(-w*.022*roughPress.flinch,h*.014*roughPress.flinch);
-    if(capePresent)drawCape(ctx,w,h,pose,t,dead);
+    if(capePresent&&pose!=='backSit')drawCape(ctx,w,h,pose,t,dead);
     if(spriteReady(im))ctx.drawImage(im, -w/2-(weaponPosed?w*weaponViewport.padding/224:0), spriteTop, w*(weaponPosed?weaponViewport.width/224:1), h);
+    if(holdingNuzzleToy){
+      // Place the bear's near paw over the raised hand in the same coordinate space.
+      drawKumacha(nuzzleSide*(w*.34+17*heldToyScale),spriteTop+h*.52-19*heldToyScale,heldToyScale);
+    }
     if(roughPress?.flinch)ctx.translate(w*.022*roughPress.flinch,-h*.014*roughPress.flinch);
     if(!dead&&(toiletPress!==null||roughPress)){
       const belly=supineSpritePoint(bunaSupineLayout.belly,w,h);
@@ -261,7 +319,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       drawSasumata(ctx,weaponX,weaponY,weaponScale);
     }
     if(halo)drawDeathHalo(ctx,halo);
-    if(pochettePresent&&adult){
+    if(pochettePresent&&adult&&pose!=='backSit'){
       const seated=pose==='sit'||pose==='crouch';
       const lyingDown=pose==='prone'||pose==='collapsed';
       const shoulderY=-h*(lyingDown?.27:seated?.43:.45);
@@ -293,6 +351,56 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     }
     ctx.restore();
     if(bath)drawWashingFront(ctx,painter,bath,reaction.age);
+    const part=pluckAge>=0 ? reaction.pendingHit?.targetPart??reaction.newlyMissing : 0;
+    if(part&&pluckAge<releaseEnd){
+      const side=part&(limbs.leftEar|limbs.leftArm|limbs.leftLeg)?-1:1;
+      const ear=part&(limbs.leftEar|limbs.rightEar);
+      const leg=part&(limbs.leftLeg|limbs.rightLeg);
+      const tail=part===limbs.tail;
+      const arm=part&(limbs.leftArm|limbs.rightArm);
+      const offsetX=leg?.13:tail?.31:.27;
+      const offsetY=leg?.89:tail?.79:.66;
+      const approach=Math.min(1,pluckAge/grip);
+      const withdrawal=Math.max(0,pluckRecoil/(releaseEnd-contact));
+      const tremor=pluckAge>=grip&&pluckAge<contact?Math.sin(pluckAge*104)*3:0;
+      const scale=baby?.57:.78;
+      const gripping=pluckAge>=grip;
+      const collapsedContact=reaction.pendingHit?pose==='collapsed':Boolean(reaction.collapsedPluckWidth);
+      // Keep the old sprite's size and baseline if this hit just changed the form to Buna.
+      const contactWidth=reaction.collapsedPluckWidth??w;
+      const contactHeight=contactWidth*240/224;
+      let localX=side*w*offsetX;
+      let localY=spriteTop+h*offsetY;
+      if(collapsedContact){
+        const [partX,partY]=collapsedPluckPoints[part];
+        localX=(partX-104)*contactWidth/224;
+        localY=-contactHeight+(partY+8)*contactHeight/240;
+      }else if(arm){
+        // Follow the inward shift at grip and withdraw from the same point.
+        localX=side*(gripping?49:72)*w/224;
+        localY=spriteTop+(gripping?193:168)*h/240;
+      }else if(ear){
+        // Hold the crouched contact point during withdrawal.
+        const white=kind==='white';
+        const earX=side<0?(white?54:56):(white?151:145);
+        const earY=(white?16:11)+(gripping?32:0);
+        localX=(earX-104)*w/224;
+        localY=spriteTop+(earY+8)*h/240;
+      }
+      const movesToContact=ear||collapsedContact||arm;
+      const lean=withdrawal===0&&movesToContact?pluckShake:0;
+      const anchorX=localX*Math.cos(lean)-localY*Math.sin(lean);
+      const anchorY=localX*Math.sin(lean)+localY*Math.cos(lean);
+      const handOffset=(movesToContact?(gripping?10:32):28)*scale;
+      const handX=x+anchorX+side*(handOffset+80*(1-approach)**2+180*withdrawal**1.4+tremor);
+      ctx.save();
+      ctx.translate(handX,baseline+anchorY-35*withdrawal+tremor*.5);
+      ctx.scale(side,1);
+      ctx.globalAlpha*=Math.min(1,approach*4)*(1-withdrawal**3);
+      const drawGrip=gripping?drawFist:drawPalm;
+      drawGrip(0,0,movesToContact&&gripping?Math.PI/2:0,scale);
+      ctx.restore();
+    }
     if(reaction?.action==='kick')drawKickStrike(ctx,line,reaction,w,h);
     if(reaction?.action==='slap'&&reaction.age<attackTiming.slap.travelEnd){
       const {age,originX}=reaction;
@@ -357,9 +465,21 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
     }
     if(toyPresent){
       const showingToy=afterglow?.step.type==='toyPride';
-      const hug=showingToy||afterglow?.step.type==='cuddle'?Math.min(afterglow.age/1.4,1):0;
+      const talksWhileHolding=adult&&talk?.holding;
+      const hug=talksWhileHolding?talk.approach:showingToy||afterglow?.step.type==='cuddle'?Math.min(afterglow.age/1.4,1):0;
       if(kickItemsOnFloor)drawKumacha(itemX-w*.28,itemY-49*heldToyScale,heldToyScale);
-      else if(talk){
+      else if(nuzzling){
+        if(!holdingNuzzleToy)drawKumacha(x-w*.35,y-49*heldToyScale,heldToyScale);
+      }
+      else if(moment==='toyRock'){
+        const base=49*heldToyScale;
+        ctx.save();
+        ctx.translate(x-w*.28*(1-approach)+w*.09*sway*approach,y-base-(h*.34-base)*approach);
+        ctx.rotate(approach*.24*sway);
+        drawKumacha(0,0,heldToyScale);
+        ctx.restore();
+      }
+      else if(talk&&!talksWhileHolding){
         const {side}=talk;
         const offset=Math.max(40,w*.37);
         const base=49*heldToyScale;
@@ -377,10 +497,20 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       else if(kind==='buna')drawKumacha(x-w*.22*(1+hug*.1),y-8,heldToyScale);
       else{
         const leftOffset=adult?w*(.28-.15*hug):w*(.33-.09*hug);
-        drawKumacha(x-leftOffset,y-(21+37*hug)*CHARACTER_SCALE+Math.sin(t*3)*hug*1.5,heldToyScale);
+        const side=talksWhileHolding?talk.side:-1;
+        drawKumacha(x+side*leftOffset,y-(21+37*hug)*CHARACTER_SCALE+Math.sin(t*3)*hug*1.5,heldToyScale);
       }
     }else if(reaction?.action==='toy'&&reaction.age<2.3){
       drawKumacha(x-80,y-70,CHARACTER_SCALE);
+    }
+    if(!dead&&afterglow?.step.type==='jikuCommand'){
+      const progress=Math.min(1,afterglow.age/jikuCommandDuration);
+      // Keep the contact point fixed as Buna changes posture during lift-off.
+      const {width,height}=characterDimensions(baby,kind,'supine',spriteScale);
+      const point=kind==='buna'?supineSpritePoint(bunaSupineLayout.rear,width,height):{x:0,y:height*.84};
+      const contactX=x+point.x,contactY=baseline+spriteTopOffset(kind,height)+point.y;
+      if(afterglow.rough)drawDownStep(ctx,contactX,contactY,width,afterglow.age,jikuContact,jikuLaunch);
+      else drawFoxtail(ctx,painter,contactX,contactY,width,progress);
     }
     if(reaction?.action==='pet'&&reaction.age<6){
       const guarding=reaction.memory?.key==='hand'&&reaction.phase===0;
@@ -401,6 +531,35 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null){
       drawToiletMark(ctx,painter,meal.point,meal.scale);
     }
     if(halo)return {x:x+halo.x,y:y+halo.y-halo.radiusY-halo.lineWidth/2};
-    return speechAnchor(kind,pose,missingLimbs,x,characterY+spriteTop,w,h);
+    const anchor=speechAnchor(kind,pose,missingLimbs,x,characterY+spriteTop,w,h);
+    if(bounce>.55)anchor.belowY=characterY+8;
+    return anchor;
   };
+}
+
+// The flexible tip moves faster than the stem. Both follow the command clock.
+function drawFoxtail(ctx,{line,ellipse},x,y,width,progress){
+  const reach=Math.min(1,progress*7,(1-progress)*7);
+  const phase=progress*24*Math.PI;
+  const sway=Math.sin(phase)*reach;
+  const scale=width/160;
+  ctx.save();
+  ctx.globalAlpha*=reach;
+  ctx.translate(x+width*(.42*(1-reach)+.042*sway),y+width*(.06*(1-reach)+.021*Math.sin(phase*2)));
+  ctx.scale(scale,scale);
+  ctx.rotate(-.32+.06*sway);
+  ctx.lineCap='round';
+  line(12,0,111,0,'#456438',6);
+  line(12,0,111,0,'#a4ca66',3);
+  line(88,0,111,0,'#456438',10);
+  line(88,0,111,0,'#719c4f',6);
+  ctx.rotate(.22*Math.sin(phase-.65));
+  ellipse(0,0,21,10,'#b6d765','#526b35',2);
+  for(let i=-16;i<=16;i+=4){
+    const length=12-i*i/64;
+    line(i,-4,i-4,-length,'#7d9e40',2);
+    line(i,4,i-4,length,'#7d9e40',2);
+  }
+  ellipse(-3,-3,13,3,'#e5f3a1');
+  ctx.restore();
 }

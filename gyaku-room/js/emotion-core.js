@@ -50,15 +50,19 @@ export function emotionMood(emotions,kind=null,individual=null){
 }
 
 // Return new values; the caller owns when and where simulation state changes.
-export function actionEmotionValues(emotions,action,count,kind,individual,lossScale=1,baby=kind==='red'||kind==='white'){
+export function actionEmotionValues(emotions,action,count,kind,individual,lossScale=1,baby=kind==='red'||kind==='white',favorite=false){
   const deltas=emotionDeltas[action];
+  if(action==='pluck'||action==='assistJiku'||action==='roughJiku'){
+    return Object.fromEntries(['hate','satisfaction','fear'].map((key,i)=>[key,Math.max(0,Math.min(100,emotions[key]+deltas[i]))]));
+  }
   const capeScale=(action==='cape'||action==='takeCape')&&baby?1.5:1;
   const repeat=careIds.includes(action)?1:Math.min(repeatLimits.maxMultiplier,1+Math.max(0,count-1)*repeatLimits.step);
   const rules=temperamentRulesFor(kind,individual);
   const personality=rules?.multipliers||personalityMultipliers[kind];
   const temperament=rules?.deltas||[1,1,1];
   return Object.fromEntries(['hate','satisfaction','fear'].map((key,index)=>{
-    const change=deltas[index]*capeScale*repeat*personality[index]*temperament[index]*lossScale*individualDeltaFactor(individual,action,key,deltas[index]);
+    const favoriteScale=favorite?[1.3,1.5,1.2][index]:1;
+    const change=deltas[index]*favoriteScale*capeScale*repeat*personality[index]*temperament[index]*lossScale*individualDeltaFactor(individual,action,key,deltas[index]);
     return [key,Math.max(0,Math.min(100,emotions[key]+change))];
   }));
 }

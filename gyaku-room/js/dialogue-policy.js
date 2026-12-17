@@ -112,3 +112,20 @@ export function personalizeDialogue(text,kind,tone,individual){
   return phrasing.replace(humanAddressPattern,
     (_,existing)=>existing||address);
 }
+
+// Apply after temperament wording, including prevoiced approach lines.
+const femaleLines=new Map([
+  ['オイ！ チャル、ミロ！','ネェ！ チャル、ミテ！'],
+  ['チャル、アソンデヤル！','チャル、アソンデ、アゲル！'],
+  ['チャル、マケナ！ クソニンゲン、オボエテロ！','チャル、マケナ！ クソニンゲン、ユルサナッ！']
+]);
+const femalePhrases={
+  'カワイイダロ？':'カワイイ、ネ？','ミロ！':'ミテ！','ワカッタカ！':'ワカッタ？',
+  'キケ！':'キク！','イレロ！':'イレル！','ヨコセ！':'ヨコス！','カエセ！':'カエス！',
+  'クンナ！':'クル、メッ！','スンナ！':'スル、メッ！'
+};
+const femalePhrasePattern=new RegExp('(^|[、。！？…\\s])('+Object.keys(femalePhrases).join('|')+')','g');
+export function femaleWording(text,kind,individual){
+  if(individual?.sex!=='female'||(kind!=='evil'&&kind!=='buna')||temperamentKeyFor(kind,individual)!=='brazen')return text;
+  return femaleLines.get(text)??text.replace(femalePhrasePattern,(_,prefix,phrase)=>prefix+femalePhrases[phrase]);
+}

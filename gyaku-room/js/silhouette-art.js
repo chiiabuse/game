@@ -1,9 +1,11 @@
+import { rearSeatSVG } from './rear-seat.js';
+import { ribbonSVG } from './ribbon-art.js';
 import { babyHeroArmsSVG } from './hero-play.js';
 import { sasumataThreatArmsSVG, sasumataThreatViewport, sasumataPlayArmsSVG, sasumataPlayViewport } from './sasumata.js';
 import { injuryStage, injurySVG } from './injury-art.js';
 import { tearsSVG } from './tear-art.js';
 import { whiteBabyClothingSVG } from './white-baby-clothing.js';
-import { bodyLimbRootsSVG, collapsedLimbRootsSVG, earRootsSVG, supineLimbRootsSVG } from './limb-root-art.js';
+import { flailingArms, groomingArms, bodyLimbRootsSVG, collapsedLimbRootsSVG, earRootsSVG, supineLimbRootsSVG } from './limb-root-art.js';
 import { allBodyParts, supportsLimbLoss, limbs, hasUsableArm } from './limb-loss.js';
 import { bunaPose } from './buna-species.js';
 import { bunaSupineLayout, isBunaUpright } from './buna-appearance.js';
@@ -61,7 +63,7 @@ function remainingPaths(path,missing,first,second){
   const [left,right]=path.split(' M');
   return [missing&first?'':left,missing&second?'':'M'+right].filter(Boolean).join(' ');
 }
-function collapsedSVG(k,expression,damage,missing,bunaTransform,markRoots){
+function collapsedSVG(ribbon,k,expression,damage,missing,bunaTransform,markRoots){
   const wounds=injuryStage(damage);
   const white=k==='white';
   const leftEar=missing&limbs.leftEar?' C50 98 55 96 61 94':' C34 94 37 81 48 80 C59 78 64 87 61 94';
@@ -79,7 +81,7 @@ function collapsedSVG(k,expression,damage,missing,bunaTransform,markRoots){
   const roots=markRoots?collapsedLimbRootsSVG(outline,missing):'';
   const tears=tearsSVG(expression,collapsedHeadTransform);
   const clothing=white?whiteBabyClothingSVG('collapsed',outline):'';
-  return wrapCharacterSVG(tail+body+clothing+injuries+roots+tears+limbSVG(lyingLimbs.map(([,shape])=>shape).join(' ')),bunaTransform);
+  return wrapCharacterSVG(tail+body+clothing+injuries+roots+tears+limbSVG(lyingLimbs.map(([,shape])=>shape).join(' '))+(ribbon?ribbonSVG(148,96):''),bunaTransform);
 }
 function fingerSuckingSVG(kind,frame,missing,clip){
   const left=!(missing&limbs.leftArm);
@@ -120,7 +122,11 @@ function nannareArmsSVG(frame,missing,clip){
   return '<g data-pose-detail="nannare" fill="'+silhouetteColor+'">'+arms.map(arm=>
     limbSVG(arm.path,arm.path,'translate('+(Math.sin(arm.phase)*7).toFixed(2)+' '+(-Math.cos(arm.phase)*12).toFixed(2)+')','data-dance-arm="'+arm.name+'"',clip)).join('')+'</g>';
 }
-function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,markRoots=true){
+function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,markRoots=true,ribbon=false,gear=''){
+  const rear=pose==='backSit';
+  const backRise=pose==='backRise';
+  if(backRise)pose='stand';
+  if(rear)pose='sit';
   const babyHero=pose==='babyHero';
   if(babyHero)pose='stand';
   const weaponPlay=pose==='sasumataPlay';
@@ -129,7 +135,7 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   const wounds=injuryStage(damage);
   if(!supportsLimbLoss(k))missing=0;
   if((pose==='threat'||pose==='nannare')&&!hasUsableArm(k,missing))pose='stand';
-  if(pose==='collapsed')return collapsedSVG(k,expression,damage,missing,bunaTransform,markRoots);
+  if(pose==='collapsed')return collapsedSVG(ribbon,k,expression,damage,missing,bunaTransform,markRoots);
   const white=k==='white';
   const seated=pose==='sit'||pose==='suckle';
   const footFrame=pose==='suckle'&&frame;
@@ -142,8 +148,8 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   if(pose==='nannare')torso='M28 139 C29 181 40 205 65 210 Q104 220 145 204 C164 196 174 178 176 139Z';
   if(pose==='prone')torso='M29 134 C17 150 12 166 12 182 C12 200 26 209 45 209 H159 C181 209 195 199 195 183 C195 163 189 147 176 137 Z';
   const armPose=pose==='sit'?'fists':pose;
-  const arm=babyHero?'':poseArmShapes[armPose];
-  const armLine=babyHero?'':poseArmLines[armPose];
+  const arm=pose==='flail'?flailingArms(frame):babyHero?'':pose==='groom'?groomingArms(frame):poseArmShapes[armPose];
+  const armLine=babyHero?'':pose==='groom'?arm:poseArmLines[armPose];
   const leftEar=!(missing&limbs.leftEar),rightEar=!(missing&limbs.rightEar);
   const head=white
     ?'M20 137 C2 113 5 83 18 61 Q31 37 49 30'+(leftEar?' C38 13 48 3 58 8 Q71 14 65 26':' C54 28 60 27 65 26')
@@ -179,7 +185,8 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
     if(pose==='nannare')underside=' C174 178 164 196 145 204 Q104 220 65 210 C40 205 29 181 28 139Z';
     outline=outlineTop+underside;
   }
-  const footPath=pose==='stomp'?'M61 199 Q55 '+(frame?213:204)+' 65 '+(frame?217:207)+' Q77 '+(frame?219:209)+' 78 202 M134 201 Q132 '+(frame?205:216)+' 142 '+(frame?208:218)+' Q153 '+(frame?207:214)+' 150 199':'';
+  if(rear)return wrapCharacterSVG(rearSeatSVG(outline,head,headTransform,missing,wounds,gear,silhouetteDetailColor)+(ribbon?ribbonSVG(65,16+headOffset,-12):''));
+  const footPath=(pose==='stomp'||pose==='flail')?'M61 199 Q55 '+(frame?213:204)+' 65 '+(frame?217:207)+' Q77 '+(frame?219:209)+' 78 202 M134 201 Q132 '+(frame?205:216)+' 142 '+(frame?208:218)+' Q153 '+(frame?207:214)+' 150 199':'';
   const looseFeet=pose==='sit'?'<g>'
     +(leftLeg?limbSVG('M56 184 C60 177 72 177 75 184 C77 188 77 196 74 200 C70 206 61 205 57 200 C54 196 54 190 56 184 Z',white?'':'M59 185 C62 181 70 181 72 186 C74 190 73 197 70 200 C66 202 61 201 59 197 C57 193 57 189 59 185','translate(0 14)'):'')
     +(rightLeg?limbSVG('M132 184 C135 177 147 177 151 184 C153 190 153 196 150 200 C146 205 137 206 133 200 C130 196 130 188 132 184 Z',white?'':'M135 185 C138 181 145 181 148 186 C150 191 150 196 147 198 C144 202 138 202 136 198 C133 195 133 189 135 185','translate(0 14)'):'')
@@ -187,7 +194,7 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
     +(leftLeg?limbSVG('M57 176 Q65 168 73 173 Q81 180 70 192 Q64 197 60 192',white?'':'M60 178 Q65 173 70 176 Q75 181 68 189 Q64 193 62 190','translate(0 6) rotate('+(footFrame?9:-5)+' 65 177)'):'')
     +(rightLeg?limbSVG('M124 183 Q130 176 137 181 Q145 186 142 197 Q140 202 135 199',white?'':'M127 185 Q131 180 135 184 Q141 188 139 196 Q138 198 136 196','translate(0 6) rotate('+(footFrame?-6:10)+' 132 183)'):'')
     +'</g>':'';
-  const footLine=!white&&pose==='stomp'?(frame?'M63 203 Q59 213 66 214 Q73 216 75 205 M137 203 Q136 205 142 206 Q147 205 147 202':'M63 201 Q61 204 67 205 Q72 207 75 203 M137 204 Q136 214 142 215 Q149 213 147 202'):'';
+  const footLine=!white&&(pose==='stomp'||pose==='flail')?(frame?'M63 203 Q59 213 66 214 Q73 216 75 205 M137 203 Q136 205 142 206 Q147 205 147 202':'M63 201 Q61 204 67 205 Q72 207 75 203 M137 204 Q136 214 142 215 Q149 213 147 202'):'';
   const feet=limbSVG(remainingPaths(footPath,missing,limbs.leftLeg,limbs.rightLeg),remainingPaths(footLine,missing,limbs.leftLeg,limbs.rightLeg));
   // Keep the fixed, asymmetrical feet of the reference; only the arms circle.
   const dancingFeet=pose==='nannare'?'<g data-pose-detail="nannare-feet" fill="'+silhouetteColor+'">'
@@ -209,13 +216,19 @@ function whiteMouseSVG(k,pose,expression,frame,damage,missing,bunaTransform,mark
   const headLayer='<g transform="'+headTransform+'">'+headShape+injurySVG(wounds,'head')+tearsSVG(expression,tearTransform)+'</g>';
   const roots=markRoots?bodyLimbRootsSVG(outline,pose,missing):'';
   const ears=markRoots?earRootsSVG(head,headTransform,white,missing):'';
+  if(backRise){
+    const back=body+bodyInjuries+roots+'<g transform="'+headTransform+'">'+headShape+injurySVG(wounds,'head')+'</g>'+ears;
+    const mirrored='<g data-pose="backRise" transform="translate(208 0) scale(-1 1)">'+back+'</g>';
+    return wrapCharacterSVG(mirrored+(ribbon?ribbonSVG(65,16,-12):''));
+  }
   const hero=babyHero?babyHeroArmsSVG(silhouetteColor,frame,missing,{interiorColor:silhouetteDetailColor,clip:detailClip}):'';
-  const contents=detailClipSVG+tail+body+clothing+feet+looseFeet+dancingFeet+bodyInjuries+roots+headLayer+ears+limbSVG(arms,armDetails,pose==='sit'?'translate(0 9)':'','',detailClip)+sucking+threatening+dancing+hero;
+  const contents=detailClipSVG+tail+body+clothing+feet+looseFeet+dancingFeet+bodyInjuries+roots+headLayer+ears+limbSVG(arms,armDetails,pose==='sit'?'translate(0 9)':'','',detailClip)+sucking+threatening+dancing+hero
+    +(ribbon?ribbonSVG(143,16+headOffset):'');
   const graphic=wrapCharacterSVG(pose==='nannare'?'<g transform="rotate(4 104 210)">'+contents+'</g>':contents,bunaTransform);
   return weaponThreat||weaponPlay?graphic.replace('viewBox="-8 -8 224 240"',`viewBox="${(weaponPlay?sasumataPlayViewport:sasumataThreatViewport).viewBox}"`):graphic;
 }
 
-function supineBunaSVG(appearance,expression,damage,markRoots){
+function supineBunaSVG(ribbon,appearance,expression,damage,markRoots){
   const outline='M116 130 C95 142 59 141 36 128 C15 116 7 94 12 71 C17 47 33 28 54 19 C77 8 104 13 124 31 C133 39 137 48 141 53 C157 45 173 42 189 44 C214 47 233 69 237 93 C242 116 229 132 203 135 C172 138 140 139 116 130 Z';
   const white=appearance==='white';
   const wounds=injuryStage(damage);
@@ -228,7 +241,7 @@ function supineBunaSVG(appearance,expression,damage,markRoots){
   const {offsetY,scale}=bunaSupineLayout;
   return wrapCharacterSVG('<path d="'+outline+'" stroke="none"/>'+clothing+torso
     +'<path d="'+outline+'" fill="none"/>'
-    +roots+headInjuries+tearsSVG(expression,supineHeadTransform),'translate(0 '+offsetY+') scale('+scale+')');
+    +roots+headInjuries+tearsSVG(expression,supineHeadTransform)+(ribbon?ribbonSVG(78,14,-15):''),'translate(0 '+offsetY+') scale('+scale+')');
 }
 
 const bunaPoseTransforms={
@@ -238,11 +251,12 @@ const bunaPoseTransforms={
 };
 
 // Retain shared argument positions; expression selects tears only, and body colour is ignored.
-export function posedSVG(kind,pose,expression,frame=0,_bodyColor=null,damage=0,missing=0,originalKind=kind){
-  if(kind!=='buna')return whiteMouseSVG(kind,pose,expression,frame,damage,missing);
+export function posedSVG(kind,pose,expression,frame=0,_bodyColor=null,damage=0,missing=0,originalKind=kind,sex,gear=''){
+  const ribbon=sex==='female'&&originalKind!=='red'&&originalKind!=='white';
+  if(kind!=='buna')return whiteMouseSVG(kind,pose,expression,frame,damage,missing,undefined,true,ribbon,gear);
   const posture=bunaPose(pose);
   const appearance=originalKind==='red'||originalKind==='white'?originalKind:'normal';
-  if(posture==='supine')return supineBunaSVG(appearance,expression,damage,supportsLimbLoss(originalKind));
-  const basePose=isBunaUpright(posture)?'stand':'collapsed';
-  return whiteMouseSVG(appearance,basePose,expression,frame,damage,allBodyParts,bunaPoseTransforms[posture]||'',supportsLimbLoss(originalKind));
+  if(posture==='supine')return supineBunaSVG(ribbon,appearance,expression,damage,supportsLimbLoss(originalKind));
+  const basePose=posture==='backRise'?'backRise':isBunaUpright(posture)?'stand':'collapsed';
+  return whiteMouseSVG(appearance,basePose,expression,frame,damage,allBodyParts,bunaPoseTransforms[posture]||'',supportsLimbLoss(originalKind),ribbon);
 }

@@ -3,6 +3,7 @@ import { kickTiming, kickFlightFrame } from './kick-motion.js';
 import { boundedCommandFrame } from './command-movement.js';
 
 export const attackTiming={
+  pluck:{grip:.4,contact:.95,releaseEnd:1.12,travelEnd:2.15,fatalEnd:1.55,distance:0,painFrom:.4,painUntil:2.15},
   slap:{contact:.25,travelEnd:.65,fatalEnd:.7,distance:42,painUntil:1},
   poke:{contact:.12,travelEnd:1,fatalEnd:.45,distance:20,painUntil:1},
   kick:{contact:kickTiming.hit,motionEnd:kickTiming.duration,fatalEnd:kickTiming.duration},
@@ -12,7 +13,7 @@ export const attackTiming={
 export const defaultOpeningDuration=2.3;
 export const clapTiming={contact:.24,release:.36,end:.85,startle:.36,recognitionWindow:12};
 export const lightCommandInputDelay=3;
-export const commandInputDelays={poke:lightCommandInputDelay,clap:lightCommandInputDelay,slap:1,scold:1.5,shoo:1,ballHit:1.5};
+export const commandInputDelays={pluck:2.3,poke:lightCommandInputDelay,clap:lightCommandInputDelay,slap:1,scold:1.5,shoo:1,ballHit:1.5};
 
 export function reactionInputReady(reaction){
   const delay=commandInputDelays[reaction?.action];

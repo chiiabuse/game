@@ -1,5 +1,17 @@
 import { limbs } from './limb-loss.js';
 
+// Two separate strokes keep the same limb mask as the standing poses.
+export function flailingArms(frame){
+  return frame
+    ?'M31 148 Q10 149 15 171 Q20 179 36 157 M175 144 Q181 113 191 116 Q202 119 183 154'
+    :'M31 144 Q25 113 15 116 Q4 119 23 154 M175 148 Q196 149 191 171 Q186 179 170 157';
+}
+export function groomingArms(frame){
+  const lift=Math.round(9*Math.sin(frame*Math.PI/4));
+  return 'M35 146 Q21 138 35 '+(114+lift)+' C47 '+(101+lift)+' 61 '+(115+lift)+' 50 '+(128+lift)+' L45 145'
+    +' M172 146 Q186 138 172 '+(114-lift)+' C160 '+(101-lift)+' 146 '+(115-lift)+' 157 '+(128-lift)+' L162 145';
+}
+
 // Each window shows only a short section of the existing silhouette stroke.
 const standingRoots=[
   [limbs.leftArm,25,143,19,15],[limbs.rightArm,160,143,24,15],

@@ -83,7 +83,10 @@ export const emotionDeltas = {
     8
   ],
   "kick": [67.2,-53,40],
+  "pluck": [20,-20,25],
   "ballHit": [44.8,-35,28],
+  "assistJiku": [-10,20,-6],
+  "roughJiku": [80,-70,30],
   "roughToilet": [0,0,34],
   "slap": [
     22.4,

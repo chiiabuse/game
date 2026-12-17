@@ -47,6 +47,8 @@ function drawObservationArt(canvas,entry){
 export function createObservationView(doc,book){
   const get=id=>doc.getElementById(id);
   let category=null;
+  let filter='all';
+  const filters=['all','unknown','known'];
   let detailEntry=null,hintOpen=false;
   const categoryButtons=[];
   // Art is fixed by catalog ID. Keep at most one thumbnail per discovered item.
@@ -98,7 +100,7 @@ export function createObservationView(doc,book){
     let entries=[];
     for(const {id,name,button,count} of categoryButtons){
       const {found,total}=book.progress(id);
-      count.textContent=found+'/'+total+(found===total?' ✓':'');
+      count.textContent=found+'/'+total+' · '+Math.round(100*found/total)+'%'+(found===total?' ✓':'');
       button.setAttribute('aria-pressed',String(id===category));
       if(id===category){
         get('observation-content').setAttribute('aria-label',name);
@@ -107,7 +109,14 @@ export function createObservationView(doc,book){
     }
     get('observation-content').hidden=category===null;
     if(category===null){get('observation-grid').replaceChildren();showDetail(null);return;}
-    if(!entries.length)showDetail(null);
+    for(const id of filters)get('observation-'+id).setAttribute('aria-pressed',String(id===filter));
+    if(filter!=='all')entries=entries.filter(entry=>entry.unlocked===(filter==='known'));
+    const empty=get('observation-empty');
+    empty.hidden=entries.length>0;
+    if(!entries.length){
+      showDetail(null);
+      empty.textContent=filter==='unknown'?'このカテゴリはすべて確認済みです。':'このカテゴリには確認済みの項目がありません。';
+    }
     let selectedCard=null;
     function selectCard(card,entry){
       if(selectedCard===card)return;
@@ -120,7 +129,8 @@ export function createObservationView(doc,book){
       const card=doc.createElement('button');
       card.type='button';card.className='observation-card'+(category==='death'?' is-text-card':'')+(entry.unlocked?'':' is-unknown');
       card.setAttribute('data-number',entry.number);
-      card.setAttribute('aria-label',entry.number+' '+entry.title);
+      if(entry.isNew)card.setAttribute('data-new','NEW');
+      card.setAttribute('aria-label',entry.number+' '+entry.title+(entry.isNew?' 今回の飼育で初確認':''));
       card.setAttribute('aria-pressed','false');
       if(category!=='death'){
         if(entry.unlocked){
@@ -138,6 +148,14 @@ export function createObservationView(doc,book){
       const first=Math.max(0,entries.findIndex(entry=>entry.unlocked));
       selectCard(cards[first],entries[first]);
     }
+  }
+  for(const id of filters){
+    get('observation-'+id).onclick=()=>{
+      if(filter===id)return;
+      filter=id;
+      render();
+      resetScroll();
+    };
   }
   for(const item of observationCategories){
     const button=doc.createElement('button');button.type='button';
@@ -162,6 +180,7 @@ export function createObservationView(doc,book){
   }
   function open(message='カテゴリを選択してください。'){
     category=null;
+    filter='all';
     get('observation-delete-dialog').hidden=true;
     get('observation-panel').inert=false;
     get('observation-message').hidden=false;

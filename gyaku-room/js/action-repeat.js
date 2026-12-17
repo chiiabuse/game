@@ -3,7 +3,7 @@ import { repeatLimits } from './emotion-config.js';
 
 function emptyRepeatStreak(){return {action:null,count:0,lastAt:0};}
 export function readRepeatStreak(value,elapsed){
-  if(!value||!actionIds.includes(value.action)||careIds.includes(value.action)||!Number.isFinite(value.count)||value.count<1||!Number.isFinite(value.lastAt)||value.lastAt<0||value.lastAt>elapsed||elapsed-value.lastAt>=repeatLimits.windowSeconds)return emptyRepeatStreak();
+  if(!value||(!actionIds.includes(value.action)&&!['takeCape','takeSasumata'].includes(value.action))||careIds.includes(value.action)||!Number.isFinite(value.count)||value.count<1||!Number.isFinite(value.lastAt)||value.lastAt<0||value.lastAt>elapsed||elapsed-value.lastAt>=repeatLimits.windowSeconds)return emptyRepeatStreak();
   return {action:value.action,count:Math.min(5,Math.floor(value.count)),lastAt:value.lastAt};
 }
 export function nextRepeatStreak(previous,action,elapsed){

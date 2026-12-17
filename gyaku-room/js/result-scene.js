@@ -23,12 +23,12 @@ export function createResultScene(canvas,bubble){
     const left=Math.max(0,Math.min(900-width,x-width/2));
     const top=Math.max(0,Math.min(620-height,y-height*.76));
     ctx.setTransform(1,0,0,1,-left,-top);
-    drawRoom({night:finalScene.night,blanketPresent,bedOffset,crumbsEaten:finalScene.crumbsEaten,toiletMarks,toiletScale:profile.baby?.65:profile.spriteScale});
+    drawRoom({night:finalScene.night,boxPresent:scene.boxPresent,blanketPresent,bedOffset,crumbsEaten:finalScene.crumbsEaten,toiletMarks,toiletScale:profile.baby?.65:profile.spriteScale});
     if(finalScene.outdoors)drawIndoorOutdoorItems(ctx,painter,{position:{x:finalScene.x,y:finalScene.y},originalKind,kind,baby:profile.baby,spriteScale:profile.spriteScale,toyPresent,sasumataPresent,pochettePresent});
     if(ballX!==null)painter.drawBall(ballX,ballFloorY);
     const renderCharacter=finalScene.outdoors?frame=>drawOutdoorScene(ctx,drawCharacter,frame):drawCharacter;
     const anchor=renderCharacter({
-      kind,originalKind,baby:profile.baby,spriteScale:profile.spriteScale,x,y,t:0,face:'despair',pose:kind==='buna'&&finalScene.pose==='supine'?'supine':'collapsed',dead:true,
+      kind,originalKind,sex:scene.individual?.sex,baby:profile.baby,spriteScale:profile.spriteScale,x,y,t:0,face:'despair',pose:kind==='buna'&&finalScene.pose==='supine'?'supine':'collapsed',dead:true,
       damage:vitals.damage,missingLimbs:vitals.missingLimbs,toyPresent,pochettePresent,capePresent,sasumataPresent
     });
     bubble.textContent=deathUtterance(kind);

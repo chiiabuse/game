@@ -16,7 +16,7 @@ export function drawInitialHunger(random=Math.random){
   // Round up to a whole internal hunger point so the displayed percentage matches the draw.
   return Math.ceil(percent*vitalLimits.hungerSeconds/100);
 }
-const physicalDamage={slap:15,poke:6,kick:40,ballHit:25,roughToilet:35};
+const physicalDamage={pluck:30,slap:15,poke:6,kick:40,ballHit:25,roughToilet:35,roughJiku:60};
 const nourishment={feed:vitalLimits.hungerSeconds*.70,snack:vitalLimits.hungerSeconds*.25};
 const bodyRecovery={feed:10,snack:7,treat:30};
 const bodyRecoveryRates={idle:.2,sleep:1};
@@ -89,12 +89,12 @@ export function applyBunaToiletDeath(vitals,elapsed){
 export function physicalActionDamage(action,{baby=false}={}){
   return Math.round((physicalDamage[action]||0)*(baby?1.5:1));
 }
-export function applyVitalAction(vitals,action,{baby=false,elapsed=0,kind=null,random=Math.random}={}){
+export function applyVitalAction(vitals,action,{baby=false,elapsed=0,kind=null,random=Math.random,targetPart=0}={}){
   if(vitals.dead)return false;
   if(Object.hasOwn(physicalDamage,action)){
     const damage=physicalActionDamage(action,{baby});
     if(supportsLimbLoss(kind)){
-      const missing=rollLimbLoss(vitals.missingLimbs||0,action,baby,random);
+      const missing=action==='pluck' ? (vitals.missingLimbs|targetPart) : rollLimbLoss(vitals.missingLimbs||0,action,baby,random);
       if(missing)vitals.missingLimbs=missing;
     }
     if(applyBodyDamage(vitals,damage,'injury',elapsed))return true;

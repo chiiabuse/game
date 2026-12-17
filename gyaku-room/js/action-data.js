@@ -130,10 +130,13 @@ export const careIds = [
 ];
 
 export const extraActions = {
+  takeBox:{name:'段ボールを奪う'},
+  returnBox:{name:'段ボールを戻す'},
   cape:{name:'マントを渡す',first:'赤いマントを着けた。',reducedText:'伏せたままの体に、赤いマントを着けた。',startFace:'smile'},
   takeCape:{name:'マントを奪う',first:'身に着けていたマントを取り上げた。',reducedText:'伏せたまま、身に着けていたマントを取り上げられた。',startFace:'surprise'},
   sasumata:{name:'さすまたを渡す',first:'さすまたを差し出した。',reducedText:'伏せた体のそばに、さすまたを置いた。',startFace:'smile',lines:{evil:['サス！ チャルノ！','チャル、サス、モッテル！'],normal:['わァ！ サス……！','サス、アリガト……！']}},
   takeSasumata:{name:'さすまたを奪う',first:'さすまたを取り上げた。',reducedText:'伏せた体のそばから、さすまたを取り上げた。',startFace:'surprise',lines:{evil:['サス！ チャルノ！','カエセ！ チャルノ、サス！'],normal:['アッ……サス……！','サス、カエシテ……オネシマ……']}},
+  pluck:{name:'毟り取る',first:'手でつかまれ、痛みに身を震わせた。'},
   leaveOutside:{name:'屋外に放置する'},
   bringInside:{name:'部屋に入れる'},
   washBody:washAction,

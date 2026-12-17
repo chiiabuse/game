@@ -1,7 +1,10 @@
+import { selectCommandTab } from './compact-ui.js';
+import { idleJikuTopic, jikuSpeech } from './jiku-dialogue.js';
+import { canStartJikuCommand, jikuContact, jikuLaunch, jikuLanding, jikuLandingReply, jikuCommandDuration, jikuDuration, tryStartJiku, interruptJiku, updateJikuAction, saveJiku } from './jiku-action.js';
 import { chooseSleepMoment, sleepMotionFrame, sleepMomentDuration } from './sleep-moment.js';
 import { babyHeroSteps, babyHeroFrame, heroPlaySteps, heroPatrolProgress, isHeroPatrol } from './hero-play.js';
 import { renderSubjectState } from './subject-state-view.js';
-import { freezingDamage, freezingLines, thawSeconds, shiverOffset, advanceOutdoorState, outdoorPresentation, outdoorColdLines, outdoorReturnLines, finishOutdoorToiletMeal, depositOutdoorToilet } from './outdoor-state.js';
+import { freezingDamage, severeFreezingDamage, freezingLines, shiverOffset, advanceOutdoorState, outdoorPresentation, outdoorColdLines, outdoorReturnReaction, finishOutdoorToiletMeal, depositOutdoorToilet } from './outdoor-state.js';
 import { drawOutdoorScene, drawIndoorOutdoorItems } from './outdoor-scene.js';
 import { disciplineFoodLines, createFeedingApproach, feedingFrame, feedingEatSeconds } from './feeding.js';
 import { adverseReplyCandidates, idleReplyCandidates, attachmentReplyCandidates, careReplyCandidates, commandReplyLines, tapReplyCandidates } from './reply-candidates.js';
@@ -20,20 +23,20 @@ import { initialCharacterPosition, createCommandDisplacement, boundedCommandFram
 import { attackTiming, attackMotionFrame, clapTiming, defaultOpeningDuration, commandInputDelays, reactionInputReady } from './impact-timing.js';
 import { vitalLimits, drawInitialHunger, customInitialHunger, physicalActionDamage, applyVitalAction, advanceVitals, startPoisonCountdown, poisonStage, applyToiletMeal, applyBunaToiletDeath, deathCauseInfo, hungerMoment, hungerStage, hungerRequestThreshold, hungerWeakness, isHungerWeakened, canEatToiletMarkFromHunger, hungerWeaknessFace } from './vital-state.js';
 import { poisonSymptoms, finalPoisonLines, immobileCommandResponses } from './poison-dialogue.js';
-import { limbLossLine, limbLossDescription } from './limb-loss.js';
+import { limbs, limbName, pickRemainingPart, supportsLimbLoss, allBodyParts, limbLossLine, limbLossDescription } from './limb-loss.js';
 import { createLethalImpact, advanceLethalImpact } from './death-sequence.js';
-import { addRunHighlight } from './run-highlights.js';
+import { addRunHighlight, jikuLossText } from './run-highlights.js';
 import { createJournalView } from './journal-view.js';
-import { createEndScreen } from './end-screen.js';
-import { portraitSVG, renderPortrait, renderSubjectProfile, subjectVitalLabels, personalityHTML } from './subject-profile.js';
+import { createEndScreen, elapsedHundredths, formatElapsed } from './end-screen.js';
+import { portraitSVG, renderSex, renderPortrait, renderSubjectProfile, subjectVitalLabels, personalityHTML } from './subject-profile.js';
 import { createObservationBook } from './observation-book.js';
 import { createObservationView } from './observation-view.js';
 import { drawTitleArt } from './title-art.js';
 import { nextRepeatStreak } from './action-repeat.js';
-import { pickupTypes, pickupLengthRange, pickupLengthBands, createIndividual, individualInitialEmotions, individualProfile } from './individuality.js';
-import { rememberEvent, softenEventMemory, fadeEventMemory, recallEvent } from './event-memory.js';
+import { pickupTypes, hasAdultSex, pickupLengthRange, pickupLengthBands, createIndividual, individualInitialEmotions, individualProfile } from './individuality.js';
+import { memoryCareCandidates, rememberEvent, softenEventMemory, fadeEventMemory, recallEvent } from './event-memory.js';
 import { bindDialogKeyboard } from './dialog-keyboard.js';
-import { readProfileSnapshot, profileFormKind, resolveProfileForm, createBehaviorStates, createReliefMemory } from './profile-state.js';
+import { readJiku, advanceJiku, readProfileSnapshot, profileFormKind, resolveProfileForm, createBehaviorStates, createReliefMemory } from './profile-state.js';
 import { resolveDisplayedFace, resolveIdleFace, resolvePose, automaticPoseFaces } from './display-policy.js';
 import { createRoomPainter, feedingBowl, waterDish, drawWaterDish } from './room-painter.js';
 import { sceneViewport, visibleSceneBounds } from './scene-viewport.js';
@@ -44,8 +47,8 @@ import { chooseApproachLine } from './approach-dialogue.js';
 import { chooseWeighted } from './random-choice.js';
 import { commandReplyCandidates, rememberCommandReply } from './command-reply-variety.js';
 import { dialogueFace, faceTones, characterVoice, softenModestRequests } from './dialogue-policy.js';
-import { toySleepChance, toyTalkFace, toyTalkSteps, finishToyTalk, lossAttachmentScale, pochetteIsWorn } from './item-attachment.js';
-import { drinkingSteps, planAfterglow, satisfiedSongStep, toiletAfterglowStep, toiletSceneLines, modestToiletMissFace } from './afterglow-plan.js';
+import { favoriteReunion, favoriteExchange, favoriteReaction, favoriteSearchChance, favoriteSearchStep, withBabyPrefix, favoriteDebut, favoriteLine, updateFavorite, femaleMomentAllowed, toySleepChance, toyTalkFace, toyTalkSteps, finishToyTalk, lossAttachmentScale, pochetteIsWorn } from './item-attachment.js';
+import { windowSteps, drinkingSteps, planAfterglow, satisfiedSongStep, toiletAfterglowStep, toiletSceneLines, modestToiletMissFace } from './afterglow-plan.js';
 import { reactionDescription, reactionOpeningText, reducedReactionText, commandWindupText, actionTitle } from './reaction-description.js';
 import { profiles, careIds, actionIds, extraActions } from './game-data.js';
 import { readSave, writeSave, removeSave, readSelected, writeSelected, readRoomNight, writeRoomNight, readCustomPickupSettings, writeCustomPickupSettings, readLastResult, writeLastResult } from './storage.js';
@@ -98,7 +101,7 @@ let titleArt=null;
 let gameSessionStarted=false;
 const { drawShelter, drawRoom } = createRoomPainter(ctx,painter,()=>document.createElement('canvas'));
 const disabledAfterDeath=['pause','speed','choose','reset','open-details'];
-const knownActionIds=new Set([...actionIds,'poisonFeed','disciplineFeed','cape','takeCape','sasumata','takeSasumata','leaveOutside','bringInside']);
+const knownActionIds=new Set([...actionIds,'poisonFeed','disciplineFeed','cape','takeCape','sasumata','takeSasumata','leaveOutside','bringInside','takeBox','returnBox','pluck']);
 // A profile may omit a retired behavior, so resolve slots from its actual state list.
 let behaviorIndex;
 function supportsSasumata(){
@@ -108,11 +111,16 @@ function supportsSasumata(){
 const stateDependentActions={
   cape:()=>!capePresent,
   takeCape:()=>capePresent,
+  pluck:()=>supportsLimbLoss(kind)&&vitals.missingLimbs!==allBodyParts,
   leaveOutside:()=>!outdoor.active,
   bringInside:()=>outdoor.active,
   sasumata:()=>supportsSasumata()&&!sasumataPresent,
   takeSasumata:()=>supportsSasumata()&&sasumataPresent,
+  assistJiku:jikuCommandAvailable,
+  roughJiku:()=>jikuCommandAvailable(true),
   roughToilet:()=>kind==='buna',
+  takeBox:()=>boxPresent,
+  returnBox:()=>!boxPresent,
   shift:()=>blanketPresent,
   blanket:()=>blanketPresent,
   takePochette:()=>pochettePresent,
@@ -127,21 +135,24 @@ const conditionalActionButtons=Object.keys(stateDependentActions).map(action=>[a
 let renderedDeathState,renderedCommandBlock;
 let lastBunaMood;
 let lastActivity;
-let displayedElapsedSecond=null;
+let displayedElapsedUnits=null;
+let displayedFinalTime=false;
 
 let selected = readSelected(profiles);
 const initialSlot=selected||'evil';
+const initialSave=readSave(initialSlot);
+observationBook.restoreDiscoveries(selected?initialSave.discoveries:null);
 let {
-  kind,profile,individual,vitals,elapsed,logs,seen,toyPresent,ballX,pochettePresent,capePresent,sasumataPresent,blanketPresent,
-  bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,outdoor,itemAttachment,eventMemory,highlights,finalScene
-}=readProfileSnapshot(readSave(initialSlot),initialSlot);
+  kind,profile,individual,vitals,elapsed,clockOffset,logs,seen,toyPresent,ballX,pochettePresent,capePresent,sasumataPresent,boxPresent,blanketPresent,
+  bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,jiku,outdoor,itemAttachment,eventMemory,highlights,finalScene
+}=readProfileSnapshot(initialSave,initialSlot);
 let lastResult=readLastResult(profiles);
 if(!lastResult&&selected&&vitals.dead){
   lastResult={originalKind:selected,save:readSave(selected)};
   writeLastResult(lastResult);
 }
 let viewingPreviousResult=false;
-const renderBalanceValues=createBalanceValuesView(document,()=>({emotions,despair,toilet}));
+const renderBalanceValues=createBalanceValuesView(document,()=>({emotions,despair,toilet,jiku}));
 let paused = false;
 let speed = 1;
 let night = readRoomNight();
@@ -209,6 +220,7 @@ const hungerRequestInterval=25;
 let nextHungerAt=0;
 let nextSongAt=0;
 let nextDrinkAt=0;
+let nextWindowAt=0;
 const scoldedPrideUntil=new Map();
 let nextToiletHelpCueAt=0;
 let showingBunaToiletDistress=false;
@@ -218,8 +230,8 @@ function showResults(){
   $('game-main').inert=true;
   const scene=finalScene||{x,y,night:false,crumbsEaten:false};
   renderEndScreen({
-    profile,individual,elapsed,emotions,vitals,actionCounts,highlights,logs,kind,originalKind:selected||kind,
-    finalScene:scene,toyPresent,pochettePresent,capePresent,sasumataPresent,blanketPresent,bedOffset,ballX,toiletMarks:toilet.marks
+    profile,individual,elapsed,clockOffset,emotions,vitals,jiku,itemAttachment,actionCounts,highlights,logs,kind,originalKind:selected||kind,
+    finalScene:scene,toyPresent,pochettePresent,capePresent,sasumataPresent,boxPresent,blanketPresent,bedOffset,ballX,toiletMarks:toilet.marks
   },stamp);
 }
 function openPreviousResult(){
@@ -237,16 +249,18 @@ function openPreviousResult(){
     toiletMarks:snapshot.toilet.marks},stamp);
 }
 function captureFinalScene(x,y){
-  return {...(outdoor.active?{outdoors:true}:{}),x,y,night,crumbsEaten:crumbsEaten(),pose:kind==='buna'&&lastLivingPose==='supine'?'supine':'collapsed'};
+  return {...(outdoor.active?{outdoors:true}:{}),x,y,night,crumbsEaten:crumbsEaten(),pose:kind==='buna'&&(lastLivingPose==='supine'||vitals.cause==='toiletBlocked')?'supine':'collapsed'};
 }
 function crumbsEaten(){
   const crumbKey=kind==='red'?'wash':'crumb';
   return states[current].key===crumbKey&&stateTime>=6;
 }
 function finishRun(){
+  interruptJiku(jiku,elapsed);
   // Lethal state has already been latched by vital-state; never schedule another reaction.
   presentPendingLossReport();
   elapsed=vitals.diedAt;
+  updateElapsedClock();
   observationBook.unlock('death.'+vitals.cause);
   lethalImpact=null;
   reaction=null;
@@ -329,8 +343,8 @@ function careReply(base,action,phase,scene,remembered){
   }
   return reply;
 }
-function changeEmotions(action,count,lossScale=1){
-  Object.assign(emotions,actionEmotionValues(emotions,action,count,kind,individual,lossScale,profile.baby));
+function changeEmotions(action,count,lossScale=1,favorite=false){
+  Object.assign(emotions,actionEmotionValues(emotions,action,count,kind,individual,lossScale,profile.baby,favorite));
 }
 function despairReply(action){
   const lines=careIds.includes(action)?despairCareLines(action):despairLines(profile.baby);
@@ -418,7 +432,6 @@ function advanceToiletMeal(seconds){
     if(applyToiletMeal(vitals,elapsed))finishRun();
     else{
       presentActivity((outdoor.active?'屋外で':'')+'ヤンパァを食べ終え、空腹が和らいだが、身体ダメージを受けた。');
-      if(outdoor.active)persist();
     }
     return true;
   }
@@ -452,6 +465,7 @@ function advanceItemMemory(d){
   if(sasumataPresent&&!outdoor.active)itemAttachment.sasumata=Math.min(86400,itemAttachment.sasumata+d);
   if(capePresent)itemAttachment.cape=Math.min(86400,itemAttachment.cape+d);
   if(pochettePresent&&(!outdoor.active||pochetteIsWorn(kind,profile.baby)))itemAttachment.pochette=Math.min(86400,itemAttachment.pochette+d);
+  updateFavorite(itemAttachment,individual);
   reliefMemory.cooldown=Math.max(0,reliefMemory.cooldown-d);
   if(reliefMemory.threatened&&emotions.fear<25){
     reliefMemory.calmTime+=d;
@@ -461,21 +475,83 @@ function advanceItemMemory(d){
 function attachmentReplies(action){
   return attachmentReplyCandidates(action,reaction,profile.baby);
 }
+function femaleMomentReady(){
+  return individual.sex==='female'&&!profile.baby&&!outdoor.active&&!night&&!despair.active
+    &&!weakenedByHunger()&&vitals.poisonDeadline===undefined&&!toiletTrip&&!toiletMeal
+    &&!toiletProtestPending&&toilet.urge<toiletUrgeLimit&&!limbLossSpeechActive();
+}
+function favoriteHeld(){
+  switch(itemAttachment.favorite){
+    case 'kumacha':return toyPresent;
+    case 'pochette':return pochettePresent;
+    case 'sasumata':return sasumataPresent;
+    case 'cape':return capePresent;
+    default:return false;
+  }
+}
+function canStartFavoriteMoment(){
+  return !(night||outdoor.active||paused||reaction||afterglow||toiletTrip||toiletMeal||toiletProtestPending
+    ||toilet.urge>=toiletUrgeLimit||attention>0||vitals.dead||despair.active||weakenedByHunger()
+    ||vitals.poisonDeadline!==undefined||states[current].key==='sleep'
+    ||speechClock<speechProtectedUntil||limbLossSpeechActive());
+}
+function startFavoriteSearch(){
+  const item=itemAttachment.favorite;
+  if(!itemAttachment.announced||favoriteHeld()||elapsed<itemAttachment.nextSearchAt)return false;
+  if(!canStartFavoriteMoment())return false;
+  if(!itemAttachment.searchPending&&Math.random()>=favoriteSearchChance(eventMemory[item].strength))return false;
+  const step=favoriteSearchStep(item,kind,individual,vitals.missingLimbs);
+  itemAttachment.searchPending=false;
+  itemAttachment.nextSearchAt=elapsed+20;
+  const context=characterMotionContext(step.pose);
+  const range=kind==='buna'?90:profile.baby?140:180;
+  const delta=createCommandDisplacement(context,x>450?-range:range,y>490?-45:45);
+  const target={x:x+delta.x,y:y+delta.y,mode:'neutral'};
+  afterglow={action:'favoriteSearch',steps:[step],index:0,age:0,approachRoute:{x,y,target}};
+  stateTime=0;
+  showAfterglowStep();
+  return true;
+}
+function startFavoriteDebut(){
+  const item=itemAttachment.favorite;
+  if(!item||itemAttachment.announced||!favoriteHeld()||!canStartFavoriteMoment())return false;
+  // Searching after a loss is allowed even when the individual is upset.
+  if(emotions.fear>=35||emotions.hate>=45)return false;
+  const step=favoriteDebut(item,kind,individual,vitals.missingLimbs);
+  itemAttachment.announced=true;
+  updateProfile();
+  recordRunHighlight('favoriteDebut');
+  emotions.satisfaction=Math.min(100,emotions.satisfaction+10);
+  emotions.hate=Math.max(0,emotions.hate-5);
+  emotions.fear=Math.max(0,emotions.fear-5);
+  afterglow={action:'favoriteDebut',steps:[step],index:0,age:0};
+  stateTime=0;
+  showAfterglowStep();
+  persist();
+  return true;
+}
 function startItemMoment(){
-  if(night||!(toyPresent||pochettePresent||capePresent||sasumataPresent))return false;
+  if(night||outdoor.active)return false;
+  const allowFemaleMoments=femaleMomentReady();
+  if(!allowFemaleMoments&&!(toyPresent||pochettePresent||capePresent||sasumataPresent))return false;
   const stage=poisonStage(vitals,elapsed);
   if(stage>=2)return false;
-  if(vitals.dead||weakenedByHunger()||reaction||afterglow||paused||despair.active||emotions.fear>=35||emotions.hate>=45)return false;
-  const plan=idleItemPlan({kind,baby:profile.baby,toyPresent,pochettePresent,capePresent,sasumataPresent,missingLimbs:vitals.missingLimbs,night,individual,itemAttachment,emotions,poisoned:stage>0});
+  if(vitals.dead||weakenedByHunger()||reaction||afterglow||paused||despair.active||emotions.hate>=45)return false;
+  const plan=idleItemPlan({allowFemaleMoments,kind,baby:profile.baby,toyPresent,pochettePresent,capePresent,sasumataPresent,missingLimbs:vitals.missingLimbs,night,individual,itemAttachment,emotions,poisoned:stage>0});
   const candidates=plan.candidates.filter(({step})=>t>=(scoldedPrideUntil.get(step.type)??0));
   if(!candidates.length||Math.random()>plan.probability)return false;
-  const choice=chooseWeighted(candidates).step;
+  const {step:choice,favoriteItem}=chooseWeighted(candidates);
   const hero=choice.type==='heroPlayPrepare',babyHero=choice.type==='babyHeroPrepare';
   let steps=[choice];
   if(choice.type==='toyTalkPrepare')steps=toyTalkSteps(choice,kind,individual);
   else if(babyHero)steps=babyHeroSteps(choice,kind,individual);
   else if(hero)steps=heroPlaySteps(choice);
   else if(choice.type==='sasumataPlayPrepare')steps=sasumataPlaySteps(choice);
+  if(favoriteItem){
+    const target=choice.type==='sasumataPlayPrepare'?steps.at(-1):steps.find(step=>step.lines.length);
+    if(target)target.favoriteItem=favoriteItem;
+    steps.at(-1).favoriteCompletion=true;
+  }
   afterglow={action:'idleItem',steps,index:0,age:0};
   if(hero||babyHero){
     const context=characterMotionContext();
@@ -499,18 +575,182 @@ function startNannareDance(){
   showAfterglowStep();
   return true;
 }
+function jikuActionContext(){
+  return {
+    kind,individual,vitals,outdoor,despair,toilet,reaction,elapsed,paused,night,
+    asleep:sleepLocation(poisonStage(vitals,elapsed),weakenedByHunger())!==null,
+    busy:!!(afterglow||toiletTrip||toiletMeal||toiletProtestPending||attention>0||limbLossSpeechActive()),
+    hungerRequest:vitals.hunger>=hungerRequestThreshold&&t>=nextHungerAt
+  };
+}
+const jikuActivity='座って、ソロジクをしている。';
+function jikuCommandRunning(){return afterglow?.step.type==='jikuCommand';}
+function jikuPresentation(){return afterglow?.action==='jikuDone'||jikuCommandRunning();}
+function jikuCommandAvailable(rough=false){
+  return !!jiku&&!toiletMeal&&!limbLossSpeechActive()&&canStartJikuCommand(jiku,jikuActionContext(),rough);
+}
+function startJikuCommand(command){
+  const rough=command==='roughJiku';
+  const initialFace=rough?displayedFace(kind,states[current].key):'plead';
+  resetIdleState();
+  pendingFutonSleepSpeech=false;
+  current=behaviorIndex.look;
+  stateTime=attention=0;
+  distanceMode='neutral';
+  lastIdleObservation=null;
+  clearSpeechTiming();
+  $('speech').classList.remove('show');
+  const step={type:'jikuCommand',pose:kind==='buna'?'supine':'sit',face:initialFace};
+  afterglow={action:command,step,rough,age:0};
+  const text=rough?'警戒して、体をこわばらせている。':'期待した様子で、じっとしている。';
+  presentCommandActivity(command,incrementActionCount(command),text);
+  setText('mood',$('action').textContent);
+  actionUI();
+}
+function speakJikuTopic(topic,seconds,observation){
+  const line=jikuSpeech(topic,kind,individual,sceneUtterances);
+  speak(line,seconds,{literal:kind!=='buna',faceOverride:line.face,interruptible:true,observation});
+}
+function tryIdleJikuSpeech(){
+  if(!jiku||afterglow||toiletTrip||toiletMeal||toiletProtestPending||limbLossSpeechActive()
+    ||speechClock<speechProtectedUntil||pendingSpeech||speechClock<poisonSpeechUntil)return false;
+  const topic=idleJikuTopic(jiku,jikuActionContext(),emotions);
+  if(!topic)return false;
+  speakJikuTopic(topic,4,'reaction.jikuRequest');
+  const brazen=temperamentKeyFor(kind,individual)==='brazen';
+  const text=kind==='buna'
+    ?(brazen?'ジク欲が高まり、こちらに向かって強く鳴いている。':'ジク欲が高まり、落ち着かない様子で小さく鳴いている。')
+    :(brazen?'こちらを見て、チンヨチをせがんでいる。':'そわそわしながら、遠慮がちにこちらに助けを求めている。');
+  setText('mood',text);
+  presentActivity(text,'idle:jiku',true);
+  return true;
+}
+function speakJikuProgress(face){
+  if(kind==='buna'){
+    speak({text:'',tone:'happy'},2,{faceOverride:face,interruptible:true});
+    return;
+  }
+  speakSceneLines([{text:'ハァ……ハァ……'},{text:'チャル……キモチイッ！'}],
+    'jikuProgress',2,{literal:true,interruptible:true,faceOverride:face});
+}
+const jikuStillSeconds=3;
+function recordJikuActivity(text){
+  const narration=showActivity(text);
+  setText('mood',narration);
+  record(narration);
+}
+function finishJikuCommand(){
+  const {action,rough}=afterglow;
+  jiku.value=0;
+  changeEmotions(action,1);
+  if(rough){
+    jiku.lost=true;
+    recordRunHighlight('jikuLoss');
+    updateProfile();
+    if(applyVitalAction(vitals,action,{kind,elapsed})){
+      finishRun();
+      return;
+    }
+  }
+  const pose=kind==='buna'?(rough?'flat':'supine'):(rough?'prone':'sit');
+  const step={type:'jikuResult',duration:rough?3:jikuStillSeconds+4,pose,face:rough?'hurt':'waking'};
+  afterglow={action:'jikuDone',steps:[step],step,index:0,age:0,realTime:true};
+  if(rough){
+    // Finish reading the landing line, then leave a brief pause before the next one.
+    afterglow.replyAt=Math.max(0,speechUntil-speechClock)+.45;
+    afterglow.rough=true;
+    step.duration+=afterglow.replyAt;
+  }else{
+    afterglow.replyAt=jikuStillSeconds;
+    speak(kind==='buna'?'ブッ……！':'ウッ……',afterglow.replyAt,{literal:true,interruptible:true,faceOverride:step.face});
+  }
+  if(rough)recordJikuActivity('伏せたまま動けずにいる。'+jikuLossText);
+  else{
+    setText('mood',showActivity('ぼんやりとした表情で、じっとしている。'));
+    persist();
+  }
+  actionUI();
+}
+function startJikuMoment(napEnded=false){
+  if(!night||!jiku)return false;
+  // A completed nap gets one turn before the next sleep choice.
+  const context=jikuActionContext();
+  if(napEnded)context.asleep=false;
+  const started=tryStartJiku(jiku,context,elapsed);
+  if(!started)return false;
+  resetIdleState();
+  pendingFutonSleepSpeech=false;
+  current=behaviorIndex.look;
+  stateTime=0;
+  distanceMode='neutral';
+  lastIdleObservation=null;
+  clearSpeechTiming();
+  if(started==='noArms'){
+    const brazen=temperamentKeyFor(kind,individual)==='brazen';
+    const step={type:'jikuNoArms',duration:3,pose:'crouch',face:brazen?'cry':'worried',fixedFace:true,
+      lines:brazen?['オテテ、ナイッ！ ソロジク、デキナッ！']:['オテテ、ナイカラ……チャル、デキナ……'],
+      text:'手がないことに気づき、しょんぼりとうずくまった。'};
+    afterglow={action:step.type,steps:[step],index:0,age:0};
+    showAfterglowStep();
+    persist();
+    return true;
+  }
+  speak('……',3,{literal:true,interruptible:true,faceOverride:'neutral'});
+  observationBook.unlock('behavior.soloJiku');
+  setText('mood',jikuActivity);
+  presentActivity(jikuActivity);
+  return true;
+}
+function finishJikuMoment(){
+  // Allow the last line to be read even at double speed, without another log.
+  const brazen=temperamentKeyFor(kind,individual)==='brazen';
+  const step={type:'jikuDone',duration:jikuStillSeconds,pose:'backSit',face:'neutral'};
+  const turn={type:'jikuTurn',duration:2,pose:'sit',face:brazen?'smile':'worried',lines:[],
+    text:brazen?'にっこり笑って振り向いた。':'申し訳なさそうに振り向いた。'};
+  afterglow={action:'jikuDone',steps:[step,turn],step,index:0,age:0,realTime:true};
+  showActivity('背を向けたまま、静かに座っている。');
+  setText('mood',$('action').textContent);
+  speakSceneLines([{text:'……ウッ！'},{text:'……デタッ……'}],'jikuDone',step.duration,
+    {literal:true,interruptible:true,faceOverride:step.face});
+}
+function stopJikuMoment(){
+  if(!interruptJiku(jiku,elapsed))return;
+  clearSpeechTiming();
+  $('speech').classList.remove('show');
+  setText('mood',emotionMood(emotions,kind,individual));
+  showActivity('静かに様子をうかがっている。');
+}
 function startIdleMoment(stateFinished){
-  if(!stateFinished)return startNannareDance();
+  if(!stateFinished)return (itemAttachment.searchPending&&startFavoriteSearch())||startNannareDance();
+  if(startFavoriteDebut()||startFavoriteSearch()||startJikuMoment())return true;
   // Roll for water once, before a hunger plea can claim the turn.
   if(vitals.hunger>=hungerRequestThreshold){
     return startWaterMoment()||startHungerMoment()||startNannareDance()||startItemMoment();
   }
-  return startNannareDance()||startSatisfiedSong()||startWaterMoment()||startItemMoment();
+  return startNannareDance()||startSatisfiedSong()||startWaterMoment()||startItemMoment()||startWindowMoment();
 }
-function startWaterMoment(afterMeal=false){
-  if(night||outdoor.active||paused||reaction||afterglow||toiletTrip||toiletMeal||t<nextDrinkAt||attention>0||vitals.dead||despair.active||weakenedByHunger()
+function canStartIndoorWalk(){
+  if(night||outdoor.active||paused||reaction||afterglow||toiletTrip||toiletMeal||attention>0||vitals.dead||despair.active||weakenedByHunger()
     ||toilet.urge>=toiletUrgeLimit||poisonStage(vitals,elapsed)>0||emotions.fear>=35||emotions.hate>=45
     ||speechClock<speechProtectedUntil||limbLossSpeechActive())return false;
+  return true;
+}
+function startWindowMoment(){
+  if(t<nextWindowAt||!canStartIndoorWalk()||states[current].key==='sleep'||(distanceMode!=='neutral'&&distanceMode!=='approach')
+    ||vitals.hunger>=hungerRequestThreshold||Math.random()>=.15)return false;
+  const hesitant=actionCounts.leaveOutside>0;
+  const target={x:228,y:394,mode:'neutral'};
+  const travel=Math.max(.6,Math.hypot(target.x-x,target.y-y)/(kind==='buna'?115:175));
+  const steps=windowSteps(kind,individual,hesitant,travel);
+  if(toilet.reminderAt!==null&&elapsed+steps.reduce((sum,step)=>sum+step.duration,0)>=toilet.reminderAt)return false;
+  afterglow={action:'window',steps,index:0,age:0,approachRoute:{x,y,target}};
+  nextWindowAt=t+60;
+  stateTime=0;
+  showAfterglowStep();
+  return true;
+}
+function startWaterMoment(afterMeal=false){
+  if(t<nextDrinkAt||!canStartIndoorWalk())return false;
   if(!afterMeal&&states[current].key==='sleep')return false;
   const hungry=vitals.hunger>=hungerRequestThreshold;
   const probability=afterMeal ? .6 : hungry ? .25 : .12;
@@ -520,7 +760,7 @@ function startWaterMoment(afterMeal=false){
   const steps=drinkingSteps(kind,profile.baby,temperamentKeyFor(kind,individual)==='brazen',travel,hungry);
   // Leave time for the scheduled cleanup reminder, including any request after a drink.
   if(toilet.reminderAt!==null&&elapsed+steps.reduce((sum,step)=>sum+step.duration,0)>=toilet.reminderAt)return false;
-  afterglow={action:'water',steps,index:0,age:0,waterRoute:{x,y,target:{...target,mode:'neutral'}}};
+  afterglow={action:'water',steps,index:0,age:0,approachRoute:{x,y,target:{...target,mode:'neutral'}}};
   stateTime=0;
   showAfterglowStep();
   return true;
@@ -530,9 +770,10 @@ function startSatisfiedSong(){
   if(speechClock<speechProtectedUntil||limbLossSpeechActive())return false;
   const step=satisfiedSongStep(kind,emotions);
   if(!step)return false;
-  if(profile.baby&&Math.random()<.5)return false;
+  const chance=profile.baby ? .35 : .5;
+  if(Math.random()<1-chance)return false;
   afterglow={action:'sing',realTime:true,steps:[step],index:0,age:0};
-  nextSongAt=t+40;
+  nextSongAt=t+60;
   stateTime=0;
   showAfterglowStep();
   return true;
@@ -547,15 +788,20 @@ function nextEmotionalState(previous=current){
 function usesToiletPraise(r,phase){
   return !!r?.toiletPraise&&(phase!==0||!r.memory);
 }
+function equipmentReply(action,phase,lines,tone){
+  const candidates=lines.map(text=>({text,tone,weight:1}));
+  const memory=reaction?.action===action?reaction.memory:null;
+  return chooseReply(memoryCareCandidates(candidates,memory,phase),{action,phase});
+}
 function actionReply(action,phase){
   if((action==='sasumata'||action==='takeSasumata')&&!despair.active){
     const lines=sasumataReply(action,vitals.missingLimbs,temperamentKeyFor(kind,individual)==='modest');
-    return chooseReply(lines.map(text=>({text,tone:action==='sasumata'?(sasumataHand(vitals.missingLimbs)?'happy':'sad'):'sad',weight:1})),{action,phase});
+    return equipmentReply(action,phase,lines,action==='sasumata'&&sasumataHand(vitals.missingLimbs)?'happy':'sad');
   }
   if(despair.active)return despairReply(reaction?.foodType==='disciplineFeed'?'disciplineFeed':action);
   if(action==='cape'||action==='takeCape'){
     const tone=action==='cape'?'happy':temperamentKeyFor(kind,individual)==='brazen'?'angry':'sad';
-    return chooseReply(capeReply(action,kind,individual).map(text=>({text,tone,weight:1})),{action,phase});
+    return equipmentReply(action,phase,capeReply(action,kind,individual),tone);
   }
   const active=reaction?.action===action?reaction:null;
   if(usesToiletPraise(active,phase)){
@@ -581,11 +827,11 @@ function simulationPaused(){
   return paused || !$('details-scrim').hidden;
 }
 function simulationBlocked(){
-  return frontScreen!=='game'||simulationPaused()||!$('picker').hidden||!$('reset-dialog').hidden;
+  return frontScreen!=='game'||simulationPaused()||!$('picker').hidden||!$('reset-dialog').hidden||!$('pluck-dialog').hidden;
 }
 function commandsBlocked({allowCareReaction=false,allowOutdoor=false}={}){
   const reactionBlocks=reaction&&!reactionInputReady(reaction)&&!(allowCareReaction&&careIds.includes(reaction.action));
-  return outdoor.active&&!allowOutdoor||vitals.dead||Boolean(reactionBlocks)||Boolean(toiletTrip)||toiletProtestPending||isFutonWaking()||isEatingToiletMark()&&!outdoor.active||simulationBlocked();
+  return jikuCommandRunning()||outdoor.active&&!allowOutdoor||vitals.dead||Boolean(reactionBlocks)||Boolean(toiletTrip)||toiletProtestPending||isFutonWaking()||isEatingToiletMark()&&!outdoor.active||simulationBlocked();
 }
 function isFutonWaking(){return afterglow?.step.type==='futonWake';}
 function isEatingToiletMark(){return toiletMeal?.eatUntil!=null;}
@@ -618,13 +864,14 @@ function renderCommandAvailability(blocked){
     for(const id of ordinaryActionIds)setDisabled(id,ordinaryBlocked);
     renderedCommandBlock=ordinaryBlocked;
   }
-  for(const [id,action] of conditionalActionButtons)setDisabled(id,blocked||outdoor.active&&action!=='bringInside'||!stateDependentActions[action]());
+  for(const [id,action] of conditionalActionButtons)setDisabled(id,blocked||!actionAvailable(action));
 }
 function commandStatus(){
   if(lethalImpact||(vitals.dead&&toiletTrip?.rough))return '衝撃を受けています';
   if(vitals.dead)return '終了 · リザルトを表示します';
   if(paused)return '一時停止中';
   if(outdoor.active)return '屋外に放置中 · 部屋に入れられます';
+  if(jikuCommandRunning())return 'チンヨチ中';
   if(isFutonWaking())return '寝起き中';
   if(toiletTrip?.rough)return 'ポンヨチ(虐)中';
   if(reaction)return reactionInputReady(reaction)?'反応中 · 続けて操作できます':'反応中 · '+reaction.count+'回目';
@@ -646,20 +893,23 @@ function actionUI() {
   vitalUI();
   const blocked=commandsBlocked({allowOutdoor:true});
   renderCommandAvailability(blocked);
+  setHidden('assistJiku',!jiku);
+  setHidden('roughJiku',!jiku);
   const hideAssist=kind!=='buna';
   setHidden('assistToilet',hideAssist);
   setHidden('roughToilet',hideAssist);
+  setHidden('pluck',!supportsLimbLoss(kind));
   const hints=commandHintContext(blocked);
   setDisabled('assistToilet',!hints.canAssist);
   setDisabled('cleanToilet',blocked||outdoor.active||!hasToiletMarks(toilet));
-  setText('cape',capePresent?'マントを装着しています':'マントを渡す');
+  setText('cape',capePresent?'マント装着中':hints.returnCape?'マントを返す':'マントを渡す');
   const hideSasumata=!supportsSasumata();
   setHidden('sasumata',hideSasumata);
   setHidden('takeSasumata',hideSasumata);
-  setText('sasumata',sasumataPresent?'さすまた所持中':'さすまたを渡す');
+  setText('sasumata',sasumataPresent?'さすまた所持中':hints.returnSasumata?'さすまたを返す':'さすまたを渡す');
   setText('gift',toyPresent?'ぬいぐるみ所持中':hints.returnToy?'ぬいぐるみを返す':'ぬいぐるみを渡す');
   setText('toy',actionTitle('toy',toyPresent?'toyTaken':'toyShown'));
-  setText('pochette',pochettePresent?(profile.baby||kind==='buna'?'ポシェットで遊んでいます':'ポシェットを装着しています'):
+  setText('pochette',pochettePresent?(profile.baby||kind==='buna'?'ポシェットで遊んでいます':'ポシェット装着中'):
     hints.returnPochette?'ポシェットを返す':'ポシェットを渡す');
   renderCommandHints(hints);
   setText('interact-status',commandStatus());
@@ -694,6 +944,8 @@ function commandHintContext(blocked=commandsBlocked()){
     poisonImmobile,
     assistUrgent:showingBunaToiletDistress,
     canAssist:canAssistToilet(assistNeeded),
+    returnCape:!capePresent&&itemSceneFor('cape',actionCounts)==='capeReturn',
+    returnSasumata:supportsSasumata()&&!sasumataPresent&&itemSceneFor('sasumata',actionCounts)==='sasumataReturn',
     returnToy:!toyPresent&&itemSceneFor('gift',actionCounts,toyPresent)==='giftReturn',
     returnPochette:!pochettePresent&&itemSceneFor('pochette',actionCounts,toyPresent)==='pochetteReturn',
     reminderActive:speechClock<toiletReminderUntil
@@ -703,8 +955,9 @@ let visibleRecommendations=[];
 function renderCommandHints(hints){
   const recommended=outdoor.active?(vitals.dead||hints.blocked?[]:['bringInside']):recommendCommands(hints);
   if(recommended.length){
-    if(recommended.includes('scold'))recommended.push('tab-harm');
-    if(recommended.some(id=>id!=='scold'&&id!=='tab-harm'))recommended.push('tab-care');
+    const hasCare=recommended.some(id=>id!=='scold');
+    if(recommended.includes('scold'))recommended.push('tab-indirect');
+    if(hasCare)recommended.push('tab-care');
   }
   if(recommended.length===visibleRecommendations.length&&recommended.every((id,index)=>id===visibleRecommendations[index]))return;
   for(const id of visibleRecommendations){
@@ -881,14 +1134,21 @@ const commandLogNotes={
 function speakCommandReply(seconds){
   if(limbLossSpeechActive())return;
   const {action,phase,lossScale}=reaction;
+  if(action==='pluck')return;
   const weak=weakenedByHunger()&&action!=='sasumata'&&action!=='takeSasumata';
   if(reaction.foodType==='disciplineFeed'&&!weak&&!despair.active){
-    if(phase===0)speak('……？',seconds,{faceOverride:'surprise',interruptible:true});
+    if(phase===0)speak('……？',seconds,{faceOverride:'alert',interruptible:true});
     else speakSceneLines(disciplineFoodLines(kind,temperamentKeyFor(kind,individual)),'disciplineFeed',seconds,
       {tone:'sad',faceOverride:Math.random()<.5?'cry':'worried',prevoiced:true,literal:kind!=='buna'});
     return;
   }
-  speak(weak?undefined:actionReply(action,phase),seconds,{
+  if(reaction.favoriteScene&&!despair.active&&!weakenedByHunger()){
+    const exchange=reaction.favoriteScene;
+    const scene=favoriteReaction(exchange,phase,kind,individual,reaction.memory);
+    const reply=chooseReply(scene.lines.map(text=>({text,tone:scene.tone,weight:1})),{action,phase});
+    if(scene.tone==='happy')reply.text=withBabyPrefix(reply.text,kind,.8);
+    speak(reply,seconds,{faceOverride:scene.face,interruptible:true});
+  }else speak(weak?undefined:actionReply(action,phase),seconds,{
     faceOverride:commandScoldFace(action),
     // A longer baby pronunciation must not block the praise follow-up at double speed.
     interruptible:!weak&&!despair.active&&phase===0&&usesToiletPraise(reaction,phase)
@@ -972,9 +1232,73 @@ function reactWhilePoisoned(command,action,itemScene){
   persist();
   actionUI();
 }
-function interfere(command){
-  if(!canPerformAction(command))return;
+const pluckParts=Object.entries(limbs);
+function openPluckDialog(){
+  if(!canPerformAction('pluck'))return;
+  for(const [key,part] of pluckParts){
+    const missing=Boolean(vitals.missingLimbs&part);
+    setDisabled('pluck-'+key,missing);
+    setHidden('pluck-'+key+'-missing',!missing);
+  }
+  setHidden('pluck-dialog',false);
+  $('game-main').inert=true;
+  $('pluck-close').focus();
+}
+function closePluckDialog(){
+  if($('pluck-dialog').hidden)return;
+  setHidden('pluck-dialog',true);
+  $('game-main').inert=false;
+  if(!$('pluck').hidden&&!$('pluck').disabled)$('pluck').focus();
+}
+function choosePluckPart(part){
+  if($('pluck-dialog').hidden)return;
+  closePluckDialog();
+  interfere('pluck',part);
+}
+function changeBox(command){
+  const returning=command==='returnBox';
+  const hidden=shelterOccludes();
+  boxPresent=returning;
+  reaction=null;
+  afterglow=null;
+  distanceMode='neutral';
+  attention=stateTime=0;
+  current=behaviorIndex.look;
   resumeIdle=false;
+  clearSpeechTiming();
+  const delta=returning?-5:hidden?15:5;
+  emotions.hate=Math.max(0,Math.min(100,emotions.hate+delta));
+  emotions.satisfaction=Math.max(0,Math.min(100,emotions.satisfaction-delta));
+  emotions.fear=Math.max(0,Math.min(100,emotions.fear+(returning?-5:hidden?20:3)));
+  const text=returning?'段ボールを元の場所に戻した。':hidden?'隠れていた段ボールを奪われ、姿があらわになった。':'段ボールを取り上げた。';
+  if(isPoisonImmobile()){
+    reactWhilePoisoned(command,command);
+    return;
+  }
+  presentCommandActivity(command,incrementActionCount(command),text);
+  if(despair.active)speak(despairReply(),4,{tone:'despair'});
+  else if(weakenedByHunger())presentHungerWeakness();
+  else{
+    const brazen=temperamentKeyFor(kind,individual)==='brazen';
+    const line=returning?(brazen?'フンッ！ モドス、ナラ、ユルス！':'アッ……ハコ、モドッタ……'):
+      hidden?(brazen?(individual.sex==='female'?'イヤッ！ イヤァァーッ！ コッチ、クル、メッ！':'イヤッ！ イヤァァーッ！ コッチ、クンナ！'):'ウゥ……カクレル、トコ、ナイ……'):
+      brazen?'チャルノ、ハコ！ ナニスン！？':'アレ……ハコ、ドコ……？';
+    const face=returning?'smile':hidden?'cry':brazen?'angry':'surprise';
+    const step={type:command,duration:4,face,pose:hidden?'crouch':kind==='buna'?'rise':'fists',text};
+    afterglow={action:command,steps:[step],step,index:0,age:0};
+    speak(line,4,{tone:returning?'happy':hidden?'afraid':brazen?'angry':'worried',faceOverride:face,interruptible:true});
+  }
+  actionUI();
+  persist();
+}
+function interfere(command,requestedPart=0){
+  if(!canPerformAction(command))return;
+  if(command==='pluck'&&requestedPart&&
+    (!pluckParts.some(([,part])=>part===requestedPart)||(vitals.missingLimbs&requestedPart)))return;
+  stopJikuMoment();
+  resumeIdle=false;
+  if(command==='assistJiku'||command==='roughJiku'){startJikuCommand(command);return;}
+  if(command==='takeBox'||command==='returnBox'){changeBox(command);return;}
   if(command==='leaveOutside'||command==='bringInside'){changeOutdoorLocation(command);return;}
   rememberScoldedPride(reaction);
   const terminal=isPoisonImmobile();
@@ -1004,10 +1328,12 @@ function interfere(command){
     scoldResponse.text+=' 叱られ、次はシートでするよう覚えた。';
   }
   const hitAt=attackTiming[action]?.contact;
+  const targetPart=action==='pluck'?(requestedPart||pickRemainingPart(vitals.missingLimbs)):0;
   if(hitAt!==undefined)persist();
   clearSpeechTiming();
   afterglow=null;
-  const remembered=despair.active||action==='ballPlay'&&emotions.fear>=60?null:
+  const cannotHold=action==='sasumata'&&!sasumataHand(vitals.missingLimbs);
+  const remembered=despair.active||cannotHold||action==='ballPlay'&&emotions.fear>=60?null:
     recallEvent(eventMemory,action,kind,profile.baby,individual,itemScene);
   const feeding=action==='feed'?createFeedingApproach({fear:emotions.fear,remembered:Boolean(remembered),low:despair.active||weakenedByHunger()||poisonStage(vitals,elapsed)>=2,individual}):null;
   const ballPlay=action==='ballPlay'?ballPlayOutcome(despair.active||weakenedByHunger()?100:emotions.fear,Boolean(remembered)):null;
@@ -1015,9 +1341,20 @@ function interfere(command){
     ...characterMotionContext(),action,ballX,low:kind==='buna'||despair.active||weakenedByHunger()
   }):null;
   if(ballMotion)ballX=ballMotion.end;
+  const exchange=favoriteExchange(itemAttachment,action,favoriteHeld(),eventMemory[itemAttachment.favorite]?.strength);
   rememberEvent(eventMemory,action,individual);
+  if(exchange){
+    itemAttachment.searchPending=exchange.loss;
+    itemAttachment.nextSearchAt=0;
+    recordRunHighlight(exchange.loss?'favoriteLoss':'favoriteReunion');
+    const entry=eventMemory[exchange.item];
+    entry.strength=exchange.loss?100:Math.max(0,entry.strength-30);
+  }
+  const favoriteScene=exchange&&!cannotHold&&!despair.active&&!weakenedByHunger()?exchange:null;
   const lossScale=lossAttachmentScale(action,itemAttachment,toyPresent,pochettePresent,individual,sasumataPresent,capePresent);
   applyCommandItems(action);
+  // Returning the favorite clears the normal command streak. Track repeated losses separately.
+  if(exchange?.loss)itemAttachment.lossStreak=nextRepeatStreak(itemAttachment.lossStreak,action,elapsed);
   const count=incrementActionCount(command);
   const bracesForClap=action==='clap'&&repeatStreak.action==='clap'
     &&elapsed-repeatStreak.lastAt<=clapTiming.recognitionWindow
@@ -1028,7 +1365,7 @@ function interfere(command){
     emotions.satisfaction=Math.min(100,emotions.satisfaction+ballPlay.satisfaction);
     emotions.hate=Math.max(0,emotions.hate-ballPlay.hateRelief);
     emotions.fear=Math.max(0,emotions.fear-ballPlay.fearRelief);
-  }else if(!disciplineFeed)changeEmotions(action,repeatStreak.count,lossScale);
+  }else if(!disciplineFeed&&action!=='pluck')changeEmotions(action,exchange?.loss?itemAttachment.lossStreak.count:repeatStreak.count,lossScale,!!exchange);
   const hitContext={baby:profile.baby,despairActive:despair.active,kind};
   if(hitAt===undefined&&action!=='feed'){
     const oldDamage=vitals.damage;
@@ -1049,11 +1386,12 @@ function interfere(command){
     ...(kickFlight?{kickFlight}:{}),
     ...(displacement?{displacement}:{}),
     ...(hitAt===undefined?{}:{
-      pendingHit:{...hitContext,at:hitAt,alreadySevere},
+      pendingHit:{...hitContext,at:hitAt,alreadySevere,targetPart},
       realTime:vitals.damage+physicalActionDamage(action,hitContext)>=vitalLimits.damage
     }),
     ...(ballMotion?{ballMotion,ballPlay}:{}),
-    ...(remembered?{memory:remembered}:{}),
+    ...(exchange?{favoriteExchange:exchange,favoriteScene}:{}),
+    ...(remembered&&(!favoriteScene||favoriteScene.strength>=20)?{memory:remembered}:{}),
     ...(itemScene?{itemScene}:{}),
     ...(scoldResponse?{scoldResponse}:{}),
     ...(toiletPraise?{toiletPraise}:{}),
@@ -1073,8 +1411,10 @@ function interfere(command){
   attention=0;
   const openingText=ballPlay?(remembered?.first||ballPlay.first):
     (scoldResponse?.text??remembered?.first??toiletPraise?.opening??itemSceneDialogue(itemScene)?.openingText??reactionOpeningText(action));
-  const actionText=(action==='sasumata'||action==='takeSasumata')&&!despair.active&&!weakenedByHunger()?sasumataActionText(action,vitals.missingLimbs):feeding?feedingApproachText(reaction):
+  const actionText=favoriteScene?favoriteReaction(favoriteScene,0,kind,individual,remembered).text:
+    !remembered&&(action==='sasumata'||action==='takeSasumata')&&!despair.active&&!weakenedByHunger()?sasumataActionText(action,vitals.missingLimbs):feeding?feedingApproachText(reaction):
     bracesForClap?'近づく両手に気づき、音がする前に身を縮めた。':
+    action==='pluck'?limbName(targetPart)+'に手を伸ばした。':
     commandWindupText[action]??(weakenedByHunger()||despair.active
       ?reducedReactionText(action,weakenedByHunger()?hungerWeakness.text:'伏せたまま、力なく反応している。')
       :openingText);
@@ -1110,11 +1450,18 @@ function speakClapAnticipation(seconds,afterSound=false){
 }
 const equippedItemActions=new Set(['cape','takeCape','sasumata','takeSasumata']);
 function presentReactionActivity(r) {
+  if(r.favoriteScene&&!despair.active&&!weakenedByHunger()&&!isPoisonImmobile()){
+    const scene=favoriteReaction(r.favoriteScene,r.phase,kind,individual,r.memory);
+    presentActivity(scene.text,undefined,true);
+    if(r.action==='gift')observationBook.unlock('item.cuddle');
+    return;
+  }
   if(equippedItemActions.has(r.action)){
     const low=despair.active||weakenedByHunger();
     const cape=r.action==='cape'||r.action==='takeCape';
     const text=isPoisonImmobile()?immobileCommandResponses[r.action].text:
       low?extraActions[r.action].reducedText:
+      r.memory&&lastReply?.tone==='cautious'?r.memory.second:
       cape?capeActionText(r.action,kind,individual):sasumataActionText(r.action,vitals.missingLimbs);
     presentActivity(text,undefined,true);return;
   }
@@ -1142,6 +1489,9 @@ function presentReactionActivity(r) {
 function presentCommandContact(r){
   const description=isPoisonImmobile()&&attackTiming[r.action]
     ?'衝撃を受け、苦しそうに声を漏らした。':r.bracesForClap?'身を縮めたまま、手が合わさる音にびくっとした。':reactionOpeningText(r.action);
+  return updateCommandActivity(r,description);
+}
+function updateCommandActivity(r,description){
   const text=showActivity(description);
   const entry=reactionLogEntries.get(r);
   if(entry){
@@ -1167,6 +1517,12 @@ function applyReactionImpact(r){
   const hit=r.pendingHit;
   r.pendingHit=null;
   const previouslyMissing=vitals.missingLimbs||0;
+  if(r.action==='pluck'){
+    if(currentPose(kind,states[current].key)==='collapsed')r.collapsedPluckWidth=currentCharacterDimensions('collapsed').width;
+    changeEmotions('pluck',1);
+    clearSpeechTiming();
+    speakLine(['イヂャァァイッ！','アギョラァァーーッ！'],1.6,{tone:'pain',impact:true,faceOverride:'hurt',interruptible:true});
+  }
   const fatal=applyVitalAction(vitals,r.action,{...hit,elapsed});
   const newlyMissing=(vitals.missingLimbs||0)&~previouslyMissing;
   const contactText=presentCommandContact(r);
@@ -1212,6 +1568,9 @@ function advanceReaction(d){
     if(r.age>=3)finishPoisonReaction();
     return;
   }
+  if(r.pendingHit&&r.action==='pluck'&&r.age>=attackTiming.pluck.grip&&r.age-d<attackTiming.pluck.grip&&r.age<r.pendingHit.at){
+    updateCommandActivity(r,limbName(r.pendingHit.targetPart)+'を掴んだ。');
+  }
   if(r.pendingHit&&r.age+1e-9>=r.pendingHit.at){
     if(applyReactionImpact(r))return;
     if(terminal){
@@ -1225,7 +1584,7 @@ function advanceReaction(d){
     const {motionEnd,travelEnd}=timing;
     if(pendingLossReport&&r.age+1e-9>=pendingLossReport.at){
       presentPendingLossReport();
-      speak(limbLossLine(r.newlyMissing,temperamentKeyFor(kind,individual)),4,{tone:'sad',limbLoss:true});
+      speakLimbLoss(r);
     }
     if(r.age>=Math.max(3,motionEnd??travelEnd))finishPoisonReaction();
     return;
@@ -1274,20 +1633,19 @@ function advanceReaction(d){
     r.phase=1;
     if(!weakened&&r.ballPlay?.chases)recordRunHighlight('ballChase');
     if(r.ballPlay&&r.memory?.key==='ball')recordRunHighlight('ballMemory');
-    if(r.foodType!=='disciplineFeed'&&r.ballPlay?.tone!=='afraid')softenEventMemory(eventMemory,r.action);
-    if(r.newlyMissing)speak(limbLossLine(r.newlyMissing,temperamentKeyFor(kind,individual)),4,{tone:'sad',limbLoss:true});
-    if(!celebrating&&!r.scoldResponse){
-      if(!r.newlyMissing){
-        if(r.bracesForClap&&!weakened&&!despair.active)speakClapAnticipation(5,true);
-        else speakCommandReply(5);
-      }
+    if(!r.favoriteExchange&&r.foodType!=='disciplineFeed'&&r.ballPlay?.tone!=='afraid')softenEventMemory(eventMemory,r.action);
+    if(r.newlyMissing)speakLimbLoss(r);
+    if(!r.newlyMissing&&!celebrating&&!r.scoldResponse){
+      if(r.bracesForClap&&!weakened&&!despair.active)speakClapAnticipation(5,true);
+      else speakCommandReply(5);
       presentReactionActivity(r);
     }
   }
   if(r.age>=5&&r.phase===1&&!careIds.includes(r.action)){
     r.phase=2;
-    if(!celebrating&&!r.scoldResponse&&(!r.bracesForClap||weakened||despair.active)){
-      speakCommandReply(4);
+    if(!r.newlyMissing&&!celebrating&&!r.scoldResponse&&(!r.bracesForClap||weakened||despair.active)){
+      // Favorite loss has two lines. Let the second finish instead of replaying the first.
+      if(!r.favoriteScene?.loss||weakened||despair.active)speakCommandReply(4);
       presentReactionActivity(r);
     }
   }
@@ -1313,10 +1671,16 @@ const afterglowMoods={
   pochettePride:'お気に入りを見せびらかし、得意になっている。',
   relax:'怖さが和らぎ、ほっとしている。'
 };
-const variedAfterglowTypes=new Set(['sniff','watch','cuddle','relax','settle','toiletSuccess','toiletMiss','dirtySheet','toyPride','pochettePride','capePride','sasumataPride']);
+const variedAfterglowTypes=new Set(['windowView','sniff','watch','cuddle','relax','settle','toiletSuccess','toiletMiss','dirtySheet','toyPride','pochettePride','capePride','sasumataPride']);
 // Register at the start of the visible step, never when the sequence is planned.
 const afterglowRecords={
+  favoriteSearch:{observation:'item.favoriteSearch'},
+  groom:{observation:'behavior.groom'},
+  toyRock:{observation:'item.toyRock'},
+  toyNuzzle:{observation:'item.toyNuzzle'},
+  dressUp:{observation:'item.dressUp'},
   sing:{highlight:'song'},
+  windowView:{observation:'behavior.windowView'},
   drinkWater:{observation:'behavior.drinkWater'},
   nannare:{highlight:'nannare',observation:'behavior.nannare'},
   heroPatrol:{highlight:'heroPlay',observation:'item.heroPlay'},
@@ -1332,19 +1696,23 @@ function presentAfterglowStep(step,text=step.text){
   const tone=step.type==='watch'?'cautious':step.type==='sniff'?'sad':faceTones[step.face]||'neutral';
   const seconds=afterglow.realTime||step.type==='revive'?step.duration:3;
   const presentation={tone,face:step.face,literal:step.literal,prevoiced:step.prevoiced,faceOverride:step.fixedFace?step.face:undefined};
-  if(step.type==='toyTalk'){
+  if(step.favoriteItem&&Math.random()<.3){
+    const line=favoriteLine(step.favoriteItem,kind,individual,false);
+    speak(line,seconds,{tone:'happy',faceOverride:step.face});
+  }else if(step.type==='toyTalk'){
     step.face=speakSceneLines(step.lines,'toyTalk',seconds,{...presentation,observation:'item.toyTalk'},toyTalkFace);
   }else if(step.lines.length){
     step.face=kind!=='buna'&&variedAfterglowTypes.has(step.type)
       ?speakSceneLines(step.lines,step.speechKey??'afterglow:'+step.type,seconds,presentation)
       :speakLine(step.lines,seconds,presentation);
   }else{clearSpeechTiming();$('speech').classList.remove('show');}
-  const record=afterglowRecords[step.type];
+  const record=afterglow.action==='favoriteDebut'||afterglow.action==='favoriteReunion'?null:afterglowRecords[step.type];
   if(record?.highlight)recordRunHighlight(record.highlight);
   if(step.type==='drinkWater')nextDrinkAt=t+40;
   if(step.hungryDrink)nextHungerAt=t+hungerRequestInterval;
   if(record?.observation)observationBook.unlock(record.observation);
-  presentActivity(text,undefined,['sniff','watch','cuddle','relax','settle','scoldFear'].includes(step.type));
+  if(step.type==='jikuTurn')showActivity(text);
+  else presentActivity(text,undefined,['sniff','watch','cuddle','relax','settle','scoldFear'].includes(step.type));
   setText('mood',step.mood??afterglowMoods[step.type]??$('action').textContent);
 }
 function rememberScoldedPride(previous){
@@ -1361,11 +1729,14 @@ function startAfterglow(previous){
     return;
   }
   const revival=afterglow?.action==='recovered'&&afterglow.until>t?{...afterglow.step,duration:afterglow.until-t}:null;
-  const steps=planAfterglow(previous.action,previous.face,emotions,toyPresent,commandScoldFace(previous.action)==='scared',kind,individual);
+  if(previous.favoriteScene?.loss&&startFavoriteSearch())return;
+  const reunion=previous.favoriteScene&&!previous.favoriteScene.loss;
+  const steps=reunion?[favoriteReunion(previous.favoriteScene.item,kind,vitals.missingLimbs)]:planAfterglow(previous.action,previous.face,emotions,toyPresent,commandScoldFace(previous.action)==='scared',kind,individual,Math.random,
+    itemAttachment.announced&&itemAttachment.favorite==='kumacha');
   // planAfterglow returns fresh steps. Only the initial sniff can be prolonged by loss.
   if(previous.lossScale>1&&steps[0].type==='sniff')steps[0].duration*=previous.lossScale;
-  afterglow={action:previous.action,steps,index:0,age:0};
-  if(previous.memory&&!afterglow.steps.some(step=>step.type==='watch'))afterglow.steps.unshift({type:'watch',duration:4.5,pose:'fists',face:dialogueFace('cautious',emotions),text:previous.memory.afterglow,lines:kind==='buna'?[previous.memory.later[0]]:previous.memory.later,speechKey:'memory:'+previous.memory.key});
+  afterglow={action:reunion?'favoriteReunion':previous.action,steps,index:0,age:0};
+  if(previous.memory&&!previous.favoriteExchange&&!afterglow.steps.some(step=>step.type==='watch'))afterglow.steps.unshift({type:'watch',duration:4.5,pose:'fists',face:dialogueFace('cautious',emotions),text:previous.memory.afterglow,lines:kind==='buna'?[previous.memory.later[0]]:previous.memory.later,speechKey:'memory:'+previous.memory.key});
   if(revival)afterglow.steps.unshift(revival);
   stateTime=0;
   attention=0;
@@ -1373,13 +1744,19 @@ function startAfterglow(previous){
 }
 function advanceAfterglow(d){
   if(!afterglow||paused)return;
+  if(afterglow.step.femaleMoment&&(!femaleMomentReady()||!femaleMomentAllowed(afterglow.step.type,
+    {kind,missingLimbs:vitals.missingLimbs,toyPresent,pochettePresent}))){
+    afterglow=null;
+    stateTime=0;
+    return;
+  }
   if(afterglow.step.toyTalk&&(night||!toyPresent||toilet.urge>=toiletUrgeLimit)){
     afterglow=null;
     stateTime=0;
     return;
   }
-  const {waterRoute,heroRoute}=afterglow;
-  if(waterRoute||heroRoute){
+  const {approachRoute,heroRoute}=afterglow;
+  if(approachRoute||heroRoute){
     const missingGear=heroRoute&&(!capePresent||heroRoute.needsSasumata&&!sasumataPresent);
     if(night||toilet.urge>=toiletUrgeLimit||missingGear){
       afterglow=null;
@@ -1389,14 +1766,38 @@ function advanceAfterglow(d){
     if(heroRoute){
       x=heroRoute.x+heroRoute.dx*heroPatrolProgress(afterglow,d);
       y=heroRoute.y;
-    }else if(afterglow.step.type==='waterApproach'){
+    }else if(afterglow.action==='favoriteSearch'){
+      // Walk out, briefly look around, then retrace the route.
       const progress=Math.min(1,(afterglow.age+d)/afterglow.step.duration);
-      x=waterRoute.x+(waterRoute.target.x-waterRoute.x)*progress;
-      y=waterRoute.y+(waterRoute.target.y-waterRoute.y)*progress;
+      const fraction=Math.min(progress,1-progress,.45)/.45;
+      const {target}=approachRoute;
+      x=approachRoute.x+(target.x-approachRoute.x)*fraction;
+      y=approachRoute.y+(target.y-approachRoute.y)*fraction;
+    }else if(afterglow.step.approachTarget){
+      const progress=Math.min(1,(afterglow.age+d)/afterglow.step.duration);
+      x=approachRoute.x+(approachRoute.target.x-approachRoute.x)*progress;
+      y=approachRoute.y+(approachRoute.target.y-approachRoute.y)*progress;
     }
   }
   afterglow.age+=d;
+  if(afterglow.replyAt!=null&&afterglow.age>=afterglow.replyAt&&afterglow.age<afterglow.step.duration){
+    const remaining=afterglow.step.duration-afterglow.age;
+    if(afterglow.rough){
+      const brazen=temperamentKeyFor(kind,individual)==='brazen';
+      const text=brazen?'チャルノ、エリートチンパァサン……モウ、ツカエナッ……':'チャルノ、チンパァサン……モウ、ツカエナッ……';
+      speak({text:kind==='buna'?'':text,tone:'sad'},remaining,{literal:kind!=='buna',interruptible:true,faceOverride:afterglow.step.face});
+    }else{
+      afterglow.step.face='smile';
+      setText('mood',showActivity('ほっとして、にっこり笑った。'));
+      speakJikuTopic('assistJiku',remaining);
+    }
+    delete afterglow.replyAt;
+  }
   while(afterglow&&afterglow.age>=afterglow.step.duration){
+    const completed=afterglow.step;
+    if(completed.favoriteCompletion||(completed.type==='cuddle'&&completed.favoriteItem)){
+      emotions.satisfaction=Math.min(100,emotions.satisfaction+2);
+    }
     afterglow.age-=afterglow.step.duration;
     afterglow.index++;
     if(afterglow.index>=afterglow.steps.length){
@@ -1410,18 +1811,28 @@ function advanceAfterglow(d){
   }
 }
 function currentDistanceBehavior(){
-  return idleDistanceBehavior({emotions,baby:profile.baby,individual,night});
+  const behavior=idleDistanceBehavior({emotions,baby:profile.baby,individual,night});
+  if(boxPresent||behavior.mode!=='hide')return behavior;
+  return {...behavior,corner:true,x:740,y:407,text:'隠れる場所がなく、部屋の隅でうずくまっている。',
+    lines:['カクレル、トコ……ナイ……？',
+      temperamentKeyFor(kind,individual)==='brazen'?'チャル、ナンナラン……？':'チャル、モーイヤ……',
+      '……コワイ……コナイデ……']};
 }
 function atFutonTarget(target){
   return target.mode==='neutral'&&Math.hypot(target.x-x,target.y-y)<=8;
 }
 function distanceTarget(){
-  if(afterglow?.waterRoute)return afterglow.waterRoute.target;
+  if(afterglow?.step.type==='takeBox'||afterglow?.step.type==='returnBox')return {x,y,mode:'neutral'};
+  if(afterglow?.action==='favoriteSearch'&&afterglow.age>=afterglow.step.duration/2){
+    const {x,y}=afterglow.approachRoute;
+    return {x,y,mode:'neutral'};
+  }
+  if(afterglow?.approachRoute)return afterglow.approachRoute.target;
   if(afterglow?.heroRoute){
     const route=afterglow.heroRoute;
     return {x:isHeroPatrol(afterglow.step.type)?route.x+route.dx:x,y,mode:'neutral'};
   }
-  if(resumeIdle||weakenedByHunger()||afterglow?.step.praise)return {x,y,mode:'neutral'};
+  if(jiku?.endsAt!=null||jikuPresentation()||resumeIdle||weakenedByHunger()||afterglow?.step.praise||afterglow?.step.femaleMoment)return {x,y,mode:'neutral'};
   if(!afterglow&&isFloorSleep())return {x,y,mode:'neutral'};
   const behavior=currentDistanceBehavior();
   const s=states[current];
@@ -1434,23 +1845,25 @@ function automaticThreatActive(mode=distanceMode){
     &&!despair.active&&!weakenedByHunger()&&!isPoisonImmobile()
     &&isThreatening(kind,individual,emotions,mode,vitals.missingLimbs);
 }
-function presentDistance(behavior){
+function presentDistance(behavior,arriving=false){
   $('mood').textContent=emotionMood(emotions,kind,individual);
   const tone=behavior.tone||(behavior.mode==='protest'?'angry':behavior.mode==='hide'?'afraid':'happy');
   const threatening=automaticThreatActive(behavior.mode);
+  const armedThreat=threatening&&sasumataPresent&&individual.sex==='male';
+  if(behavior.mode==='approach'&&!arriving&&tryIdleJikuSpeech())return;
   if(behavior.mode==='approach'&&kind!=='buna'){
     const line=chooseApproachLine({kind,individual,missingLimbs:vitals.missingLimbs,original:behavior.lines,
       first:!approachGreeted,key:states[current].key,walked:approachWalked,recent:approachHistory});
     speak(line.text,4,{tone,prevoiced:true,literal:true,interruptible:true,approachLine:line});
-  }else speakLine(threatening?(sasumataPresent?sasumataThreatLines:threatLines):behavior.lines,4,{tone,faceOverride:threatening?'worried':undefined});
-  if(threatening&&sasumataPresent)observationBook.unlock('item.sasumataThreat');
+  }else speakLine(threatening?(armedThreat?sasumataThreatLines:threatLines):behavior.lines,4,{tone,faceOverride:threatening?'worried':undefined});
+  if(armedThreat)observationBook.unlock('item.sasumataThreat');
   const text=threatening?(behavior.mode==='hide'?'段ボールの陰で、':'少し離れた場所で、')
-    +(sasumataPresent?'涙目でこらえながら、さすまたを構えて威嚇している。':'涙目でこらえながら、腕を震わせて威嚇している。'):behavior.text;
+    +(armedThreat?'涙目でこらえながら、さすまたを構えて威嚇している。':'涙目でこらえながら、腕を震わせて威嚇している。'):behavior.text;
   presentActivity(text,(threatening?'threat:':'distance:')+behavior.mode,true);
 }
 function advanceDistance(d){
   if(paused||vitals.dead)return;
-  if(afterglow?.waterRoute||afterglow?.heroRoute||afterglow?.step.type==='nannare'){threatObservedInEpisode=false;return;}
+  if(afterglow?.approachRoute||afterglow?.heroRoute||afterglow?.step.type==='nannare'){threatObservedInEpisode=false;return;}
   if(weakenedByHunger()||despair.active){threatObservedInEpisode=false;return;}
   const target=distanceTarget();
   if(target.mode!==distanceMode)approachGreeted=approachWalked=false;
@@ -1478,6 +1891,9 @@ function advanceDistance(d){
     const rate=Math.min(d*(target.mode==='hide'?1.5:.85)*fatigue*(kind==='buna'?.65:1)*poisonSlowdown,1);
     x+=(target.x-x)*rate;
     y+=(target.y-y)*rate;
+    if(target.corner&&!reaction&&!afterglow&&Math.hypot(target.x-x,target.y-y)<=8){
+      observationBook.unlock('behavior.cornerHide');
+    }
   }
   const threatening=automaticThreatActive();
   if(threatening&&!threatObservedInEpisode){
@@ -1488,7 +1904,7 @@ function advanceDistance(d){
   threatObservedInEpisode=threatening;
 }
 function shelterOccludes(){
-  return !vitals.dead&&!reaction&&distanceMode==='hide'&&x>500&&x<680&&y<490;
+  return boxPresent&&!vitals.dead&&!reaction&&distanceMode==='hide'&&x>500&&x<680&&y<490;
 }
 function displayedFace(k,key,roughPress=roughToiletPressFrame(toiletTrip),distressed=bunaToiletDistressed()){
   if(lethalImpact)return 'hurt';
@@ -1499,6 +1915,8 @@ function displayedFace(k,key,roughPress=roughToiletPressFrame(toiletTrip),distre
   if(vitals.dead)return 'despair';
   if(isPoisonImmobile())return 'hurt';
   if(limbLossSpeechActive())return speechFace;
+  if(jiku?.endsAt!=null)return 'neutral';
+  if(jikuPresentation())return afterglow.step.face;
   if(toiletMeal)return 'despair';
   if(k==='buna'&&(distressed||toiletTrip?.assisted&&bunaToiletUrgent()))return 'hurt';
   const hungerFace=weakenedByHunger()?hungerWeaknessFace(vitals.hunger):null;
@@ -1516,6 +1934,8 @@ function autoFace(k,key){
 function currentPose(k,key,approaching=toiletTrip&&isToiletTripApproaching(toiletTrip),distressed=bunaToiletDistressed()){
   if(outdoor.active)return currentOutdoorPresentation().pose;
   if(vitals.dead&&!lethalImpact&&!toiletTrip)return kind==='buna'&&finalScene?.pose==='supine'?'supine':'collapsed';
+  if(jiku?.endsAt!=null)return 'backSit';
+  if(jikuPresentation())return afterglow.step.pose;
   if(toiletMeal)return 'collapsed';
   if(k==='buna'&&(distressed||toiletTrip?.assisted&&!approaching))return 'supine';
   if(!lethalImpact&&!toiletTrip){
@@ -1531,20 +1951,21 @@ function currentPose(k,key,approaching=toiletTrip&&isToiletTripApproaching(toile
   return k==='buna'?bunaPose(pose):pose;
 }
 function updateProfile(){
-  renderSubjectProfile($,{kind,originalKind:selected||kind,profile,individual,vitals});
+  renderSubjectProfile($,{kind,originalKind:selected||kind,profile,individual,vitals,jiku,itemAttachment});
   $('mobile-profile').textContent=profile.name;
   canvas.setAttribute('aria-label', profile.name+'を閉じ込めた部屋')
 }
-function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, initialUrge){
+function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, initialUrge, initialJiku, favoriteDraw){
   if(selected)persist();
   setFrontScreen('game');
+  selectCommandTab(document,'harm');
   gameSessionStarted=true;
   viewingPreviousResult=false;
   if(fresh)setNight(false);
   $('end-screen').hidden=true;
   $('game-main').inert=false;
   lastLivingPose=null;
-  deathAge=0;nextHungerAt=0;nextSongAt=0;nextDrinkAt=0;nextToiletHelpCueAt=0;lethalImpact=null;
+  deathAge=0;nextHungerAt=0;nextSongAt=0;nextDrinkAt=0;nextWindowAt=0;nextToiletHelpCueAt=0;lethalImpact=null;
   scoldedPrideUntil.clear();
   showingBunaToiletDistress=false;
   const saved=fresh?{vitals:{hunger:initialHunger,initialHunger},toilet:{initialUrge}}:readSave(k);
@@ -1578,9 +1999,11 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   lastIdleObservation=null;
   threatObservedInEpisode=false;
   ({
-    kind,profile,individual,vitals,elapsed,logs,seen,toyPresent,ballX,pochettePresent,capePresent,sasumataPresent,blanketPresent,
-    bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,outdoor,itemAttachment,eventMemory,highlights,finalScene
-  }=readProfileSnapshot(saved,k));
+    kind,profile,individual,vitals,elapsed,clockOffset,logs,seen,toyPresent,ballX,pochettePresent,capePresent,sasumataPresent,boxPresent,blanketPresent,
+    bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,jiku,outdoor,itemAttachment,eventMemory,highlights,finalScene
+  }=readProfileSnapshot(saved,k,favoriteDraw));
+  if(!vitals.dead)ballX??=294; // Between the dish and the futon, preserving saved positions.
+  if(fresh&&jiku)jiku=readJiku({initial:initialJiku});
   reliefMemory=createReliefMemory();
   states=makeStates();
   current=0;
@@ -1590,12 +2013,14 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   x=states[0].tx;
   y=states[0].ty;
   selected=k;
+  observationBook.restoreDiscoveries(saved.discoveries);
   if(!resuming&&!vitals.dead)observationBook.observeIndividual(kind,k);
   writeSelected(k);
   $('picker').hidden=true;
   showPickupChoices();
   setPaused(saved.resumeScene?.paused===true);
   setSpeed(saved.resumeScene?.speed===2?2:1);
+  updateElapsedClock();
   updateProfile();
   journalView.renderHighlights(highlights);
   if(resuming){
@@ -1647,7 +2072,7 @@ function resumeCurrentGame(){
     return;
   }
   $('end-screen').hidden=true;
-  if(outdoor.active)showOutdoorCommands(document);
+  selectCommandTab(document,'harm');
   last=performance.now();
   requestGameFrame();
   $('choose').focus();
@@ -1662,7 +2087,17 @@ function setFrontScreen(screen){
   last=performance.now();requestGameFrame();
 }
 function openTitle(){
-  if(frontScreen==='game'&&selected)persist();
+  closePluckDialog();
+  if(frontScreen==='game'&&selected){
+    stopJikuMoment();
+    if(jikuCommandRunning()){
+      afterglow=null;
+      showActivity('静かに様子をうかがっている。');
+      setText('mood',emotionMood(emotions,kind,individual));
+      actionUI();
+    }
+    persist();
+  }
   setHidden('picker',true);setHidden('end-screen',true);setHidden('reset-dialog',true);
   setHidden('details-scrim',true);
   $('secondary-panel').classList.remove('is-open');
@@ -1678,9 +2113,11 @@ function openTitle(){
   $(canContinue?'title-continue':'title-start').focus({preventScroll:true});
 }
 const customPickupTraits=['defiance','appetite','timidity','attachment'];
-const customPickupFields=['type','temperament','length',...customPickupTraits,'hunger','urge'];
+const customPickupFields=['type','sex','temperament','length',...customPickupTraits,'hunger','urge'];
 function customPickupSettings(){
-  return Object.fromEntries(customPickupFields.map(field=>[field,$('custom-pickup-'+field).value]));
+  const settings=Object.fromEntries(customPickupFields.map(field=>[field,$('custom-pickup-'+field).value]));
+  if(settings.sex==='male')settings.jiku=$('custom-pickup-jiku').value;
+  return settings;
 }
 const customInitialUrge={none:0,moderate:5,max:toiletUrgeLimit};
 function setPickupOptions(select,choices){
@@ -1698,9 +2135,24 @@ function setCustomPickupField(field,choices,fixedLabel=null){
   if(fixed)setText(labelId,fixedLabel);
   setPickupOptions(select,choices);
 }
+function updateCustomJiku(){
+  const available=$('custom-pickup-sex').value==='male';
+  const select=$('custom-pickup-jiku');
+  select.hidden=select.disabled=!available;
+  setHidden('custom-pickup-jiku-fixed',available);
+}
+let customAdultSex='';
 function updateCustomPickupOptions(){
   const type=$('custom-pickup-type').value;
   const automatic=['','お任せ'];
+  const sex=$('custom-pickup-sex');
+  if(hasAdultSex(type)){
+    setCustomPickupField('sex',[automatic,['male','オス'],['female','メス']]);
+    sex.value=customAdultSex;
+  }else{
+    setCustomPickupField('sex',[['unknown','不明']],'不明');
+  }
+  updateCustomJiku();
   const temperaments=pickupTemperaments(type);
   const fixedTemperament=temperaments.length===1;
   setCustomPickupField('temperament',fixedTemperament?temperaments:[automatic,...temperaments],fixedTemperament?temperaments[0][1]:null);
@@ -1720,18 +2172,23 @@ function openCustomPickup(){
   const saved=readCustomPickupSettings();
   const type=pickupTypes.some(choice=>choice.type===saved.type)?saved.type:'adult';
   $('custom-pickup-type').value=type;
+  customAdultSex='';
   updateCustomPickupOptions();
   const choices={
+    sex:hasAdultSex(type)?['male','female']:['unknown'],
     temperament:pickupTemperaments(type).map(([key])=>key),
     length:pickupLengthBands(type).map(band=>band.key),
     hunger:Object.keys(customInitialHunger),
     urge:Object.keys(customInitialUrge)
   };
-  for(const field of ['temperament','length',...customPickupTraits,'hunger','urge']){
+  for(const field of customPickupFields.slice(1)){
     const allowed=choices[field]||['low','normal','high'];
-    const fallback=field==='temperament'&&choices.temperament.length===1?choices.temperament[0]:'';
+    const fallback=allowed.length===1?allowed[0]:'';
     $('custom-pickup-'+field).value=allowed.includes(saved[field])?saved[field]:fallback;
   }
+  if(hasAdultSex(type))customAdultSex=$('custom-pickup-sex').value;
+  $('custom-pickup-jiku').value=['0','5','10'].includes(saved.jiku)?saved.jiku:'';
+  updateCustomJiku();
   showCustomPickup();
 }
 function leaveCustomPickup(){
@@ -1741,6 +2198,7 @@ function leaveCustomPickup(){
 function submitCustomPickup(event){
   event.preventDefault();
   const custom={
+    sex:$('custom-pickup-sex').value,
     temperament:$('custom-pickup-temperament').value,
     lengthBand:$('custom-pickup-length').value,
     initialHunger:customInitialHunger[$('custom-pickup-hunger').value],
@@ -1755,7 +2213,8 @@ function pickupIndividual(type,trigger,custom){
   pendingPickup={...createIndividual(type,Math.random,Date.now,custom),trigger,initialHunger:custom?.initialHunger,initialUrge:custom?.initialUrge};
   const {kind:pickupKind,individual:pickup}=pendingPickup;
   const preview=individualProfile(profiles[pickupKind],pickupKind,pickup);
-  renderPortrait($('pickup-portrait'),pickupKind,{spriteScale:preview.spriteScale});
+  renderSex($,'pickup-sex',pickup.sex);
+  renderPortrait($('pickup-portrait'),pickupKind,{sex:pickup.sex,spriteScale:preview.spriteScale});
   $('pickup-name').textContent=preview.name;
   $('pickup-sub').textContent=preview.sub;
   $('pickup-temperament').textContent=temperamentLabelFor(pickupKind,pickup);
@@ -1779,7 +2238,8 @@ function confirmPickup(){
   if(!pendingPickup)return;
   const {kind:pickupKind,individual:pickup,initialHunger,initialUrge,customSettings}=pendingPickup;
   if(customSettings)writeCustomPickupSettings(customSettings);
-  selectProfile(pickupKind,true,pickup,initialHunger??drawInitialHunger(),initialUrge??drawInitialToiletUrge());
+  selectProfile(pickupKind,true,pickup,initialHunger??drawInitialHunger(),initialUrge??drawInitialToiletUrge(),
+    customSettings?.jiku?Number(customSettings.jiku):pickup.sex==='male'?Math.floor(Math.random()*6):undefined);
 }
 function stamp(v){
   let s=Math.floor(v);
@@ -1787,7 +2247,7 @@ function stamp(v){
 }
 function recordRunHighlight(key){
   observationBook.observeHighlight(key);
-  if(addRunHighlight(highlights,key,elapsed))journalView.renderHighlights(highlights);
+  if(addRunHighlight(highlights,key,elapsed,itemAttachment.favorite))journalView.renderHighlights(highlights);
 }
 function commandLogText(action,count,text,scene){
   const suffix=count===undefined?'':' / '+count+'回目';
@@ -1866,7 +2326,6 @@ function restoreScene(scene){
   current=behaviorIndex.look;
   const stage=poisonStage(vitals,elapsed);
   if(outdoor.active){
-    showOutdoorCommands(document);
     freezePresented=isFreezing();
     const presentation=currentOutdoorPresentation();
     lastIdleObservation=freezePresented?'outdoor:freezing':outdoorObservationKey(presentation);
@@ -1901,8 +2360,9 @@ function persist(){
     if(formEntry)savedLogs=[formEntry,...savedLogs];
   }
   const snapshot={
+    discoveries:observationBook.saveDiscoveries(),
     resumeScene:vitals.dead?undefined:saveResumeScene(),
-    vitals, elapsed, logs:savedLogs, seen:[...seen], blanket:blanketPresent, bedOffset, actionCounts, repeatStreak, emotions, toyPresent, ballX, pochettePresent, capePresent, sasumataPresent, itemAttachment, despair, toilet, outdoor, eventMemory, individual,
+    vitals, elapsed, clockOffset, logs:savedLogs, seen:[...seen], boxPresent, blanket:blanketPresent, bedOffset, actionCounts, repeatStreak, emotions, toyPresent, ballX, pochettePresent, capePresent, sasumataPresent, itemAttachment, despair, toilet, jiku:saveJiku(jiku,elapsed), outdoor, eventMemory, individual,
     highlights, finalScene
   };
   writeSave(selected,snapshot);
@@ -1937,7 +2397,7 @@ function enter(i,wokeUp=false,arriving=false,sleepCompanion=null){
       approachGreeted=approachWalked=false;
     }
     const narration=distanceNarration(behavior,kind,individual,emotions.fear);
-    presentDistance(narration);
+    presentDistance(narration,arriving);
     return true;
   }
   const wakingStretch=wokeUp&&s.key==='stretch';
@@ -1957,12 +2417,19 @@ function enter(i,wokeUp=false,arriving=false,sleepCompanion=null){
       presentActivity(futonActionTexts.walk,'futon:walk');
     }
   }else{
-    presentActivity(wakingStretch?'目を覚まし、体を伸ばしている。':s.text,s.key,!wakingStretch);
     observationBook.observeBehavior(kind,s.key);
+    const ordinary=!arriving&&!wokeUp&&['guard','walk','look','stretch'].includes(s.key);
+    if(ordinary&&tryIdleJikuSpeech())return true;
+    presentActivity(wakingStretch?'目を覚まし、体を伸ばしている。':boxPresent?s.text:s.text.replace('段ボールのそばで','部屋の中で'),s.key,!wakingStretch);
     speak(idleReply(s,wakingStretch,arriving),4,{interruptible:arriving,face:autoFace(kind,s.key),faceOverride:kind==='evil'&&s.key==='wash'?'content':undefined});
   }
   $('mood').textContent=emotionMood(emotions,kind,individual);
   return true;
+}
+function speakLimbLoss(r){
+  // Keep the entire pain line, then pause in real time even at double speed.
+  const afterPain=r.action==='pluck'?speechUntil+.7:0;
+  speak(limbLossLine(r.newlyMissing,temperamentKeyFor(kind,individual)),4,{tone:'sad',limbLoss:true,afterPain});
 }
 function limbLossSpeechActive(){
   return speechIsLimbLoss&&speechClock<speechUntil;
@@ -1989,9 +2456,13 @@ function speakSceneLines(lines,scene,seconds,presentation,faceForLine){
 function speak(reply,seconds=3,presentation={}){
   if(vitals.dead)return;
   if(speechClock<poisonSpeechUntil&&!presentation.impact&&!presentation.poisonSymptom&&!presentation.limbLoss)return;
-  if(limbLossSpeechActive())return presentation.face;
+  if(limbLossSpeechActive()||pendingSpeech?.limbLoss)return presentation.face;
   const ordinarySpeech=!presentation.eatingToiletMark&&!presentation.impact&&!presentation.poisonSymptom;
-  if(presentation.limbLoss)clearSpeechTiming();
+  if(presentation.limbLoss){
+    if(presentation.afterPain>speechClock){
+      speechProtectedUntil=presentation.afterPain;
+    }else clearSpeechTiming();
+  }
   else if(ordinarySpeech&&isPoisonImmobile()){
     reply=finalPoisonReply();
     presentation={tone:'pain',faceOverride:'hurt'};
@@ -2051,7 +2522,7 @@ function waterInFront(){
 }
 function room(foodFrame=feedingFrame(reaction)){
   foodFrame??=uneatenFood;
-  drawRoom({night,waterInFront:waterInFront(),blanketPresent,bedOffset,crumbsEaten:crumbsEaten(),toiletMarks:toilet.marks,
+  drawRoom({night,boxPresent,waterInFront:waterInFront(),blanketPresent,bedOffset,crumbsEaten:crumbsEaten(),toiletMarks:toilet.marks,
     hiddenToiletMark:isEatingToiletMark()?toiletMeal:null,
     toiletScale:profile.baby?.65:profile.spriteScale,foodServed:foodFrame?.food??0,foodType:foodFrame?.foodType});
   if(outdoor.active)drawIndoorOutdoorItems(ctx,painter,{position:outdoor.indoorPosition||{x,y},originalKind:selected||kind,kind,baby:profile.baby,spriteScale:profile.spriteScale,toyPresent,sasumataPresent,pochettePresent});
@@ -2100,10 +2571,10 @@ function performReset(){
   selected=null;
   reaction=null;
   saveClock=0;
-  selectProfile(k,true,individual,vitals.initialHunger,toilet.initialUrge);
+  selectProfile(k,true,individual,vitals.initialHunger,toilet.initialUrge,jiku?.initial,Math.floor(Math.random()*100));
   $('reset-dialog').hidden=true;
-  $('timer').textContent='00:00';
-  $('compact-timer').textContent='00:00';
+  displayedElapsedUnits=null;
+  updateElapsedClock();
   actionUI();
 }
 function isFloorSleep(){
@@ -2114,7 +2585,7 @@ function currentStateDuration(){
 }
 function chooseBedCompanion(){
   // null means this nap has not rolled yet. A solo nap keeps false across intervals.
-  bedCompanion??=toyPresent&&Math.random()<toySleepChance(individual,profile.baby);
+  bedCompanion??=toyPresent&&(itemAttachment.favorite==='kumacha'||Math.random()<toySleepChance(individual,profile.baby));
 }
 function floorSleepText(){
   return bedCompanion?'クマチャをそばに寄せ、床で眠っている。':'床で小さくなって眠っている。';
@@ -2239,7 +2710,7 @@ function drawOutdoorCharacter(view){
   const stage=poisonStage(vitals,elapsed);
   if(isDetailsVisible())renderSubjectState($,{pose:presentation.pose,face:presentation.face,missingLimbs:vitals.missingLimbs});
   const anchor=drawOutdoorScene(ctx,drawCharacter,{
-    ...presentation,kind,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,t,
+    ...presentation,kind,sex:individual.sex,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,t,
     dead:vitals.dead,damage:vitals.damage,missingLimbs:vitals.missingLimbs,
     toyPresent,pochettePresent,capePresent,sasumataPresent,despairActive:despair.active||weakenedByHunger(),
     poisonedWobble:!presentation.freezing&&!vitals.dead&&stage>=2,eatingToiletMark:isEatingToiletMark(),
@@ -2256,7 +2727,7 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const stage=poisonStage(vitals,elapsed);
   const idleKey=states[current].key;
   const distanceOverridesIdle=distanceMode!=='neutral'&&!(distanceMode==='approach'&&isFingerSucking(kind,idleKey));
-  const key=isHeroPatrol(afterglow?.step.type)||afterglow?.step.type==='waterApproach'?'walk':stage===3&&!toiletTrip?'look':walkingToFood?'walk':toiletTrip?(approachingToilet?'walk':'look'):
+  const key=isHeroPatrol(afterglow?.step.type)||afterglow?.step.approachTarget?'walk':stage===3&&!toiletTrip?'look':walkingToFood?'walk':toiletTrip?(approachingToilet?'walk':'look'):
     vitals.dead||reaction||afterglow||despair.active||weakenedByHunger()||toiletProtestPending||nextToiletHelpCueAt>0||distanceOverridesIdle?'look':idleKey;
   const dead=vitals.dead&&!lethalImpact&&!toiletTrip;
   const target=toiletTrip?.target||toiletMeal?.target||(stage===3?{x,y,mode:'neutral'}:distanceTarget());
@@ -2276,7 +2747,7 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   if(futonMode==='sleep')chooseBedCompanion();
   const tuckedWithBear=futonMode==='sleep'&&bedCompanion;
   const anchor=drawCharacter({
-    kind,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,
+    kind,sex:individual.sex,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,
     key:walkingToFuton?'walk':key,x:x+(!dead&&t<shiverUntil?shiverOffset(t):onFloor&&stateTime%4<.7?1.6*Math.sin(t*35):0),y,t,target,face,pose,reaction:lethalImpact||reaction,afterglow,
     despairActive:despair.active||weakenedByHunger(),eatingToiletMark:isEatingToiletMark(),
     toiletPress:toiletPressPhase(toiletTrip),roughPress,toiletDistress,futonX,
@@ -2303,10 +2774,16 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
 const speechBounds={width:0,height:0,roomWidth:0,roomHeight:0};
 function positionSpeechBubble(anchor,view,dead){
   const x=(anchor.x*view.scale+view.offsetX)/canvas.width;
-  const y=(anchor.y*view.scale+view.offsetY)/canvas.height;
+  const below=anchor.belowY!==undefined;
+  const y=((anchor.belowY??anchor.y)*view.scale+view.offsetY)/canvas.height;
   // Resize observers refit the bubble independently, even when the anchor stays still.
-  if(x===speechBounds.x&&y===speechBounds.y&&dead===speechBounds.dead)return;
-  const style=$('speech').style;
+  if(x===speechBounds.x&&y===speechBounds.y&&dead===speechBounds.dead&&below===speechBounds.below)return;
+  const bubble=$('speech');
+  if(below!==speechBounds.below){
+    if(below)bubble.classList.add('below');
+    else bubble.classList.remove('below');
+  }
+  const style=bubble.style;
   if(x!==speechBounds.x)style.left=x*100+'%';
   if(y!==speechBounds.y||dead!==speechBounds.dead){
     const top=y*100+'%';
@@ -2315,6 +2792,7 @@ function positionSpeechBubble(anchor,view,dead){
   speechBounds.x=x;
   speechBounds.y=y;
   speechBounds.dead=dead;
+  speechBounds.below=below;
   fitSpeechBubble();
 }
 function fitSpeechBubble(){
@@ -2325,7 +2803,9 @@ function fitSpeechBubble(){
   const y=speechBounds.y*roomHeight-(speechBounds.dead?10:0);
   const inset=6,half=width/2;
   const dx=Math.max(inset+half-x,Math.min(0,roomWidth-inset-half-x));
-  const dy=Math.max(inset+height-y,Math.min(0,roomHeight-inset-7-y));
+  const dy=speechBounds.below
+    ?Math.max(inset+7-y,Math.min(0,roomHeight-inset-height-y))
+    :Math.max(inset+height-y,Math.min(0,roomHeight-inset-7-y));
   if(speechBounds.dx!==dx){
     speechBounds.dx=dx;
     style.setProperty('--bubble-shift',dx+'px');
@@ -2345,7 +2825,7 @@ function presentPoisonStage(stage){
   const symptom=poisonSymptoms[stage];
   if(!symptom||limbLossSpeechActive()||toiletTrip||toiletMeal||reaction||stage<=(vitals.poisonStageSeen??0))return false;
   vitals.poisonStageSeen=stage;
-  if(stage>=2||afterglow?.waterRoute||sasumataPlayFrame(afterglow)!==null||babyHeroFrame(afterglow)!==null){
+  if(stage>=2||afterglow?.approachRoute||sasumataPlayFrame(afterglow)!==null||babyHeroFrame(afterglow)!==null){
     afterglow=null;
     pendingFutonSleepSpeech=false;
     if(states[current].key==='sleep'){
@@ -2399,7 +2879,10 @@ function presentFreezing(){
   speakOutdoorState();
 }
 function currentOutdoorPresentation(){
-  if(isFreezing())return {freezing:true,pose:kind==='buna'?'crawl':'collapsed',face:'despair',
+  if(vitals.dead){
+    return outdoorPresentation({kind,dead:true,finalPose:finalScene?.pose});
+  }
+  if(isFreezing())return {freezing:true,pose:kind==='buna'?'crawl':'collapsed',face:'cry',
     text:'寒さで動けなくなり、伏せたまま小刻みに震えている。'};
   const stage=poisonStage(vitals,elapsed),weakened=weakenedByHunger();
   const presentation=outdoorPresentation({kind,dead:vitals.dead,despairActive:despair.active,stage,weakened,toiletUrgent:bunaToiletUrgent(),night,age:elapsed-outdoor.enteredAt,individual,missingLimbs:vitals.missingLimbs});
@@ -2422,8 +2905,9 @@ function speakOutdoorState(lightingChanged=false){
   if(bunaToiletUrgent()){speak('ブニャ……！',4,{tone:'pain',faceOverride:'hurt',literal:true,outdoorCold:true});return;}
   if(isFreezing()){
     const voice={tone:'sad',faceOverride:'despair',outdoorCold:true};
-    if(kind==='buna')speakLine(['ブ……','ブニャ……'],4,{...voice,literal:true});
-    else speakSceneLines(freezingLines(kind,individual),'outdoor:freezing',4,{...voice,prevoiced:true});
+    const severe=vitals.damage>=severeFreezingDamage;
+    if(kind==='buna')speakLine(severe?['ブ……','ブ……ブ……']:['ブニャ……'],4,{...voice,literal:true});
+    else speakSceneLines(freezingLines(kind,individual,vitals.damage),severe?'outdoor:severeFreezing':'outdoor:freezing',4,{...voice,prevoiced:true});
     return;
   }
   if(despair.active){speak(despairReply(),4,{tone:'despair',outdoorCold:true});return;}
@@ -2443,7 +2927,10 @@ function changeOutdoorLocation(command){
   const leaving=command==='leaveOutside';
   if(leaving){outdoor.indoorPosition={x,y};outdoor.enteredAt=elapsed;}
   else if(outdoor.indoorPosition)({x,y}=outdoor.indoorPosition);
-  shiverUntil=!leaving&&isFreezing()?t+thawSeconds:0;
+  const stage=poisonStage(vitals,elapsed);
+  const returning=!leaving&&!stage&&!despair.active&&!bunaToiletUrgent()
+    ?outdoorReturnReaction(kind,individual,vitals.damage):null;
+  shiverUntil=returning?.duration?t+returning.duration:0;
   freezePresented=false;
   outdoor.active=leaving;
   outdoorToiletNoticeUntil=0;
@@ -2460,8 +2947,18 @@ function changeOutdoorLocation(command){
   else if(leaving)speakOutdoorState();
   else if(isPoisonImmobile())speakFinalPoison(4);
   else if(despair.active)speak(despairReply(),4,{tone:'despair'});
-  else if(poisonStage(vitals,elapsed)>0){const symptom=poisonSymptoms[poisonStage(vitals,elapsed)];speak(symptom.line,4,{tone:'pain',faceOverride:symptom.face,poisonSymptom:true});}
-  else speakSceneLines(outdoorReturnLines(kind,individual),'outdoor:return',4,{tone:'happy',protectDuration:true});
+  else if(stage>0){
+    const symptom=poisonSymptoms[stage];
+    speak(symptom.line,4,{tone:'pain',faceOverride:symptom.face,poisonSymptom:true});
+  }else if(returning){
+    const {lines,duration,pose,face,tone}=returning;
+    if(returning.text)setText('mood',showActivity(returning.text));
+    if(pose&&!weakenedByHunger()){
+      const step={type:'thaw',duration,pose,face};
+      afterglow={action:'bringInside',steps:[step],step,index:0,age:0};
+    }
+    speakSceneLines(lines,'outdoor:return',4,{tone,faceOverride:face,protectDuration:true});
+  }
   persist();actionUI();
   if(leaving)showOutdoorCommands(document);
 }
@@ -2548,14 +3045,17 @@ function advanceSimulation(d){
   advanceSpeechClock(d/speed);
   t+=d;
   elapsed+=d;
-  if(outdoor.active){advanceOutdoor(d);advanceSaveClock(d);return;}
-  const recovering=!reaction&&!despair.active&&!toiletTrip?.rough;
+  if(outdoor.active){interruptJiku(jiku,elapsed);advanceOutdoor(d);advanceSaveClock(d);return;}
+  const recovering=!reaction&&!despair.active&&!toiletTrip?.rough&&!jikuCommandRunning();
   const wasWeakened=weakenedByHunger();
   const beforePoisonStage=poisonStage(vitals,elapsed-d);
   const sleepPlace=sleepLocation(beforePoisonStage,wasWeakened);
   const bedAsleep=sleepPlace==='bed';
   const asleep=recovering&&sleepPlace!==null;
   const resting=recovering&&bedAsleep;
+  if(jiku&&!jikuCommandRunning()&&!despair.active&&!wasWeakened&&vitals.poisonDeadline===undefined&&advanceJiku(jiku,d,asleep)){
+    record('ジク欲が上限に達した。');
+  }
   if(advanceVitals(vitals,d,{elapsed,resting,recovering,sleeping:asleep})){finishRun();return;}
   if(!asleep&&canCountBunaToiletWait(wasWeakened)&&advanceBunaToiletWait(toilet,d)){
     applyBunaToiletDeath(vitals,elapsed);
@@ -2574,11 +3074,53 @@ function advanceSimulation(d){
       presentHungerWeakness(true);
     }else record(hungerWeakness.text);
   }
-  settleEmotions(d);
+  if(!jikuCommandRunning())settleEmotions(d);
   advanceItemMemory(d);
-  fadeEventMemory(eventMemory,d,!reaction&&emotions.fear<35&&emotions.hate<45);
+  fadeEventMemory(eventMemory,d,!reaction&&emotions.fear<35&&emotions.hate<45,itemAttachment.announced?itemAttachment.favorite:null);
   advanceDespair(d);
   const weakened=weakenedByHunger();
+  if(jiku?.endsAt!=null){
+    const result=updateJikuAction(jiku,jikuActionContext());
+    if(result==='completed')finishJikuMoment();
+    if(result==='running'){
+      const start=jiku.endsAt-jikuDuration;
+      const age=elapsed-start,previous=elapsed-d-start;
+      if((age>=3&&previous<3)||(age>=7&&previous<7))speakJikuProgress('neutral');
+    }
+    if(result==='running'||result==='completed'){
+      advanceSaveClock(d);
+      return;
+    }
+  }
+  if(jikuCommandRunning()){
+    afterglow.age+=d;
+    const lethal=afterglow.rough&&vitals.damage+physicalActionDamage(afterglow.action)>=vitalLimits.damage;
+    if(afterglow.age+1e-9>=(lethal?jikuLanding:jikuCommandDuration))finishJikuCommand();
+    else if(afterglow.rough){
+      const age=afterglow.age+1e-9;
+      if(age>=jikuLanding&&age-d<jikuLanding){
+        afterglow.step.face='hurt';
+        recordJikuActivity('元の場所に戻り、痛みにうずくまっている。');
+        afterglow.step.pose=kind==='buna'?'curl':'crouch';
+      }
+      if(age>=jikuLandingReply&&age-d<jikuLandingReply){
+        speakJikuTopic('roughJiku',1.8);
+      }else if(age>=jikuContact&&age<jikuLanding){
+        if(age>=jikuLaunch)afterglow.step.pose=kind==='buna'?'rise':'open';
+        if(age-d<jikuContact){
+          afterglow.step.face='hurt';
+          recordJikuActivity('痛みに体を跳ねさせている。');
+          speakLine(['イヂャァァイッ！','アギョラァァーーッ！'],jikuLanding-afterglow.age,
+            {tone:'pain',faceOverride:'hurt',interruptible:true});
+        }
+      }
+    }else if(afterglow.age>=1&&afterglow.age-d<1){
+      afterglow.step.face='sleep';
+      speakJikuProgress('sleep');
+    }
+    advanceSaveClock(d);
+    return;
+  }
   if(afterglow?.step.praise&&(stage>0||toilet.urge>=toiletUrgeLimit))afterglow=null;
   const newPoisonNotice=presentPoisonStage(stage);
   advanceSleepMoment(asleep&&stage===0&&!weakened&&!despair.active,d);
@@ -2612,7 +3154,7 @@ function advanceSimulation(d){
       startToiletTrip({protest:true});
     }
   }else if(afterglow){
-    if(!isFutonWaking()&&!afterglow.step.toyTalk)advanceDistance(d);
+    if(afterglow.step.type!=='thaw'&&!isFutonWaking()&&!afterglow.step.toyTalk&&!afterglow.step.femaleMoment&&!jikuPresentation())advanceDistance(d);
     advanceAfterglow(afterglow.realTime?d/speed:d);
   }else if(!asleep&&toilet.urge>=toiletUrgeLimit&&!limbLossSpeechActive()){
     if(consumeDirtySheetCue(toilet))presentToiletAfterglow('dirtySheet',temperamentKeyFor(kind,individual)==='brazen');
@@ -2634,7 +3176,7 @@ function advanceSimulation(d){
     attention=Math.max(0,attention-d);
     advanceDistance(d);
     const stateFinished=stateTime>currentStateDuration();
-    const startedMoment=!asleep&&startIdleMoment(stateFinished);
+    const startedMoment=asleep?stateFinished&&startJikuMoment(true):startIdleMoment(stateFinished);
     if(stateFinished&&!startedMoment)leaveSleepOrEnter(nextEmotionalState(),asleep?(bedAsleep?'sleep':'floor'):null);
   }
   advanceSaveClock(d);
@@ -2661,6 +3203,23 @@ function requestGameFrame(){
   frameQueued=true;
   requestAnimationFrame(tick);
 }
+let impactEmphasis=false;
+function renderImpactFeedback(){
+  const age=afterglow?.action==='roughJiku'?afterglow.age:0;
+  const emphasize=age>=jikuContact&&age<jikuLanding;
+  if(emphasize!==impactEmphasis){
+    impactEmphasis=emphasize;
+    if(emphasize)$('speech').classList.add('impact');
+    else $('speech').classList.remove('impact');
+  }
+  const phase=(age-jikuContact)/.34;
+  if(phase>=0&&phase<1){
+    const shake=4*(1-phase)*Math.sin(phase*4*Math.PI);
+    canvas.style.setProperty('--impact-shift',shake+'px');
+  }else if(canvas.style.getPropertyValue?.('--impact-shift')){
+    canvas.style.removeProperty('--impact-shift');
+  }
+}
 function tick(now){
   frameQueued=false;
   const dt=Math.max(0,Math.min((now-last)/1000,.1));
@@ -2672,6 +3231,7 @@ function tick(now){
   if(vitals.dead){
     if($('picker').hidden)advanceEndSequence(dt);
   }else if(!simulationBlocked())advanceSimulation(dt*speed);
+  renderImpactFeedback();
   const view=sceneViewport(canvas.width,canvas.height);
   ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle='#e6e3d5';
@@ -2685,14 +3245,19 @@ function tick(now){
   if(ball&&(ball.inFlight||ball.y>=y))painter.drawBall(ball.x,ball.y);
   if(shelterOccludes())drawShelter();
   actionUI();
-  const elapsedSecond=Math.floor(elapsed);
-  if(displayedElapsedSecond!==elapsedSecond){
-    displayedElapsedSecond=elapsedSecond;
-    const elapsedText=stamp(elapsedSecond);
-    setText('timer',elapsedText);
-    setText('compact-timer',elapsedText);
-  }
+  updateElapsedClock();
   requestGameFrame();
+}
+function updateElapsedClock(){
+  const hundredths=elapsedHundredths(vitals,elapsed,clockOffset);
+  // A death within the same tenth must still update both clocks.
+  const units=vitals.dead?hundredths:Math.floor(hundredths/10);
+  if(displayedFinalTime===vitals.dead&&displayedElapsedUnits===units)return;
+  displayedFinalTime=vitals.dead;
+  displayedElapsedUnits=units;
+  const elapsedText=formatElapsed(hundredths,stamp,vitals.dead);
+  setText('timer',elapsedText);
+  setText('compact-timer',elapsedText);
 }
 function resize(){
   const {width,height}=canvas.getBoundingClientRect();
@@ -2731,6 +3296,8 @@ function initialize() {
   bindDialogKeyboard($('end-screen'),document,()=>[$('end-retry'),$('end-pick'),$('end-title-back')].filter(button=>!button.hidden),()=>{});
   isDetailsVisible=setupCompactUI(document,window,()=>{last=performance.now();});
   for(const a of knownActionIds)$(a).onclick=()=>interfere(a);
+  $('assistJiku').onclick=()=>interfere('assistJiku');
+  $('roughJiku').onclick=()=>interfere('roughJiku');
   $('returnBlanket').onclick=()=>interfere('restore');
   $('assistToilet').onclick=assistToilet;
   $('roughToilet').onclick=()=>interfere('roughToilet');
@@ -2756,6 +3323,10 @@ function initialize() {
   $('custom-pickup-open').onclick=openCustomPickup;
   $('custom-pickup-back').onclick=leaveCustomPickup;
   $('custom-pickup-type').onchange=updateCustomPickupOptions;
+  $('custom-pickup-sex').onchange=()=>{
+    customAdultSex=$('custom-pickup-sex').value;
+    updateCustomJiku();
+  };
   $('custom-pickup-form').onsubmit=submitCustomPickup;
   $('pickup-back').onclick=cancelPickup;
   $('pickup-confirm').onclick=confirmPickup;
@@ -2775,6 +3346,17 @@ function initialize() {
   };
   $('reset-confirm').onclick=()=>performReset();
   bindDialogKeyboard($('reset-dialog'),document,()=>[$('reset-cancel'),$('reset-confirm')],()=>$('reset-cancel').onclick());
+  $('pluck').onclick=openPluckDialog;
+  $('pluck-close').onclick=closePluckDialog;
+  $('pluck-random').onclick=()=>choosePluckPart(0);
+  const partButtons=pluckParts.map(([key,part])=>{
+    const button=$('pluck-'+key);
+    button.onclick=()=>choosePluckPart(part);
+    return button;
+  });
+  bindDialogKeyboard($('pluck-dialog'),document,()=>[
+    $('pluck-close'),...partButtons.filter(button=>!button.disabled),$('pluck-random')
+  ],closePluckDialog);
   $('reset').onclick=resetCurrent;
   new ResizeObserver(resize).observe(canvas);
   new ResizeObserver(()=>{
@@ -2797,6 +3379,7 @@ function initialize() {
     const sleepMode=isFloorSleep()&&!afterglow&&!reaction&&!despair.active&&!outdoor.active?'floor':sleepingInFuton();
     resumeIdle=false;
     setNight(!night);
+    if(jiku?.endsAt!=null||jikuPresentation())return;
     if(outdoor.active){
       const presentation=currentOutdoorPresentation();
       if(!paused){clearSpeechTiming();speakOutdoorState(true);}
@@ -2830,6 +3413,7 @@ function initialize() {
     my=(e.clientY-r.top-view.offsetY)/view.scale;
     const { width, height } = currentCharacterDimensions(currentPose(kind,states[current].key));
     if(Math.abs(mx-x)<width/2+8&&my>y-height-8&&my<y+12){
+      stopJikuMoment();
       if(isPoisonImmobile()){
         speakFinalPoison();
         presentActivity(poisonSymptoms[3].text);

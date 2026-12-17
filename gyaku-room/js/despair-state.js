@@ -2,7 +2,7 @@ import { temperamentKeyFor } from './temperament.js';
 import { readNannareDancePlan } from './nannare-dance.js';
 
 export const despairLimits={minFear:95,maxSatisfaction:5,severeSeconds:30,minFollowUps:2,followUpInterval:5,recoverySeconds:10,recoveryMaxFear:90,recoveryMinSatisfaction:50};
-const despairFollowUpActions=new Set(['slap','ballHit','kick','poke','roughToilet']);
+const despairFollowUpActions=new Set(['pluck','slap','ballHit','kick','poke','roughToilet']);
 const despairCareItems={snack:'アマアマ',feed:'タパスタ',pet:'ナデナデ',washBody:'アワアワ',ballPlay:'コロコロ',gift:'クマチャ',pochette:'ポシェ',sasumata:'サス',cape:'マント',restore:'フワフワ'};
 const sharedDespairLines=['フッ……','モウ……ナンデモ……イイ……','チャル、ナンノタメ、ウマレタ……？'];
 const adultDespairLines=['コンナコトナラ、モウ、イキターク……',...sharedDespairLines];

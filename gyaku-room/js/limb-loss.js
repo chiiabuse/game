@@ -19,6 +19,11 @@ export function supportsLimbLoss(kind){
   return ['evil','normal','red','white'].includes(kind);
 }
 
+export function pickRemainingPart(missing,random=Math.random){
+  const remaining=partBits.filter(part=>!(missing&part));
+  return remaining[Math.floor(random()*remaining.length)]||0;
+}
+
 export function readMissingLimbs(value){
   return Number.isInteger(value)&&value>=0&&value<=allBodyParts?value:0;
 }
@@ -54,6 +59,9 @@ const limbLossPartNames=[
   [limbs.rightLeg,'左脚'],[limbs.leftLeg,'右脚'],
   [limbs.rightEar,'左耳'],[limbs.leftEar,'右耳'],[limbs.tail,'尻尾']
 ];
+export function limbName(part){
+  return limbLossPartNames.find(([bit])=>bit===part)[1];
+}
 export function limbLossDescription(newlyMissing){
   const names=limbLossPartNames.filter(([part])=>newlyMissing&part).map(([,name])=>name);
   return names.length?names.join('・')+'を失った。':'';

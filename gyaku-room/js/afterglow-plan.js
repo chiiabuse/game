@@ -1,3 +1,5 @@
+import { temperamentKeyFor } from './temperament.js';
+import { traitFactor } from './individuality.js';
 import { careIds } from './action-data.js';
 import { fearVoiceLines } from './temperament-dialogue.js';
 import { dialogueFace } from './dialogue-policy.js';
@@ -95,7 +97,7 @@ export function drinkingSteps(kind,baby,brazen,travel,hungry=false){
   const drinking=hungry?'空腹を紛らわせようと、水を飲んでいる。':buna?'腹ばいで水面に口をつけ、水を飲んでいる。':
     baby?'水入れに顔を突っ込んで、夢中で水を飲んでいる。':'水入れに口を寄せ、こくこくと水を飲んでいる。';
   const steps=[
-    {type:'waterApproach',duration:travel,pose:'stand',face:'neutral',lines:[],
+    {type:'waterApproach',approachTarget:true,duration:travel,pose:'stand',face:'neutral',lines:[],
       text:buna?'水入れのそばまで床を這っている。':'水入れに向かって歩いている。'},
     {type:'drinkWater',duration:4,pose:'collapsed',face:'neutral',text:drinking,lines:[]}
   ];
@@ -134,7 +136,7 @@ function afterglowLines(scene,base,kind){
 }
 
 // Brief, interruptible follow-through; no extra stat changes or saved action counts.
-export function planAfterglow(action, face, emotions, hasToy, scaredByScolding=false,kind=null,individual=null) {
+export function planAfterglow(action, face, emotions, hasToy, scaredByScolding=false,kind=null,individual=null,random=Math.random,favoriteToy=false) {
   const care=careIds.includes(action), steps=[];
   if(scaredByScolding){
     steps.push({type:'scoldFear',duration:4.5,pose:'crouch',face:'scared',fixedFace:true,
@@ -145,11 +147,35 @@ export function planAfterglow(action, face, emotions, hasToy, scaredByScolding=f
   if(!scaredByScolding&&(emotions.fear>=35||emotions.hate>=45)) {
     steps.push({type:'watch',duration:5.5,pose:'fists',face:dialogueFace('cautious',emotions),text:'体を固くし、こちらの手元を警戒している。',lines:fearVoiceLines('watch',kind,individual,['ナニスン……？ コナイデ……','……ソバ、コナイデ……','……コッチ、ミテル……？','……コワイ……ソバ、コナイデ……'])});
   }
-  if(hasToy) {
-    steps.push({type:'cuddle',duration:5,pose:'fists',face:emotionFace(emotions,'content'),text:'クマのぬいぐるみを胸元へ引き寄せ、抱き直した。',lines:afterglowLines('cuddle',['クマチャ……ギュッ……','クマチャ……ココ……'],kind)});
+  const cuddleChance=(emotions.fear>=70?.7:emotions.fear>=35?.4:.15)*traitFactor(individual,'attachment',.6);
+  if(hasToy&&(action==='gift'||random()<cuddleChance*(favoriteToy?1.5:1))) {
+    steps.push({type:'cuddle',favoriteItem:favoriteToy?'kumacha':null,duration:5,pose:'fists',face:emotionFace(emotions,'content'),text:'クマのぬいぐるみを胸元へ引き寄せ、抱き直した。',lines:afterglowLines('cuddle',['クマチャ……ギュッ……','クマチャ……ココ……'],kind)});
   } else if(care&&face==='relieved'&&emotions.fear<25&&emotions.hate<35) {
     steps.push({type:'relax',duration:5,pose:'sit',face:'relieved',text:'肩の力が抜け、涙を残してほっと息をついた。',lines:afterglowLines('relax',['……ホッ……','チャル……アンシン……'],kind)});
   }
   if(!steps.length)steps.push({type:'settle',duration:4.5,pose:'fists',face:emotionFace(emotions,care?'content':'alert'),text:care?'受けた世話の感触を確かめるように、じっとしている。':'すぐには動かず、こちらの様子をうかがっている。',lines:care?afterglowLines('careSettle',['……フウ……','……ン……'],kind):afterglowLines('adverseSettle',['……','ニンゲンサン……'],kind)});
+  return steps;
+}
+
+const windowLines={
+  modest:['オソト……ナツカシ……','オソト、イマモ、ミンナ、イルカナ……？'],
+  brazen:['ノラ、ミジメ！ チャル、カイチー！','フフン！ チャル、ハウス、アル！ ザコノラ、ソトデ、サムサム！'],
+  red:['ミャンミャ……ドコ……？','ミャンミャ、アイタイ……グスッ……'],
+  white:['エヒヒッ！ チャリュ、エリーチョ！ ザコノリャ、ショチョヂェ、シャミュシャミュ！','ケヘッ！ オショト、ヒリョイ！']
+};
+export function windowSteps(kind,individual,hesitant,travel){
+  const steps=[];
+  const brazen=temperamentKeyFor(kind,individual)==='brazen';
+  if(hesitant)steps.push({type:'windowPause',duration:1.5,pose:kind==='buna'?'curl':'crouch',
+    face:'worried',text:'窓の方を見て、少しためらっている。',lines:[]});
+  steps.push({type:'windowApproach',approachTarget:true,duration:travel,pose:kind==='buna'?'crawl':'stand',
+    face:hesitant?'worried':'neutral',text:'窓辺へ向かっている。',lines:[]});
+  const baby=kind==='red'||kind==='white';
+  const lines=hesitant
+    ?brazen?['モウ、ソト、ダスナ！','ソト、サムサム、イヤッ！']:['オソト……サムカッタ……','オソト、チョット、コワ……']
+    :windowLines[kind]??windowLines[brazen?'brazen':'modest'];
+  steps.push({type:'windowView',duration:6,pose:kind==='buna'?'backRise':baby?'sit':'backSit',
+    face:hesitant?'worried':'content',fixedFace:true,prevoiced:baby&&!hesitant,
+    text:'窓辺で、じっと外を眺めている。',lines:baby&&!hesitant?lines.map(text=>({text})):lines});
   return steps;
 }

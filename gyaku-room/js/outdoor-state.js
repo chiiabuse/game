@@ -7,17 +7,19 @@ export const outdoorRates={damage:.5,hate:.4,fear:.6,satisfaction:-.5};
 export const outdoorNightDamageMultiplier=1.5;
 export const freezingDamage=80;
 export const thawSeconds=5;
-const freezingCommon=['ア……ァ……','サム……モームリ……','チャル……シヌ……？','タス……タス……'];
-const freezingBaby={
-  red:'シャミュ……ミャンミャ、タシュ……！',
-  white:'チャリュ……エリーチョ、ナノニ……'
-};
-export function freezingLines(kind,individual){
+export const severeFreezingDamage=90;
+export function freezingLines(kind,individual,damage){
+  if(damage>=severeFreezingDamage){
+    const lines=['ア……ァ……','チャル……シヌ……？','タス……タス……'];
+    if(temperamentKeyFor(kind,individual)==='brazen')lines.push('……ナルタメ……ウ……マ……');
+    if(kind==='red')lines.push({text:'ミャンミャ……ミャンミャ……',weight:3});
+    return lines;
+  }
   const lines=temperamentKeyFor(kind,individual)==='brazen'
-    ?['サム……カラダ、ウゴカナ……','セッ……ナカ、イレテ……']
+    ?['サム……カラダ、ウゴカナ……','ナカ……イレロ……']
     :['ニンゲンサン……タスケテ……','チャル……イイコ、スル……'];
-  lines.push(...freezingCommon);
-  if(freezingBaby[kind])lines.push({text:freezingBaby[kind],weight:3});
+  lines.push('サム……モームリ……');
+  if(kind==='white')lines.push({text:'チャリュ……エリーチョ、ナノニ……',weight:3});
   return lines;
 }
 export function shiverOffset(t){return Math.sin(t*32)*.65;}
@@ -80,9 +82,9 @@ function createColdMoments(brazen,arms,legs){
 }
 const coldMomentSets=[false,true].map(brazen=>[false,true].map(arms=>[false,true].map(legs=>createColdMoments(brazen,arms,legs))));
 const bunaColdPoses=['squirm','curl','crawl','rise'];
-export function outdoorPresentation({kind,dead,despairActive,stage,weakened,toiletUrgent=false,night=false,age=0,individual=null,missingLimbs=0}){
+export function outdoorPresentation({kind,dead,finalPose,despairActive,stage,weakened,toiletUrgent=false,night=false,age=0,individual=null,missingLimbs=0}){
   const buna=kind==='buna';
-  if(dead)return {pose:'collapsed',face:'despair',text:'屋外で力尽き、動かなくなった。'};
+  if(dead)return {pose:buna&&finalPose==='supine'?'supine':'collapsed',face:'despair',text:'屋外で力尽き、動かなくなった。'};
   if(stage>=3)return {pose:buna?'crawl':'collapsed',face:'hurt',text:'屋外で、毒に苦しみながら伏せて動けない。'};
   if(buna&&toiletUrgent)return {pose:'supine',face:'hurt',toiletDistress:true,text:'屋外でヤンパァを出せず、腹の張りに苦しんでいる。'};
   if(despairActive)return {pose:buna?'crawl':'collapsed',face:'despair',text:'屋外で伏せたまま、何もかも諦めている。'};
@@ -112,6 +114,23 @@ export function outdoorColdLines(kind,individual,{night=false,lightingChanged=fa
   if(night&&lightingChanged)return nightChangePools[key];
   return night?nightColdPools[key]:coldLines[key];
 }
-export function outdoorReturnLines(kind,individual){
-  return outdoorReturnPools[temperamentKeyFor(kind,individual)==='brazen'?'brazen':'modest'];
+const chillyReturnPools={
+  brazen:['マダ、サムイ！ ハヨ、アッタメロ！','ブルブル、トマラナッ！ オマノ、セイ！'],
+  modest:['マダ、チョット、サムイ……','ナカ、アッタカイ……']
+};
+const freezingReturnPools={
+  brazen:['ア……アッタカ……','チャル……モウ、ソト、イヤ……'],
+  modest:['アッタカ……ヨカッタ……','ニンゲンサン……アリガト……']
+};
+export function outdoorReturnReaction(kind,individual,damage){
+  const key=temperamentKeyFor(kind,individual)==='brazen'?'brazen':'modest';
+  if(damage>=freezingDamage){
+    return {lines:freezingReturnPools[key],duration:thawSeconds,tone:'sad',face:'plead',
+      pose:kind==='buna'?'crawl':'collapsed',text:'部屋に戻り、伏せたまま小さく震えている。'};
+  }
+  if(damage>=50){
+    return {lines:chillyReturnPools[key],duration:3,tone:'afraid',face:'worried',
+      text:'部屋に戻っても、まだ寒さに震えている。'};
+  }
+  return {lines:outdoorReturnPools[key],duration:0,tone:'happy'};
 }
