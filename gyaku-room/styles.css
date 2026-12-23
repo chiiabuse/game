@@ -787,15 +787,15 @@ margin-bottom:3px}
 .front-screen[hidden],#game-main[hidden],#game-header[hidden]{display:none}
 .front-card{width:min(100%,900px);padding:24px;background:#fffdf6;border:1px solid #d4d4c0;border-radius:20px;box-shadow:0 8px 30px #34483f0c}
 .title-card{width:min(100%,540px);align-self:center;text-align:center;padding:30px 24px}
-.notice-card{width:min(100%,480px);align-self:center;padding:clamp(20px,5vw,32px)}
+.notice-card{position:relative;width:min(100%,480px);align-self:center;padding:clamp(20px,5vw,32px)}
 .notice-card h1{margin:0 0 22px;text-align:center;font-size:clamp(21px,5vw,24px);letter-spacing:.04em}
 .notice-card h2{display:flex;align-items:center;gap:8px;margin:0;font-size:16px;line-height:1.5;color:#49644e}
 .notice-card svg{width:21px;height:21px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .notice-card p{margin:7px 0 20px;font-size:15px;line-height:1.75;line-break:strict}
 .notice-card label{display:flex;align-items:center;justify-content:center;gap:10px;border-top:1px solid var(--line);padding:19px 0;font-size:15px;font-weight:600;cursor:pointer}
 .notice-card input{margin:0;width:21px;height:21px;accent-color:#536e50;cursor:pointer}
-.notice-card button{width:100%;min-height:50px;background:#536e50;color:white;border:0;border-radius:12px;font-size:17px;font-weight:700}
-.notice-card button:disabled{background:#e4e6dc;color:#747c70;cursor:default}
+#notice-accept{width:100%;min-height:50px;background:#536e50;color:white;border:0;border-radius:12px;font-size:17px;font-weight:700}
+#notice-accept:disabled{background:#e4e6dc;color:#747c70;cursor:default}
 /* Mochiy Pop One, subset and renamed for this title; SIL OFL in assets/fonts. */
 @font-face{font-family:"Chii Room Title";src:url('./assets/fonts/chii-title.woff') format('woff');font-weight:400;font-style:normal;font-display:swap}
 .title-card h1{margin:0 0 24px;font-size:clamp(26px,8vw,52px);letter-spacing:.02em;line-height:1.5;font-family:"Chii Room Title","Hiragino Maru Gothic ProN",sans-serif;font-weight:400;color:#63805c;-webkit-text-stroke:3px #fffdf6;paint-order:stroke fill;text-shadow:0 3px 0 #c5cdb8,0 5px 0 #aab99c}
@@ -1109,12 +1109,22 @@ margin-bottom:3px}
 /* Title and release history. Keep the game header, controls and journal independent. */
 .title-card{padding-bottom:6px}
 .title-history{display:flex;align-items:center;justify-content:space-between;min-height:48px;margin-top:4px;padding:0 4px}
+.title-history>*{white-space:nowrap}
+@media(max-width:379px){
+ .title-card .title-history{padding:0}
+ .title-card .title-history button{padding:0 2px;gap:5px;font-size:13px}
+}
+@media(max-width:349px){
+ .title-history{margin-inline:-10px}
+ .title-card .title-history button{font-size:12px;gap:3px}
+ .title-history #title-version{font-size:11px}
+}
 #title-version{color:#717b6d;font:500 12px/1.4 system-ui;letter-spacing:.025em}
-#title-history{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 5px;border:0;background:none;color:#506852;font-size:14px;font-weight:500}
-#title-history:active{opacity:.65}
+.title-history button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 5px;border:0;background:none;color:#506852;font-size:14px;font-weight:500}
+.title-history button:active{opacity:.65}
 #release-unread{width:6px;height:6px;background:#c56b59;border-radius:50%}
-#title-history::after,#release-list button::after,#release-list summary::after{content:"";width:9px;height:9px;box-sizing:border-box;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 4px 1px;color:#597264}
-#title-history::after{width:7px;height:7px;margin:0;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
+.title-history button::after,#release-list button::after,#release-list summary::after{content:"";width:9px;height:9px;box-sizing:border-box;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 4px 1px;color:#597264}
+.title-history button::after{width:7px;height:7px;margin:0;border-width:0 1.5px 1.5px 0;transform:rotate(-45deg)}
 #release-history{padding:0;background:#fffdf6;border:none;color:var(--ink);width:min(510px,calc(100% - 28px));max-width:none;height:min(74vh,560px);height:clamp(480px,74svh,560px);max-height:90vh;max-height:90svh;overflow:hidden;border-radius:19px;box-shadow:0 10px 44px #12281b30}
 @media (max-width:600px) and (orientation:portrait) and (pointer:coarse){
   /* Keep short screens unchanged. Grow from 74% to 86% as usable height reaches 760px. */
@@ -1127,7 +1137,9 @@ margin-bottom:3px}
 #release-history::backdrop{background:#24352b80}
 .release-header{display:flex;align-items:center;justify-content:space-between;flex:none;padding:6px 9px 6px 18px;border-bottom:1px solid var(--line)}
 #release-heading{margin:0;font-size:21px;letter-spacing:.04em}
-#release-close{width:44px;height:44px;border:0;background:none;padding:0;font:30px/1 system-ui}
+#notice-close{position:absolute;top:12px;right:8px}
+#notice-close:not([hidden])+h1{padding-inline:24px;font-size:clamp(18px,5vw,24px)}
+#notice-close,#release-close{width:44px;height:44px;border:0;background:none;padding:0;font:30px/1 system-ui}
 #release-list{flex:1;min-height:0;overflow-y:auto;overflow-anchor:none;overscroll-behavior:contain;padding:2px 15px 6px}
 #release-list section{border-bottom:1px solid #e1e4d9}
 #release-list button,.release-initial{display:flex;align-items:center;gap:15px;min-height:46px;width:100%;padding:0 4px;border:0;background:none;font:14px/1.35 system-ui}
@@ -1138,7 +1150,7 @@ margin-bottom:3px}
 #release-list section>div{padding-bottom:10px}
 #release-list details{border:1px solid #d8ddcd;border-radius:12px;background:#fcfbf3;overflow:hidden}
 #release-list details+details{margin-top:7px}
-#title-history,#release-list summary,#release-list button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.title-history button,#release-list summary,#release-list button{cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #release-list summary{display:flex;align-items:center;gap:10px;padding:10px 12px;list-style:none}
 #release-list summary::-webkit-details-marker{display:none}
 #release-list summary span:first-child{flex:1}

@@ -76,7 +76,7 @@ import { renderSubjectProfile } from './subject-profile.js';
 import { createObservationBook } from './observation-book.js';
 import { createObservationView } from './observation-view.js';
 import { drawTitleArt } from './title-art.js';
-import { requireNoticeConsent } from './start-notice.js';
+import { bindNoticeReview, requireNoticeConsent } from './start-notice.js';
 import { bindReleaseHistory } from './release-history.js';
 import { nextRepeatStreak } from './action-repeat.js';
 import { individualInitialEmotions } from './individuality.js';
@@ -3631,6 +3631,7 @@ function resumeCurrentGame(){
 function setFrontScreen(screen){
   frontScreen=screen;
   setHidden('title-screen',screen!=='title');
+  setHidden('notice-screen',screen!=='notice');
   setHidden('observation-screen',screen!=='records');
   setHidden('game-main',screen!=='game');
   setHidden('game-header',screen!=='game');
@@ -5575,6 +5576,7 @@ function initialize() {
     openPicker();
   };
   bindReleaseHistory(document);
+  bindNoticeReview(setFrontScreen);
   $('title-records').onclick=()=>{
     setFrontScreen('records');observationView.open();$('observation-back').focus();
   };

@@ -16,19 +16,23 @@
 </div>
 <div class="title-history">
 <span id="title-version"></span>
+<button type="button" id="title-notice" aria-controls="notice-screen">プレイ前のお願い</button>
 <button type="button" id="title-history" aria-haspopup="dialog" aria-controls="release-history"><span id="release-unread" aria-hidden="true" hidden></span>更新履歴</button>
 </div>
 </div>
 </section>
 <section id="notice-screen" class="front-screen" aria-labelledby="notice-heading" hidden>
 <div class="front-card notice-card">
+<button type="button" id="notice-close" aria-label="閉じる" hidden>×</button>
 <h1 id="notice-heading">プレイ前のお願い</h1>
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>ゲームのURLについて</h2>
 <p>作者の許可なく、ゲームのURLをSNSに投稿したり、DMなどで他の人に教えたりしないでください。</p>
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>スクリーンショットについて</h2>
 <p>スクリーンショットの撮影・投稿は自由です。ただし、アドレスバーなどにゲームのURLが写り込まないようご注意ください。</p>
+<div id="notice-consent">
 <label><input id="notice-check" type="checkbox" autocomplete="off">上記の内容に同意します</label>
 <button type="button" id="notice-accept" disabled>進む</button>
+</div>
 </div>
 </section>
 <dialog id="release-history" aria-labelledby="release-heading">

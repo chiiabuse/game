@@ -1,5 +1,10 @@
 // Newest first. The title and the read marker use the first version.
 export const releaseNotes=[
+  {version:"Ver.2.0.1",date:"2026/12/23",categories:[
+    {title:"タイトル画面",summary:"「プレイ前のお願い」の再閲覧",items:[
+      ["初回の注意事項をいつでも確認できるように","タイトル画面下部の「プレイ前のお願い」から、URLの共有やスクリーンショットの投稿に関する注意事項を見返せます。再度の同意は不要です。"]
+    ]}
+  ]},
   {version:"Ver.2.0.0",date:"2026/12/23",categories:[
     {title:"妊娠・出産・育児",summary:"育児放棄、ベビガード、ベビの処分",items:[
       ["成体メスが妊娠・出産するように","白鼠種やブナのメスを屋外に放置すると、野良ちいとの間にベビができることがあります。春と秋は妊娠しやすくなります。"],
