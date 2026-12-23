@@ -1,0 +1,528 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#f4f2e9"><title>虐ルーム</title><link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<section id="title-screen" class="front-screen" aria-labelledby="title-name" hidden>
+<div class="front-card title-card">
+<h1 id="title-name" aria-label="虐ルーム"><span aria-hidden="true">虐</span><span aria-hidden="true">ルーム</span></h1>
+<canvas id="title-art" class="title-art" role="img" aria-label="段ボールと布団がある部屋の白鼠種"></canvas>
+<div class="title-actions">
+<button id="title-continue" type="button" disabled>続きから始める</button>
+<button id="title-start" type="button">新しく始める</button>
+<button id="title-result" type="button" disabled>前の結果を見る</button>
+<button id="title-records" type="button">観察記録</button>
+</div>
+<div class="title-history">
+<span id="title-version"></span>
+<button type="button" id="title-history" aria-haspopup="dialog" aria-controls="release-history"><span id="release-unread" aria-hidden="true" hidden></span>更新履歴</button>
+</div>
+</div>
+</section>
+<section id="notice-screen" class="front-screen" aria-labelledby="notice-heading" hidden>
+<div class="front-card notice-card">
+<h1 id="notice-heading">プレイ前のお願い</h1>
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>ゲームのURLについて</h2>
+<p>作者の許可なく、ゲームのURLをSNSに投稿したり、DMなどで他の人に教えたりしないでください。</p>
+<h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>スクリーンショットについて</h2>
+<p>スクリーンショットの撮影・投稿は自由です。ただし、アドレスバーなどにゲームのURLが写り込まないようご注意ください。</p>
+<label><input id="notice-check" type="checkbox" autocomplete="off">上記の内容に同意します</label>
+<button type="button" id="notice-accept" disabled>進む</button>
+</div>
+</section>
+<dialog id="release-history" aria-labelledby="release-heading">
+<div class="release-header"><h2 id="release-heading">更新履歴</h2><button id="release-close" type="button" aria-label="閉じる" autofocus>×</button></div>
+<div id="release-list"></div>
+</dialog>
+<section id="observation-screen" class="front-screen" aria-labelledby="observation-heading" hidden>
+<div id="observation-panel" class="front-card observation-panel">
+<div class="observation-heading"><button id="observation-back" type="button">戻る</button><h1 id="observation-heading">観察記録</h1><span id="observation-event-label" hidden></span></div>
+<nav id="observation-categories" class="observation-categories" aria-label="記録のカテゴリ"></nav>
+<p id="observation-message" class="observation-message" role="status">カテゴリを選択してください。</p>
+<section id="observation-content" hidden>
+<div class="observation-filters" role="group" aria-label="確認状況で絞り込み">
+<button type="button" id="observation-all" aria-pressed="true">すべて</button>
+<button type="button" id="observation-unknown" aria-pressed="false">未確認のみ</button>
+<button type="button" id="observation-known" aria-pressed="false">確認済みのみ</button>
+</div>
+<p id="observation-empty" role="status" hidden></p>
+<div id="observation-grid" class="observation-grid"></div>
+<section id="observation-detail" class="observation-detail" aria-live="polite" aria-labelledby="observation-detail-number observation-detail-title" hidden>
+<div class="observation-detail-heading"><h3><span id="observation-detail-number"></span> <span id="observation-detail-title"></span></h3><button id="observation-hint" type="button" aria-controls="observation-description" aria-expanded="false" hidden>ヒントを見る</button></div><p id="observation-description"></p>
+</section>
+</section>
+<div class="observation-actions"><button id="observation-delete" type="button">観察記録を削除</button></div>
+</div>
+<div id="observation-delete-dialog" class="veil observation-delete-dialog" role="dialog" aria-modal="true" aria-labelledby="observation-delete-title" aria-describedby="observation-delete-description" hidden>
+<div class="picker">
+<h2 id="observation-delete-title">観察記録を削除しますか？</h2>
+<p id="observation-delete-description">確認済みの観察記録をすべて削除します。個体の状態と「虐の記録」は残ります。削除した観察記録は元に戻せません。</p>
+<p id="observation-delete-error" role="alert" hidden>記録を削除できませんでした。もう一度お試しください。</p>
+<div class="observation-delete-buttons"><button id="observation-delete-cancel" type="button">キャンセル</button><button id="observation-delete-confirm" type="button">削除する</button></div>
+</div>
+</div>
+</section>
+<header id="game-header" hidden>
+<h1 class="brand">ちい虐ルーム</h1>
+<div class="elapsed">
+<small>飼育・操作時間</small><span id="timer">00:00.0</span>
+</div>
+</header>
+<main id="game-main" hidden>
+<div class="layout">
+<section id="play-panel" data-command-tab="harm" class="room-panel" aria-label="白豚を閉じ込めた部屋">
+<div class="mobile-bar"><strong id="mobile-profile">悪辣個体</strong><span id="compact-timer">00:00.0</span><button id="open-details" aria-controls="secondary-panel" aria-expanded="false">詳細・記録</button></div>
+<div class="frame-slot">
+<div class="frame">
+<div class="scene-surface">
+<canvas id="room" role="img" aria-label="部屋に閉じ込めた白豚"></canvas>
+<div class="speech" id="speech"></div>
+<div id="baby-markers" aria-hidden="true"></div>
+<div class="speech show" id="baby-speech" hidden></div>
+</div>
+<div class="scene-tag scene-status" id="live">● 稼働中</div>
+</div>
+</div>
+<p class="action-log" id="action">段ボールのそばで、じっとしている。</p>
+<div class="main-vitals">
+<div class="vitals-row">
+<div class="compact-vitals">
+<span>空腹 <strong id="compact-hunger">0%</strong></span>
+<span>身体ダメージ <strong id="compact-damage">0 / 100</strong></span>
+</div>
+<button id="toggle-balance-values" type="button" aria-controls="balance-values" aria-pressed="true">感情値を隠す</button>
+</div>
+<div id="balance-values" class="balance-values" role="group" aria-label="感情・状態の数値">
+<div class="balance-emotions">
+<span>ヘイト <strong id="balance-hate">—</strong></span>
+<span>満足度 <strong id="balance-satisfaction">—</strong></span>
+<span>恐怖 <strong id="balance-fear">—</strong></span>
+<span>便意 <strong id="balance-toilet-urge">—</strong></span>
+<span id="balance-jiku-row" hidden>ジク欲 <strong id="balance-jiku">—</strong></span>
+</div>
+<button type="button" id="balance-despair" aria-haspopup="dialog" aria-controls="despair-help">絶望なし</button>
+</div>
+</div>
+<div class="controls">
+<button id="pause" aria-pressed="false">
+Ⅱ 一時停止
+</button>
+<button id="speed" aria-pressed="false">
+速度 ×1
+</button>
+<button type="button" id="window-zoom" aria-controls="room" aria-pressed="false" aria-label="拡大1" title="拡大1">
+  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+    <circle cx="10" cy="10" r="7"/><path d="M15 15l6 6M7 10h6"/><path class="zoom-plus" d="M10 7v6"/>
+  </svg>
+  <span id="window-zoom-label">拡大1</span>
+</button>
+<button id="season" type="button" aria-haspopup="dialog" aria-controls="season-view" aria-expanded="false">冬</button>
+</div>
+<nav class="command-tabs" aria-label="コマンドの種類" role="tablist"><button id="tab-harm" role="tab" aria-controls="harm-panel" aria-selected="true">直接虐</button><button id="tab-indirect" role="tab" aria-controls="indirect-panel" aria-selected="false" tabindex="-1">間接虐</button><button id="tab-care" role="tab" aria-controls="care-panel" aria-selected="false" tabindex="-1">ご機嫌取り</button></nav>
+<div class="command-status" id="interact-status" aria-live="polite">操作を選んでください</div>
+<div class="command-panels">
+<section id="harm-panel" class="interact harm">
+<div class="command-grid">
+<button id="poke">小突く</button>
+<button id="slap">ビンタする</button>
+<button id="ballHit" disabled>ボールをぶつける</button>
+<button id="kick">蹴り飛ばす</button>
+<button id="disciplineFeed">しつけ用フード<wbr>を与える</button>
+<button id="yanpaaFeed" disabled>ヤンパァ<wbr>を与える</button>
+<button id="poisonFeed">ちいコロリを与える</button>
+<button id="leaveOutside">屋外に放置する</button>
+<button id="pluck" type="button">毟り取る</button>
+<button id="roughToilet" type="button" hidden disabled>ポンヨチ(虐)</button>
+<button id="roughJiku" type="button" hidden disabled>チンヨチ(虐)</button>
+<button id="discardBaby" hidden disabled>ベビを処分する</button>
+</div>
+</section>
+<section id="indirect-panel" class="interact harm">
+<div class="command-grid">
+<button id="scold">叱る</button>
+<button id="shoo">手で追払う</button>
+<button id="clap">手を叩いて驚かす</button>
+<button id="ignore">呼んで無視する</button>
+<button id="tease">餌を見せて隠す</button>
+<button id="toy">ぬいぐるみを見せて隠す</button>
+<button id="takePochette">ポシェットを奪う</button>
+<button id="takeSasumata">さすまたを奪う</button>
+<button id="takeCape">マントを奪う</button>
+<button id="shift">布団をずらす</button>
+<button id="blanket">布団を取上げる</button>
+<button id="takeBox">段ボールを奪う</button>
+</div>
+</section>
+<section id="care-panel" class="interact care">
+<div class="command-grid" id="care-commands">
+<div id="event-meals" class="event-commands" hidden></div>
+<div id="event-gift-slot" class="event-commands" hidden></div>
+<button id="feed">餌をあげる</button>
+<button id="snack">おやつをあげる</button>
+<button id="treat">手当をする</button>
+<button id="pet">撫でる</button>
+<button id="washBody">体を洗う</button>
+<button id="ballPlay">ボールで遊ぶ</button>
+<button id="gift">ぬいぐるみを渡す</button>
+<button id="pochette">ポシェットを渡す</button>
+<button id="sasumata">さすまたを渡す</button>
+<button id="cape">マントを渡す</button>
+<button id="bringInside">部屋に入れる</button>
+<button id="returnBlanket">布団を返す</button>
+<button id="returnBox">段ボールを戻す</button>
+<button id="cleanToilet" type="button" disabled>ヤンパァを片付ける</button>
+<button id="assistToilet" type="button" hidden disabled>ポンヨチする</button>
+<button id="assistJiku" type="button" hidden disabled>チンヨチする</button>
+</div>
+</section>
+</div>
+</section>
+<div class="secondary-panel" id="secondary-panel">
+<div class="drawer-top"><h2 id="details-title">詳細・記録</h2><button id="close-details" aria-label="詳細・記録を閉じる">閉じる ×</button></div>
+<aside>
+<section class="card">
+<h2>
+対象個体
+</h2>
+<div class="specimen">
+<div class="avatar" id="avatar" aria-hidden="true">
+</div>
+<div>
+<strong id="profile-title">悪辣個体</strong><small id="profile-sub">白鼠種 / 成体</small>
+</div>
+</div>
+<dl class="subject-facts">
+<div id="profile-sex-row" hidden><dt>性別</dt><dd id="profile-sex"></dd></div>
+<div id="jiku-loss" hidden><dt>ジク欲</dt><dd>機能喪失</dd></div>
+<div>
+<dt>気質</dt><dd id="profile-temperament">悪辣個体</dd>
+</div>
+<div><dt>性格</dt><dd id="profile-personality" class="personality"></dd></div>
+<div>
+<dt>捕獲場所</dt><dd id="capture-place">路地裏の隅</dd>
+</div>
+<div>
+<dt>体長</dt><dd id="length">約23cm (中サイズ)</dd>
+</div>
+<div>
+<dt>身体ダメージ</dt><dd id="body-damage">0 / 100</dd>
+</div>
+<div>
+<dt>空腹</dt><dd id="hunger-status">満たされている · 0%</dd>
+</div>
+<div>
+<dt>特徴</dt><dd id="feature">特になし</dd>
+</div>
+</dl>
+<section class="subject-state" aria-labelledby="subject-state-title">
+<h3 id="subject-state-title">現在の表情・姿勢・欠損</h3>
+<dl class="subject-facts">
+<div><dt>表情</dt><dd id="subject-face"></dd></div>
+<div><dt>姿勢</dt><dd id="subject-pose"></dd></div>
+<div><dt>欠損</dt><dd id="subject-missing"></dd></div>
+</dl>
+</section>
+<button class="choose" id="choose">
+別の個体を拾う ↗
+</button>
+<button class="choose reset" id="reset">
+この個体をリセット
+</button>
+<button class="choose" id="return-title" type="button">タイトルに戻る</button>
+</section>
+<section class="card journal">
+<div class="journal-switch" role="group" aria-label="記録の切り替え">
+<button type="button" id="journal-actions" aria-pressed="true" aria-controls="log">虐の記録</button>
+<button type="button" id="journal-speech" aria-pressed="false" aria-controls="speech-panel">セリフ履歴</button>
+</div>
+<div id="speech-panel" hidden>
+<div class="speech-meta"><span>直近30件</span><span>新しい順</span></div>
+<p id="speech-empty">まだセリフはありません。</p>
+<ol id="speech-history" aria-label="セリフ履歴" tabindex="0"></ol>
+</div>
+<div id="log" aria-live="polite" aria-label="操作・反応の記録">
+</div>
+<section class="journal-highlights" aria-labelledby="journal-highlights-title">
+<h3 id="journal-highlights-title">今回のハイライト</h3>
+<ol id="journal-highlights" role="list" hidden></ol>
+<p id="journal-highlights-empty">まだハイライトはありません。</p>
+</section>
+</section>
+</aside>
+<p class="hint">
+ご機嫌取りも虐も、操作は自由。白豚をタップすると、こちらに反応します。<br>操作と反応の記録は、このブラウザに自動保存されます。
+</p>
+</div>
+</div>
+<div class="footer">
+<span>ちい虐ルーム / 対象個体 001</span><span>白豚の都合は、お構いなし。</span>
+</div>
+</main>
+<div id="details-scrim" class="details-scrim" hidden></div>
+<div class="veil" id="picker" hidden role="dialog" aria-modal="true" aria-labelledby="picker-title">
+<div class="picker" id="picker-card">
+<div id="picker-choices">
+<div class="eyebrow">
+SELECT GOMIKUZU
+</div>
+<h2 id="picker-title">
+どの豚を拾う？
+</h2>
+<p>
+拾うたびに、強がり・食い意地・臆病さ・物への執着が異なります。
+</p>
+<div class="options" id="options">
+</div>
+<button type="button" id="custom-pickup-open" class="option custom-pickup-open">
+<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true" focusable="false">
+<path d="M3 6h10m5 0h3M3 12h3m5 0h10M3 18h8m5 0h5"/>
+<circle cx="15.5" cy="6" r="2.5"/><circle cx="8.5" cy="12" r="2.5"/><circle cx="13.5" cy="18" r="2.5"/>
+</svg>
+個体をカスタマイズ
+<svg class="custom-pickup-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">
+<path d="m9 5 7 7-7 7"/>
+</svg>
+</button>
+<div class="picker-foot">
+<span>拾い直すと、この個体の状態・虐の記録はリセットされます。観察記録は残ります。</span>
+<button id="picker-title-back" type="button">タイトルに戻る</button>
+<button id="picker-close" type="button" hidden>
+部屋に戻る
+</button>
+</div>
+</div>
+<div id="custom-pickup" hidden>
+<h2 id="custom-pickup-title">個体をカスタマイズ</h2>
+<form id="custom-pickup-form">
+<div class="custom-pickup-fields">
+<label>種類 <select id="custom-pickup-type"></select></label>
+<label id="custom-pickup-sex-row">性別 <select id="custom-pickup-sex"></select><span id="custom-pickup-sex-fixed" class="custom-pickup-fixed" hidden></span></label>
+<label>気質 <select id="custom-pickup-temperament"></select><span id="custom-pickup-temperament-fixed" class="custom-pickup-fixed" hidden></span></label>
+<label>体長 <select id="custom-pickup-length"></select><span id="custom-pickup-length-fixed" class="custom-pickup-fixed" hidden></span></label>
+<fieldset class="custom-personality" aria-label="性格"><div class="custom-personality-fields">
+<label>強がり <select id="custom-pickup-defiance"></select></label>
+<label>食い意地 <select id="custom-pickup-appetite"></select></label>
+<label>臆病さ <select id="custom-pickup-timidity"></select></label>
+<label>物への執着 <select id="custom-pickup-attachment"></select></label>
+</div></fieldset>
+<label>空腹 <select id="custom-pickup-hunger">
+<option value="">お任せ</option>
+<option value="full">満腹（0%）</option>
+<option value="somewhatHungry">やや空腹（50%）</option>
+<option value="hungry">空腹状態（80%）</option>
+</select></label>
+<label>便意 <select id="custom-pickup-urge">
+<option value="">お任せ</option>
+<option value="none">なし（10段階中0）</option>
+<option value="moderate">ほどほど（10段階中5）</option>
+<option value="max">最大（10段階中10）</option>
+</select></label>
+<label id="custom-pickup-jiku-row">ジク欲 <select id="custom-pickup-jiku" hidden disabled>
+<option value="">お任せ</option>
+<option value="0">なし（10段階中0）</option>
+<option value="5">ほどほど（10段階中5）</option>
+<option value="10">最大（10段階中10）</option>
+</select><span id="custom-pickup-jiku-fixed" class="custom-pickup-fixed">ー</span></label>
+<label id="custom-pickup-pregnancy-row">妊娠 <select id="custom-pickup-pregnancy" hidden disabled>
+<option value="">お任せ</option><option value="no">していない</option><option value="yes">している</option>
+</select><span id="custom-pickup-pregnancy-fixed" class="custom-pickup-fixed">ー</span></label>
+</div>
+<p>お任せの項目は、確認時に決まります。</p>
+<div class="custom-pickup-actions">
+<button type="button" id="custom-pickup-back" class="custom-pickup-back">個体選択に戻る</button>
+<button type="submit" id="custom-pickup-confirm" class="choose">個体を確認する</button>
+</div>
+</form>
+</div>
+<div id="pickup-preview" hidden>
+<h2 id="pickup-preview-title">この白豚を拾う？</h2>
+<div class="pickup-summary">
+<div class="pickup-portrait" id="pickup-portrait" aria-hidden="true"></div>
+<div><strong id="pickup-name"></strong><small id="pickup-sub"></small></div>
+</div>
+<dl class="pickup-facts">
+<div id="pickup-sex-row" hidden><dt>性別</dt><dd id="pickup-sex"></dd></div>
+<div id="pickup-pregnancy-row" hidden><dt>妊娠</dt><dd id="pickup-pregnancy"></dd></div>
+<div><dt>気質</dt><dd id="pickup-temperament"></dd></div>
+<div><dt>性格</dt><dd id="pickup-personality" class="personality"></dd></div>
+<div><dt>捕獲場所</dt><dd id="pickup-place"></dd></div>
+<div><dt>体長</dt><dd id="pickup-length"></dd></div>
+<div><dt>特徴</dt><dd id="pickup-feature"></dd></div>
+</dl>
+<p id="pickup-overwrite" hidden>この個体で始めると、同じ保存枠の記録が上書きされます。</p>
+<div class="pickup-actions">
+<button type="button" class="choose reset" id="pickup-back">選び直す</button>
+<button type="button" class="choose" id="pickup-confirm">この個体にする</button>
+</div>
+</div>
+</div>
+</div>
+<div class="veil pluck-veil" id="baby-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="baby-title">
+<div class="picker pluck-picker">
+<div class="pluck-heading"><h2 id="baby-title">処分するゴミを選ぶ</h2>
+<button id="baby-close" type="button" aria-label="閉じる">×</button></div>
+<div id="baby-options"></div>
+<div id="baby-actions">
+<p id="baby-hint">番号は部屋の左から順に並んでいます。</p>
+<button type="button" id="baby-discard" hidden>捨てる</button>
+<button type="button" id="baby-crush" hidden>潰す</button>
+</div>
+</div>
+</div>
+<div class="veil pluck-veil" id="pluck-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="pluck-title" aria-describedby="pluck-help">
+<div class="picker pluck-picker">
+<div class="pluck-heading">
+<h2 id="pluck-title">どこを毟り取る？</h2>
+<button id="pluck-close" type="button" aria-label="閉じる">×</button>
+</div>
+<p id="pluck-help">左右は個体から見た向き</p>
+<div class="pluck-options">
+<button id="pluck-leftEar" type="button">右耳<span id="pluck-leftEar-missing" hidden>欠損</span></button>
+<button id="pluck-rightEar" type="button">左耳<span id="pluck-rightEar-missing" hidden>欠損</span></button>
+<button id="pluck-leftArm" type="button">右腕<span id="pluck-leftArm-missing" hidden>欠損</span></button>
+<button id="pluck-rightArm" type="button">左腕<span id="pluck-rightArm-missing" hidden>欠損</span></button>
+<button id="pluck-leftLeg" type="button">右脚<span id="pluck-leftLeg-missing" hidden>欠損</span></button>
+<button id="pluck-rightLeg" type="button">左脚<span id="pluck-rightLeg-missing" hidden>欠損</span></button>
+<button id="pluck-tail" type="button">尻尾<span id="pluck-tail-missing" hidden>欠損</span></button>
+<button id="pluck-curl" type="button" hidden>巻き毛<span id="pluck-curl-missing" hidden>欠損</span></button>
+<button id="pluck-random" type="button">おまかせ</button>
+</div>
+</div>
+</div>
+<dialog id="season-view" aria-labelledby="season-title" aria-describedby="season-summary">
+  <div class="heading"><h2 id="season-title"></h2><button id="close-season" aria-label="閉じる" autofocus><svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3L17 17M17 3L3 17" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button></div>
+  <p id="season-summary"></p>
+  <div class="period" role="group" aria-label="時間帯">
+    <button type="button" id="season-day">昼</button>
+    <button type="button" id="season-night">夜</button>
+  </div>
+  <div class="seasons" role="group" aria-label="季節">
+    <button type="button" class="choice" id="season-spring">
+      <canvas id="sky-spring" width="396" height="198" aria-hidden="true"></canvas>
+      <span class="cap"><b>春</b><span class="flag"></span></span><small>気温ダメージなし</small>
+    </button>
+    <button type="button" class="choice" id="season-summer">
+      <canvas id="sky-summer" width="396" height="198" aria-hidden="true"></canvas>
+      <span class="cap"><b>夏</b><span class="flag"></span></span><small></small>
+    </button>
+    <button type="button" class="choice" id="season-autumn">
+      <canvas id="sky-autumn" width="396" height="198" aria-hidden="true"></canvas>
+      <span class="cap"><b>秋</b><span class="flag"></span></span><small>気温ダメージなし</small>
+    </button>
+    <button type="button" class="choice" id="season-winter">
+      <canvas id="sky-winter" width="396" height="198" aria-hidden="true"></canvas>
+      <span class="cap"><b>冬</b><span class="flag"></span></span><small></small>
+    </button>
+  </div>
+  <div class="season-actions">
+    <button type="button" id="season-cancel">キャンセル</button>
+    <button type="button" id="season-apply" disabled>変更する</button>
+  </div>
+</dialog>
+<dialog id="despair-help" aria-labelledby="despair-title">
+<button type="button" id="despair-close" aria-label="閉じる" autofocus>×</button>
+<h3 id="despair-title"></h3>
+<strong id="despair-progress"></strong>
+<div id="despair-conditions">
+<p>恐怖95以上・満足度5以下を30秒維持し、その状態で追い打ちを2回受けると絶望します。</p>
+<p>追い打ちとは、小突く、ビンタするなど、物理的なダメージを与えるものです。</p>
+<p>なお、追い打ちの2回目は1回目から5秒以上の間隔が必要です。</p>
+<p>30秒を過ぎても、条件が続く限り有効ですが、条件から外れると、時間と回数はリセットされます。</p>
+</div>
+<div id="despair-recovery" hidden>
+<p>恐怖90未満・満足度50以上を10秒維持すると回復します。</p>
+<p>恐怖が90以上になるか、満足度が50を下回ると、回復のカウントは0秒に戻ります。</p>
+</div>
+</dialog>
+<div class="veil" id="reset-dialog" hidden role="dialog" aria-modal="true" aria-labelledby="reset-title">
+<div class="picker">
+<h2 id="reset-title">
+この個体をリセットしますか？
+</h2>
+<p>
+気質と性格はそのまま、操作記録・経過時間・感情・記憶・部屋の状態を初期化します。他の個体の記録は残ります。
+</p>
+<div class="interact-buttons">
+<button id="reset-cancel">
+キャンセル
+</button>
+<button id="reset-confirm">
+この個体を初期化する
+</button>
+</div>
+</div>
+</div>
+<div class="veil end-screen" id="end-screen" hidden role="dialog" aria-modal="true" aria-labelledby="end-title">
+<section class="result-card" id="end-card">
+<div class="result-kicker">END RESULT</div>
+<h2 id="end-title">この個体は死亡しました</h2>
+<section aria-labelledby="end-scene-title">
+<h3 id="end-scene-title">最後の一場面</h3>
+<figure class="result-scene">
+<div class="result-scene-frame">
+<canvas id="end-scene-art" role="img"></canvas>
+<div class="result-scene-speech" id="end-scene-speech"></div>
+</div>
+</figure>
+</section>
+<dl class="result-stats">
+<div><dt>死因</dt><dd id="end-cause"></dd></div>
+<div><dt>経過時間</dt><dd id="end-time"></dd></div>
+</dl>
+<section class="card result-subject" aria-labelledby="end-subject-title">
+<h3 id="end-subject-title">対象個体</h3>
+<div class="specimen">
+<div class="avatar" id="end-avatar" aria-hidden="true"></div>
+<div><strong id="end-profile-title"></strong><small id="end-profile-sub"></small></div>
+</div>
+<dl class="subject-facts">
+<div id="end-profile-sex-row" hidden><dt>性別</dt><dd id="end-profile-sex"></dd></div>
+<div id="end-jiku-loss" hidden><dt>ジク欲</dt><dd>機能喪失</dd></div>
+<div><dt>気質</dt><dd id="end-profile-temperament"></dd></div>
+<div><dt>性格</dt><dd id="end-profile-personality" class="personality"></dd></div>
+<div><dt>捕獲場所</dt><dd id="end-capture-place"></dd></div>
+<div><dt>体長</dt><dd id="end-length"></dd></div>
+<div><dt>身体ダメージ</dt><dd id="end-body-damage"></dd></div>
+<div><dt>空腹</dt><dd id="end-hunger-status"></dd></div>
+<div><dt>特徴</dt><dd id="end-feature"></dd></div>
+<div><dt>欠損</dt><dd id="end-subject-missing"></dd></div>
+<div><dt>最終状態</dt><dd id="end-emotions"></dd></div>
+</dl>
+</section>
+<section class="result-journal" aria-labelledby="end-journal-title">
+<div class="journal-top">
+<h3 id="end-journal-title">虐の記録</h3>
+<span>自動記録</span>
+</div>
+<details id="end-timeline" class="result-timeline">
+<summary>タイムライン</summary>
+<ol id="end-log" role="list" aria-label="操作・反応の記録"></ol>
+</details>
+<section class="journal-highlights" aria-labelledby="end-highlights-title">
+<h3 id="end-highlights-title">今回のハイライト</h3>
+<ol id="end-highlights" role="list"></ol>
+<p id="end-highlights-empty" hidden>振り返れる出来事はありません。</p>
+</section>
+</section>
+<section class="result-action-record journal-highlights" id="end-births" hidden aria-labelledby="end-births-title">
+<h3 id="end-births-title">出産の記録</h3>
+<p id="end-birth-summary"></p>
+<ol id="end-birth-list" role="list"></ol>
+</section>
+<section class="result-action-record" aria-labelledby="end-actions-title">
+<h3 id="end-actions-title">操作の記録</h3>
+<p id="end-summary"></p>
+<div id="end-operations" class="result-operations"></div>
+</section>
+<div class="result-buttons">
+<button id="end-pick">別の個体を拾う</button>
+<button id="end-retry">同じ個体でやり直す</button>
+<button id="end-title-back" type="button">タイトルに戻る</button>
+</div>
+</section>
+</div>
+<script type="module" src="./js/app.js">
+</script>
+</body>
+</html>
