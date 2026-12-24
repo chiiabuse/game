@@ -51,7 +51,7 @@ function birthResult(child){
   if(child.stillborn)return '死産';
   if(!child.dead)return child.departed?'遺棄死':'生存';
   if(child.crushed)return '虐死';
-  if(child.guardDamage===3)return child.maternalDeath?'母ちいによる虐死':'ベビガード死';
+  if(child.guardDamage===3)return child.maternalDeath?'母親による虐死':'ベビガード死';
   return child.starved?'餓死':'死亡';
 }
 

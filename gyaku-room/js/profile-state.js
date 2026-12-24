@@ -58,7 +58,7 @@ export function readProfileSnapshot(saved,originalKind,favoriteDraw){
   const logs=Array.isArray(saved.logs)?saved.logs.filter(entry=>typeof entry?.text==='string'&&Number.isFinite(entry.time)&&entry.time>=0):[];
   // Old saves also contain rendered activity and command text in their journals.
   for(const [i,entry] of logs.entries()){
-    if(entry.text.includes('母親'))logs[i]={...entry,text:entry.text.replaceAll('母親','母ちい')};
+    if(entry.text.includes('母ちい'))logs[i]={...entry,text:entry.text.replaceAll('母ちい','母親')};
     else if(entry.text==='足を、どんどん踏み鳴らす。')logs[i]={...entry,text:stompActivity};
     else if(entry.text==='白ブナ（成体）を、空き部屋へ連れてきた。')logs[i]={...entry,text:profiles.buna.name+'を、空き部屋へ連れてきた。'};
     else if(entry.text==='白いベビが、胸を張っている。')logs[i]={...entry,text:'白ベビが、胸を張っている。'};

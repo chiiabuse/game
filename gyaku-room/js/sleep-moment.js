@@ -46,7 +46,7 @@ export function chooseSleepMoment({kind,missingLimbs,inFuton,recentScare,motherC
     return {type:'suckle',...sleepingSuckle};
   }
   if(kind==='red'&&!motherCalled&&random()<.25){
-    return {type:'talk',motherCall:true,text:'眠りながら、母ちいを呼んでいる。',
+    return {type:'talk',motherCall:true,text:'眠りながら、母親を呼んでいる。',
       lines:[{text:'ミャンミャ……チャリュ、ヒチョリ……'}]};
   }
   if(kind==='white'&&random()<(capePresent?.6:.3))return {type:'talk',...dreams.whiteHero};

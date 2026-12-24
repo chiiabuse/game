@@ -1129,7 +1129,7 @@ function maternalImpact(child){
   recordRunHighlight('infantDeath');
   silenceChild(child.id);
   lastInfantCall(child);
-  record(newbornNames[child.kind]+'が死亡した（母ちいによる虐死）。');
+  record(newbornNames[child.kind]+'が死亡した（母親による虐死）。');
 }
 function advanceRebuff(care){
   const child=pregnancy.children.find(c=>c.id===care.id);
@@ -4290,7 +4290,7 @@ function floorSleepText(){
 }
 const futonActionTexts={
   walk:'布団へ向かっている。',
-  gathering:'ベビが母ちいの眠る布団へ向かっている。',
+  gathering:'ベビが母親の眠る布団へ向かっている。',
   family:'ベビと同じ布団で眠っている。',
   sleep:'布団にくるまって、すやすや眠っている。',
   waking:'目を覚まし、布団の中でぼんやりしている。',

@@ -10,7 +10,7 @@ const highlightTypes={
   firstBirth:{group:'family',text:'初めてベビを出産した。'},
   firstNurse:{group:'family',text:'初めてベビにお乳をあげた。'},
   babyGuard:{group:'family',text:'いざとなると、我が子を盾にした。'},
-  abandonedFollow:{group:'family',text:'育児を放棄されたベビが、おそるおそる母ちいの後を追った。'},
+  abandonedFollow:{group:'family',text:'育児を放棄されたベビが、おそるおそる母親の後を追った。'},
   petal:{group:'outdoors',text:'ひらひらと舞い落ちる桜の花びらを、目で追った。'},
   acorn:{group:'outdoors',text:'落ち葉の中から、ドングリを見つけた。'},
   overheated:{group:'condition',text:'暑さで、とうとう動けなくなった。'},
