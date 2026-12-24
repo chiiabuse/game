@@ -205,7 +205,7 @@ const canonicalObservationId=id=>id==='reaction.outdoorCold'?'behavior.outdoorCo
 // Only the permanent categories participate in the original completion counts.
 const observationEvents=eventSchedule.filter(event=>event.observations?.length);
 const limitedCatalog=observationEvents.flatMap(event=>event.observations.map(entry=>({
-  ...entry,event,eventLabel:event.label,category:'limited'
+  ...entry,event,eventLabel:event.label,eventDates:event.dateRange,category:'limited'
 })));
 const limitedEvents=new Map(limitedCatalog.map(entry=>[entry.id,entry.event]));
 const observationIds=new Set([...observationCatalog,...limitedCatalog].map(entry=>entry.id));
@@ -300,7 +300,7 @@ export function createObservationBook(storage,events=null){
       const past=entry.event&&periods.get(entry.event)==='past';
       return {id:entry.id,category,title:past?'開催期間外':'？？？',unlocked:false,
         description:past?'このイベントの開催期間は終了しました。':'まだ確認していません。',
-        hint:entry.hint,eventLabel:entry.eventLabel};
+        hint:entry.hint,eventLabel:entry.eventLabel,eventDates:entry.eventDates};
     });
   }
   return {unlock,refresh,clear,observeIndividual,entries,progress,limitedPeriods,restoreDiscoveries,

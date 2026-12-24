@@ -5611,7 +5611,17 @@ function resize(){
   if(canvas.height!==pixelHeight)canvas.height=pixelHeight;
 }
 function initialize() {
-  titleArt=drawTitleArt($('title-art'),initialRoom);
+  const banner=$('title-event');
+  let shownEvent;
+  titleArt=drawTitleArt($('title-art'),()=>{
+    const scene=initialRoom();
+    if(shownEvent!==scene.roomEvent){
+      shownEvent=scene.roomEvent;
+      banner.hidden=!shownEvent;
+      banner.innerHTML=shownEvent?.banner??'';
+    }
+    return scene;
+  });
   $('title-continue').onclick=()=>{
     if(hasCurrentIndividual()&&!vitals.dead)resumeCurrentGame();
   };

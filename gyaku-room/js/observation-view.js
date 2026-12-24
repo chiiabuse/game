@@ -229,7 +229,9 @@ export function createObservationView(doc,book){
     get('observation-content').hidden=category===null;
     const eventLabel=get('observation-event-label');
     eventLabel.hidden=category!=='limited';
-    eventLabel.textContent=category==='limited'?entries[0].eventLabel:'';
+    const heading=category==='limited'?entries[0]:null;
+    get('observation-event-name').textContent=heading?.eventLabel??'';
+    get('observation-event-dates').textContent=heading?.eventDates??'';
     if(category===null){get('observation-grid').replaceChildren();showDetail(null);return;}
     for(const id of filters)get('observation-'+id).setAttribute('aria-pressed',String(id===filter));
     if(filter!=='all')entries=entries.filter(entry=>entry.unlocked===(filter==='known'));

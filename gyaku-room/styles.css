@@ -821,7 +821,23 @@ margin-bottom:3px}
 .observation-categories button span{display:inline-block;white-space:nowrap}
 .observation-categories button .observation-count{display:block;font-size:.86em;font-weight:500;color:#536448;font-variant-numeric:tabular-nums}
 .observation-card::before,#observation-detail-number{font-size:13px;font-weight:500;color:#676c61;font-variant-numeric:tabular-nums;white-space:nowrap}
-#observation-event-label{font-size:14px;font-weight:700;color:#536448;margin-left:auto}
+#observation-event-label{font-size:13px;font-weight:700;color:#536448;margin-left:auto;line-height:1.5;text-align:right}
+#observation-event-dates{display:block;font-size:11px;font-weight:500;color:#606e5a;white-space:nowrap}
+.title-card:has(#title-event:not([hidden])) h1{margin-bottom:13px}
+#title-event:not([hidden]){display:flex;align-items:center;justify-content:center;gap:6px;color:#385b45;background:#e7eedf;font-size:13px;border-radius:8px;font-weight:650;min-height:35px;margin:0 auto 13px}
+#title-event b{border-left:1px solid #b5c4ae;padding-left:9px;margin-left:3px;color:#9c453c}
+@media(max-width:380px){
+ .observation-panel .observation-heading:has(#observation-event-label:not([hidden])){gap:7px}
+ .observation-heading:has(#observation-event-label:not([hidden])) h1{font-size:21px}
+ #title-event:not([hidden]){font-size:12px;margin-bottom:7px;min-height:29px}
+ .title-card:has(#title-event:not([hidden])) h1{margin-bottom:6px}
+}
+@media(max-width:350px){
+ .observation-heading:has(#observation-event-label:not([hidden])) button{padding-inline:9px}
+ .observation-heading:has(#observation-event-label:not([hidden])) h1{font-size:18px}
+ #observation-event-dates{font-size:10px}
+ #title-event:not([hidden]){gap:3px;font-size:11px}
+}
 .observation-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px;padding:3px;background:#e3e6d9;border-radius:9px;margin-bottom:8px}
 .observation-filters button{font:inherit;font-size:clamp(12px,3.5vw,15px);color:#465346;border:0;border-radius:7px;background:transparent;min-height:36px;padding:4px 1px}
 .observation-filters button[aria-pressed=true]{background:#fffdf6;font-weight:600;box-shadow:0 1px 4px #34483f18}
