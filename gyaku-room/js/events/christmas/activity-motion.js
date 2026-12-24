@@ -71,6 +71,7 @@ export function christmasFrame(moment,age,{profile,x,bodyHeight}){
     return frame(s<.55||s>=3.96?'stand':dancing,s<.55?'neutral':s<1.45?'delighted':s<3.95?'smile':'content',
       rock,1-squash+up*.00085,up,legs?(x<170?-shift:shift):0);
   }
+  if(moment.fromSleep&&s<sleighStart)return frame(buna?'rise':'sit','waking',0,.9+.1*smooth(0,sleighStart));
   const a=s-sleighEnd;
   const rise=smooth(.57,.98)-smooth(sleighEnd-.13,sleighEnd+.20);
   const pose=s<sleighStart?'stand':s<.92&&profile?'walkLeft':a<-.09?rear:a<1.42?cheer:'stand';
@@ -107,18 +108,11 @@ export function drawChristmasEffects(c,moment,age,{x,y,baby}){
  if(moment.name==='tree'){
    light(754,94,25,bump(.04,.85)+bump(1.83,2.79));
    light(798,69,16,bump(2.1,2.86));light(714,113,13,bump(2.28,3.05));
- }else if(moment.name==='stocking'){
-   const z=bump(3.52,4.72);
-   if(z<=.001)return;
-   c.save();c.translate(x-(baby?72:108),y-(baby?134:203));c.rotate(.14);
-   c.scale(Math.min(1,z*2),Math.min(1,z*2));
-   c.font='bold 45px sans-serif';c.lineWidth=5;c.strokeStyle='#fff7d9';c.fillStyle='#7b4733';
-   c.strokeText('?',0,0);c.fillText('?',0,0);c.restore();
  }else if(moment.name==='bells'){
    for(let i=0;i<4;i++)note(x-24+(i%2?1:-1)*(baby?96:140),y-(baby?108:190),.83+.72*i,i%2?1:-1);
    light(x+86,y-(baby?146:226),14,bump(3.45,4.25));
    light(x-96,y-(baby?127:207),11,bump(3.72,4.46));
- }else if(s>=sleighStart&&s<=sleighEnd){
+ }else if(moment.name==='sleigh'&&s>=sleighStart&&s<=sleighEnd){
    // Clip both upper panes around the window frame and the tree on the left.
    c.save();c.beginPath();c.moveTo(105,65);c.lineTo(220,65);c.lineTo(220,170);c.lineTo(188,170);c.lineTo(200,123);c.lineTo(177,123);c.lineTo(196,93);c.lineTo(160,93);c.lineTo(178,68);c.lineTo(105,70);c.closePath();c.rect(229,65,123,105);c.clip();
    const q=u(sleighStart,sleighEnd),ink='#282737';

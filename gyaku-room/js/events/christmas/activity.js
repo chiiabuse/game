@@ -3,23 +3,42 @@ import { limbs, hasUsableArm } from '../../limb-loss.js';
 import { christmasCues, christmasSpeech, christmasFrame, drawChristmasEffects, sleighEnd } from './activity-motion.js';
 
 const christmasMoments=[
-  {name:'tree',weight:40,text:'ツリーの星を見上げている。',target:{x:484,y:448},start:.25,arrival:1.68},
-  {name:'stocking',weight:25,text:'靴下の中をのぞき込んでいる。',target:{x:357,y:415},start:.28,arrival:1.85},
-  {name:'bells',weight:25,text:'鈴を鳴らして踊っている。',outfit:true},
+  {name:'tree',weight:30,text:'ツリーの星を見上げている。',target:{x:484,y:448},start:.25,arrival:1.68},
+  {name:'stocking',weight:30,text:'靴下の中をのぞき込んでいる。',target:{x:357,y:415},start:.28,arrival:1.85},
+  {name:'bells',weight:30,text:'鈴を鳴らして踊っている。',outfit:true},
   {name:'sleigh',weight:10,text:'窓の向こうのサンタを見送っている。',window:true}
 ];
 const christmasRest=60;
+const sleepInterval=30;
+const sleigh=christmasMoments.find(m=>m.window);
 export const christmasActivity={
   id:'christmas-2026',
   restore(saved,elapsed){
     if(saved?.id!==this.id)return;
     const nextAt=Number.isFinite(saved.nextAt)?Math.min(saved.nextAt,elapsed+christmasRest):0;
-    return {id:this.id,nextAt:Math.max(30,nextAt),sleighSeen:saved.sleighSeen===true};
+    const sleepSeconds=Number.isFinite(saved.sleepSeconds)&&saved.sleepSeconds>=0&&saved.sleepSeconds<sleepInterval?saved.sleepSeconds:0;
+    return {id:this.id,nextAt:Math.max(30,nextAt),sleighSeen:saved.sleighSeen===true,sleepSeconds};
   },
-  plan({history,elapsed,night,worn,visitor,kind,missing,brazen,x,y},random=Math.random){
-    if(elapsed<(history?.nextAt??30)||random()>=.2)return;
-    const candidates=christmasMoments.filter(m=>(!m.outfit||worn)&&(!m.window||night&&!visitor&&!history?.sleighSeen));
-    const choice=chooseWeighted(candidates,random);
+  // Naps are shorter than the interval. Count actual nighttime sleep across naps.
+  advanceSleep(history,seconds){
+    if(history.sleighSeen)return false;
+    history.sleepSeconds=(history.sleepSeconds??0)+seconds;
+    if(history.sleepSeconds+1e-8<sleepInterval)return false;
+    history.sleepSeconds=Math.max(0,history.sleepSeconds-sleepInterval);
+    return true;
+  },
+  plan({history,elapsed,night,worn,visitor,kind,missing,brazen,x,y,fromSleep=false},random=Math.random){
+    if(elapsed+(fromSleep?1e-8:0)<(history?.nextAt??30))return;
+    const canSeeSleigh=night&&!visitor&&!history?.sleighSeen;
+    let choice;
+    if(fromSleep){
+      if(!canSeeSleigh||random()>=.1)return;
+      choice=sleigh;
+    }else{
+      if(random()>=.2)return;
+      const candidates=christmasMoments.filter(m=>(!m.outfit||worn)&&(!m.window||canSeeSleigh));
+      choice=chooseWeighted(candidates,random);
+    }
     const buna=kind==='buna';
     const legs=!buna&&!(missing&(limbs.leftLeg|limbs.rightLeg));
     const arms=hasUsableArm(kind,missing);
@@ -34,9 +53,9 @@ export const christmasActivity={
     }
     const duration=choice.window?sleighEnd+1.92:5+extra;
     return {
-      ...choice,route,duration,buna,legs,arms,brazen,
+      ...choice,fromSleep,route,duration,buna,legs,arms,brazen,
       observation:'christmas.'+choice.name,observeAt:christmasCues[choice.name]+extra,
-      history:{id:this.id,nextAt:elapsed+christmasRest,sleighSeen:!!(history?.sleighSeen||choice.window)}
+      history:{id:this.id,sleepSeconds:history?.sleepSeconds??0,nextAt:elapsed+christmasRest,sleighSeen:!!(history?.sleighSeen||choice.window)}
     };
   },
   move({route},age){

@@ -1682,19 +1682,32 @@ function advancePregnancy(seconds,random=Math.random){
 }
 // Seasonal activities share the normal interruption and presentation clocks.
 // In particular, a nighttime event does not enable ordinary daytime walks.
-function eventMomentAllowed(){
+function eventMomentAllowed(fromSleep=false){
   return !vitals.dead&&adultAgeStage()<55&&!focusedNewborn()&&!pregnancy?.care&&!pregnancy?.delivery
     &&!reaction&&!removal&&indoorMomentAllowed()&&vitals.hunger<hungerRequestThreshold
-    &&emotions.fear<35&&emotions.hate<45&&states[current].key!=='sleep';
+    &&emotions.fear<35&&emotions.hate<45&&(fromSleep||states[current].key!=='sleep');
 }
-function startEventMoment(random=Math.random){
+function advanceSleepingEvent(d){
+  if(!night)return false;
   const activity=currentRoomEvent()?.activity;
-  if(!activity||afterglow||paused||attention>0||!parentCanSpeak()||!eventMomentAllowed())return false;
+  if(!activity?.advanceSleep)return false;
+  if(eventActivity?.id!==activity.id)eventActivity=activity.restore({id:activity.id},elapsed);
+  return activity.advanceSleep(eventActivity,d)&&startEventMoment(Math.random,true);
+}
+function startEventMoment(random=Math.random,fromSleep=false){
+  const activity=currentRoomEvent()?.activity;
+  if(!activity||afterglow||paused||attention>0||!parentCanSpeak()||!eventMomentAllowed(fromSleep))return false;
   const moment=activity.plan({history:eventActivity?.id===activity.id?eventActivity:null,
-    elapsed,night,worn:!!currentOutfit(),visitor:windowVisits.active,kind,missing:vitals.missingLimbs,brazen:brazenParent(),x,y},random);
+    elapsed,night,fromSleep,worn:!!currentOutfit(),visitor:windowVisits.active,kind,missing:vitals.missingLimbs,brazen:brazenParent(),x,y},random);
   if(!moment||overlapsToiletReminder([{duration:moment.duration*speed}]))return false;
   const step={type:'eventMoment',pose:'stand',face:'neutral',lines:[],text:moment.text,duration:moment.duration};
   afterglow={action:step.type,steps:[step],index:0,age:0,realTime:true,activity,moment};
+  if(fromSleep){
+    const companion=bedCompanion;
+    current=behaviorIndex.look;
+    sleepEpisode=null;
+    afterglow.onComplete=()=>enter(behaviorIndex.sleep,false,false,companion);
+  }
   eventActivity=moment.history;
   stateTime=0;
   showAfterglowStep();
@@ -3298,6 +3311,11 @@ function advanceAfterglow(d){
       speakJikuTopic('assistJiku',remaining);
     }
     delete afterglow.replyAt;
+  }
+  // Keep the farewell readable before resuming sleep. Interruptions discard onComplete.
+  if(afterglow.moment?.fromSleep&&eventSpeechOwner===afterglow&&afterglow.age>=afterglow.step.duration){
+    afterglow.age=afterglow.step.duration;
+    return;
   }
   while(afterglow&&afterglow.age>=afterglow.step.duration){
     const completed=afterglow.step;
@@ -5465,6 +5483,7 @@ function advanceIdleActivity(d,stage,asleep,bedAsleep,beforePoisonStage){
   const child=quiet&&focusedNewborn();
   if(child&&speechClock>=speechUntil&&!pendingSpeech)showActivity(newbornRestText(child));
   const stateFinished=stateTime>currentStateDuration()||quiet&&!child&&!!focusedNewborn(elapsed-d);
+  if(asleep&&advanceSleepingEvent(d))return;
   const startedMoment=asleep?stateFinished&&startJikuMoment(true):startIdleMoment(stateFinished);
   if(stateFinished&&!startedMoment)leaveSleepOrEnter(nextEmotionalState(),asleep?(bedAsleep?'sleep':'floor'):null);
   else if(pendingIdleArrival&&!startedMoment)completeIdleArrival();
