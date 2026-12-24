@@ -58,7 +58,7 @@ export const observationHints=Object.freeze({
   "behavior.cornerHide": "段ボールがないとき、怖がる個体の行き先に注目。",
   "behavior.approach": "お腹も気持ちも満たされたら、少し手を休めて様子を見てみよう。",
   "behavior.windowView": "昼間、満腹で落ち着いているときに、窓辺に注目。",
-  "behavior.windowPeek": "ちいを部屋で遊ばせながら、ときどき窓の下のほうを見てみよう。",
+  "behavior.windowPeek": "部屋で遊ばせながら、ときどき窓の下のほうを見てみよう。",
   "behavior.windowMemory": "外から帰ってきた個体が、昼間にまた窓辺を訪れたら……。",
   "behavior.drinkWater": "食事のあと、餌皿のそばにあるもう一つの器に注目。",
   "behavior.evil.wash": "悪辣な成体の、食べる以外の何気ないしぐさにも注目。",

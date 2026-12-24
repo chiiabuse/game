@@ -109,7 +109,7 @@ const orderedBehaviors=[
   observationEntry('behavior.approach','behavior','自分から近づいてくる','呼んでもいないのに、機嫌よく寄ってきた。',{snapshot:true}),
   observationEntry('behavior.windowView','behavior','窓を見に行く','窓辺まで歩いていき、しばらく外を眺めている。',{snapshot:true}),
   observationEntry('behavior.windowMemory','behavior','窓辺で思い出す','窓の外を眺めている。以前、外に出されたときのことを覚えているようだ。',{snapshot:true}),
-  observationEntry('behavior.windowPeek','behavior','窓から覗く野良ちい','窓の下から野良ちいが顔を出した。どうやらこちらも観察されているらしい。',{snapshot:true}),
+  observationEntry('behavior.windowPeek','behavior','窓から覗く野良個体','窓の下から野良個体が顔を出した。どうやらこちらも観察されているらしい。',{snapshot:true}),
   observationEntry('behavior.drinkWater','behavior','水を飲む','水入れに口を寄せ、こくこくと水を飲んでいる。',{pose:'collapsed'}),
   observationEntry('behavior.sing','behavior','歌う','上機嫌で歌い始めた。本人は随分と楽しそうだ。',{pose:songAppearance.pose,face:songAppearance.face}),
   observationEntry('behavior.threaten','behavior','威嚇する','涙目でプルプル震えながら威嚇してきた。特に効果はないようだ。',{kind:'evil',pose:'threat',face:'worried'}),
