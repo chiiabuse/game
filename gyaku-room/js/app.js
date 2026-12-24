@@ -499,7 +499,7 @@ function handleDespairEvent(event){
   if(afterglow?.lossDance&&despair.nannare)despair.nannare.done=true;
   if(!event)return;
   // These sequences keep their own speech while emotional state still changes.
-  if(isTemperatureImmobile()||isPoisonImmobile()||pregnancy?.guardLoss||reaction?.action==='yanpaaFeed'){
+  if(isTemperatureImmobile()||isPoisonImmobile()||pregnancy?.guardLoss||reaction?.action==='yanpaaFeed'||reaction?.trick){
     recordRunHighlight(event==='entered'?'despair':'recovered');
     if(event==='entered')scheduleDespairMeal(toilet,elapsed);
     else toilet.despairMealReadyAt=null;
@@ -1865,6 +1865,7 @@ function commandScoldFace(action){
   if(action==='scold'&&contextualScoldAvailable())return scoldFace(temperamentKeyFor(kind,individual));
 }
 function actionAvailable(action){
+  if(action==='eventTrick')return !!availableGift(currentRoomEvent())?.trickLabel&&!giftBlocked();
   if(action==='eventGift')return !!availableGift(currentRoomEvent())&&!giftBlocked();
   if(outdoor.active&&action!=='bringInside')return false;
   return Object.hasOwn(stateDependentActions,action)?stateDependentActions[action]():knownActionIds.has(action);
@@ -1878,7 +1879,7 @@ function commandStatus(){
   if(jikuCommandRunning())return 'チンヨチ中';
   if(isFutonWaking())return '寝起き中';
   if(toiletTrip?.rough)return 'ポンヨチ(虐)中';
-  if(reaction?.gift)return '着替え中';
+  if(reaction?.gift)return reaction.trick?'プレゼントに反応中':'着替え中';
   if(reaction)return reactionInputReady(reaction)?'反応中 · 続けて操作できます':'反応中 · '+reaction.count+'回目';
   if(isEatingToiletMark())return 'ヤンパァを食べている';
   if(despair.active)return '絶望状態 · 操作できます';
@@ -2590,12 +2591,25 @@ function interfere(command,requestedPart=0,meal=null){
   pendingFutonSleepSpeech=false;
   lastIdleObservation=null;
   toiletMeal=null;
-  if(action==='eventGift'){
+  if(action==='eventGift'||action==='eventTrick'){
     const gift=availableGift(currentRoomEvent());
     if(!gift)return;
     resetForCare();
-    const afraid=emotions.fear>=75||despair.active||!!poisonStage(vitals,elapsed);
-    reaction=giftReaction(gift,receivedGift,temperamentKeyFor(kind,individual)==='brazen',afraid,!!restingAgeStage());
+    const trick=action==='eventTrick';
+    reaction=giftReaction(gift,receivedGift,{
+      trick,brazen:brazenParent(),
+      distressed:despair.active||!!poisonStage(vitals,elapsed),floorRest:!!restingAgeStage()
+    });
+    if(reaction.change.first&&gift.prepareParcel){
+      const resting=despair.active||weakenedByHunger()||reaction.floorRest;
+      const pose=resting?(reaction.floorRest?ageRestPose(kind):'collapsed'):kind==='buna'?'rise':'open';
+      reaction.parcel=gift.prepareParcel(reaction.change,{
+        trick,again:!!actionCounts.eventTrick,brazen:brazenParent(),baby:profile.baby,
+        stationary:resting||!profileWalker(kind,vitals.missingLimbs),
+        context:characterMotionContext(pose)
+      });
+    }
+    if(trick&&gift.trickObservation)observationBook.unlock(gift.trickObservation);
     showActivity(reaction.change.opening);
     actionUI();
     return;
@@ -2908,13 +2922,40 @@ function feedingTargetX(r){
   return feedingBowl.x+(r.meal&&kind==='buna'?128:85);
 }
 function advanceGift(r){
-  // Commit the outfit, first-use effect and log together at the reveal.
-  if(!r.phase&&r.age+1e-9>=r.change.changeAt){
-    if(availableGift(currentRoomEvent())!==r.gift){
-      reaction=null;
+  const reveal=r.age+1e-9>=r.change.changeAt;
+  if(!r.phase&&reveal&&availableGift(currentRoomEvent())!==r.gift){
+    if(eventSpeechOwner===r)stopEventSpeech();
+    reaction=null;
+    actionUI();
+    return;
+  }
+  if(r.parcel&&(r.trick||!r.phase)){
+    const frame=r.gift.advanceParcel(r,{vitals,emotions,elapsed});
+    x=frame.x;
+    if(r.speakOnReveal)r.face=frame.face;
+    r.giftFrame=r.trick||!reveal?frame:null;
+    if(frame.log){
+      incrementActionCount(r.action);
+      if(vitals.dead){
+        observationBook.unlock('death.'+vitals.cause);
+        const {action,age,pose,...motion}=frame.impact;
+        lethalImpact=createLethalImpact(action,{x,y,...motion});
+        Object.assign(lethalImpact,{noStrike:true,pose,giftOwner:r});
+        finalScene=captureFinalScene(x,y);
+        reaction=null;
+        stopEventSpeech();
+        presentActivity(frame.log);
+        advanceEndSequence(age);
+        actionUI();
+        return;
+      }
+      presentActivity(frame.log);
       actionUI();
-      return;
     }
+    if(frame.line&&r.speakOnReveal&&frame.seconds>0)presentEventLine(r,frame.line,frame.seconds,true);
+  }
+  // Commit the outfit, first-use effect and log together at the reveal.
+  if(!r.trick&&!r.phase&&reveal){
     if(r.change.first){
       r.gift.receive(emotions);
       observationBook.unlock(r.gift.observation);
@@ -2923,8 +2964,8 @@ function advanceGift(r){
     r.phase=1;
     r.face=r.revealFace;
     presentActivity(r.change.result);
-    if(r.change.first&&!r.floorRest&&r.revealFace!=='worried'&&r.gift.line&&r.age<r.change.duration){
-      presentEventLine(r,r.gift.line(kind==='buna',brazenParent()),r.change.duration-r.age);
+    if(r.speakOnReveal&&r.gift.line&&r.age<r.change.duration){
+      presentEventLine(r,r.gift.line(r.change,kind==='buna',brazenParent()),r.change.duration-r.age);
     }
     actionUI();
   }
@@ -4487,7 +4528,9 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const activityPose=facingChild||scolding||allowProfile&&profileActivity(reaction,step,pregnancy?.care,target,x,y,kind);
   const eventFrame=canAnimate&&afterglow?.moment&&eventStillActive(afterglow)
     ?afterglow.activity.frame(afterglow.moment,afterglow.age,{profile:allowProfile,x,bodyHeight:currentCharacterDimensions('stand').height}):null;
-  const roomPose=eventFrame?.pose||activityPose||sideWalk||cue?.pose||basePose;
+  const giftFrame=reaction?.giftFrame;
+  const giftPose=(giftFrame?.flight||canAnimate)?giftFrame?.pose:null;
+  const roomPose=giftPose||eventFrame?.pose||activityPose||sideWalk||cue?.pose||basePose;
   const daily=canAnimate&&!reaction&&!removal&&!stage&&!cue?.pose&&!pregnancy?.care&&!attention
     &&!toiletMeal&&!resumeIdle&&!waitingForToilet&&!lethalImpact;
   const stride=daily?roomStride({kind,key,sideWalk,walkingToFuton,trip:toiletTrip,approachingToilet,
@@ -4508,7 +4551,7 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
       ?commandGesture({kind,baby:profile.baby,missing:vitals.missingLimbs,pose:roomPose,reaction,step,quiet,
         elapsed,age:afterglow?.age,bedOffset,x,y,view:view.room??view,canvasWidth:canvas.width,...currentCharacterDimensions(roomPose)}):null;
   const guarding=reaction?.pendingHit&&reaction.guard;
-  const ordinary=guarding?guardMotion(guarding):lossLine||looking?null:eventFrame?.ordinary??gesture??motion??arrival;
+  const ordinary=giftFrame?.ordinary??(guarding?guardMotion(guarding):lossLine||looking?null:eventFrame?.ordinary??gesture??motion??arrival);
   const calmCradle=cradling&&!stage&&!toiletDistress&&!incapacitated&&!limbLossSpeechActive();
   const profileExpression=eventFrame?eventFrame.face:calmCradle?'content':scolding?'angry':roomPose==='sideSip'?'content':
     roomPose==='sideMeal'&&reaction.foodType!=='disciplineFeed'?'content':
@@ -4531,8 +4574,8 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
     stride:eventFrame?null:stride,floorCrumb:showLooseCrumb()?{x:states[current].tx,y:states[current].ty}:null,
     gestureAge:cue?.age,stampAge:speechClock,ordinary,siblings:layout?.size&&useSleepFace?()=>paintFamily(ctx,layout,pregnancy,elapsed,voices.current,true):null,
     kind,sex:individual.sex,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,
-    key:walkingToFuton?'walk':key,x:x+(removalOffset?removalOffset.dx:!dead&&t<shiverUntil?shiverOffset(t):onFloor&&stateTime%4<.7?1.6*Math.sin(t*35):0),
-    y:y+(removalOffset?.dy??0),t:eventFrame?afterglow.age:t,target:eventFrame?{x,y}:target,face:spriteFace,pose:visiblePose,reaction:lethalImpact||reaction,afterglow,
+    key:walkingToFuton?'walk':key,x:giftFrame?.position?.x??x+(removalOffset?removalOffset.dx:!dead&&t<shiverUntil?shiverOffset(t):onFloor&&stateTime%4<.7?1.6*Math.sin(t*35):0),
+    y:giftFrame?.position?.y??y+(removalOffset?.dy??0),t:eventFrame?afterglow.age:t,target:eventFrame||giftFrame?{x,y}:target,face:giftFrame?.flight?'hurt':spriteFace,pose:visiblePose,reaction:lethalImpact||giftFrame?.flight||reaction,afterglow,
     despairActive:incapacitated,eatingToiletMark:isEatingToiletMark(),
     toiletPress:toiletPressPhase(toiletTrip),roughPress,toiletDistress,futonX,
     sleepMotion:useSleepFace?sleepingMotion(sleepEpisode,t,profile.baby):null,
@@ -4544,7 +4587,8 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   });
   if(roomPose==='sideMeal'&&kind==='buna'&&!reaction?.meal)painter.drawBowlFront(feedingBowl.x,feedingBowl.y,feedingBowl.scale);
   if(waterInFront())drawWaterDish(ctx,painter,night,afterglow.step.type==='drinkWater'?afterglow.age:null,roomPose==='sideSip');
-  if(reaction?.gift)reaction.gift.draw(ctx,reaction,x,y,profile.baby);
+  const giftOwner=lethalImpact?.giftOwner??reaction;
+  if(giftOwner?.gift)giftOwner.gift.draw(ctx,giftOwner,x,y,profile.baby,painter);
   if(reaction?.action==='scold'&&reaction.age<commandInputDelays.scold){
     painter.drawShout(sideEffectX(view,anchor.x,135,76),anchor.y+110,reaction.age);
   }
@@ -5445,6 +5489,7 @@ function advanceEndSequence(seconds){
   if(toiletTrip?.rough)advanceToiletTrip(seconds);
   else if(lethalImpact){
     const impact=advanceLethalImpact(lethalImpact,seconds);
+    if(lethalImpact.giftOwner)lethalImpact.giftOwner.age+=seconds;
     x=impact.x;
     if(impact.y!==undefined)y=impact.y;
     if(impact.complete)finishRun();

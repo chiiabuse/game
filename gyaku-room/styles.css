@@ -533,7 +533,7 @@ cursor:default}
 background:#f9fcf3;
 border-color:#bac9aa}
 .event-commands:not([hidden]){display:contents}
-.care .event-commands button{
+.interact .event-commands button{
   background:#e5f3fc;border-color:#a2c4dc;color:#2d506a;
   --command-feedback:#cce5f5;
   padding-inline:2px;text-wrap:balance

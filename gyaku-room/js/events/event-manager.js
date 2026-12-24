@@ -25,12 +25,13 @@ export function readEventGift(saved){
   return {id:saved.id,worn:saved.worn};
 }
 
-export function giftReaction(gift,state,brazen,afraid,floorRest){
-  const first=state?.id!==gift.id;
+export function giftReaction(gift,state,{brazen,distressed,floorRest,trick=false}){
+  const first=trick||state?.id!==gift.id;
   const change=gift.start(first,first||!state.worn);
-  return {action:'eventGift',gift,change,age:0,phase:0,count:1,lossScale:1,floorRest,
-    face:afraid?'worried':first?'delighted':'neutral',
-    revealFace:afraid?'worried':floorRest?'content':brazen?'smug':'smile'};
+  return {action:trick?'eventTrick':'eventGift',trick,gift,change,age:0,phase:0,count:1,lossScale:1,floorRest,
+    speakOnReveal:!distressed&&!floorRest,
+    face:distressed?'worried':first?'delighted':'neutral',
+    revealFace:distressed?'worried':floorRest?'content':brazen?'smug':'smile'};
 }
 
 // An interrupted performance is not resumed. Keep only its cooldown and one-time flags.

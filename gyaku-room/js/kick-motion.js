@@ -32,9 +32,9 @@ export function kickFlightFrame(flight,age){
   const {originX:x,originY:y,minX,maxX,minY,maxY}=flight;
   if(age<=kickTiming.hit||age>=kickTiming.duration)return {x,y,angle:0};
   const seconds=Math.min(age,kickTiming.flightEnd)-kickTiming.hit;
-  const bouncedX=reflectPosition(x+seconds*1150,minX,maxX);
+  const bouncedX=reflectPosition(x+seconds*1150*(flight.direction??1),minX,maxX);
   const bouncedY=reflectPosition(y-seconds*900,minY,maxY);
-  const spin=seconds*12;
+  const spin=seconds*12*(flight.direction??1);
   if(age<=kickTiming.flightEnd)return {x:bouncedX,y:bouncedY,angle:spin};
   const progress=(age-kickTiming.flightEnd)/(kickTiming.duration-kickTiming.flightEnd);
   const ease=progress*progress*(3-2*progress);

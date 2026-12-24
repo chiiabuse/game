@@ -75,20 +75,26 @@ export function createCommandView(ordinaryActionIds,stateDependentActions,action
     for(const button of mealButtons)if(button.disabled!==blocked)button.disabled=blocked;
   }
 
-  let giftButton,offerGift;
-  function renderGift({eventGift,receivedGift,giftBlocked},blocked){
-    setHidden('event-gift-slot',!eventGift);
-    if(!eventGift)return;
-    if(!giftButton){
-      giftButton=document.createElement('button');
-      giftButton.id='event-gift';
-      giftButton.onclick=()=>offerGift();
-      $('event-gift-slot').append(giftButton);
+  const giftButtons=new Map();
+  let offerGift;
+  function giftControl(id,action,label,disabled){
+    setHidden(id+'-slot',!label);
+    if(!label)return;
+    let button=giftButtons.get(id);
+    if(!button){
+      button=document.createElement('button');
+      button.id=id;
+      button.onclick=()=>offerGift(action);
+      $(id+'-slot').append(button);
+      giftButtons.set(id,button);
     }
-    const label=eventGift.label(receivedGift?.id===eventGift.id?receivedGift:null);
-    if(giftButton.textContent!==label)giftButton.textContent=label;
-    const disabled=blocked||giftBlocked;
-    if(giftButton.disabled!==disabled)giftButton.disabled=disabled;
+    if(button.textContent!==label)button.textContent=label;
+    if(button.disabled!==disabled)button.disabled=disabled;
+  }
+  function renderGift({eventGift,receivedGift,giftBlocked},blocked){
+    const state=receivedGift?.id===eventGift?.id?receivedGift:null;
+    giftControl('event-gift','eventGift',eventGift?.label(state),blocked||giftBlocked);
+    giftControl('event-trick','eventTrick',eventGift?.trickLabel,blocked||giftBlocked);
   }
 
   let shownKind,shownJiku,shownFamily,shownSasumata;
@@ -138,7 +144,7 @@ export function createCommandView(ordinaryActionIds,stateDependentActions,action
     setText('interact-status',status);
   }
   function bindCommandActions(interfere){
-    offerGift=()=>interfere('eventGift');
+    offerGift=interfere;
     offerMeal=meal=>interfere(meal.action,0,meal);
     for(const id of ordinaryActionIds)$(id).onclick=()=>interfere(id);
     for(const {id,action} of conditionalActionButtons){

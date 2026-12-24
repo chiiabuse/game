@@ -284,7 +284,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
     const floorY=reaction?.action==='ballHit'?reaction.originY:y;
     const shadowOffset=kind==='buna'?4:ordinary?.crumb?-7*unit:stride||ordinary?.face?-14*unit:4;
     ellipse(x+(ordinary?.shiftX||0), floorY+shadowOffset, w*.34, 7, '#68534322');
-    if(reaction?.action==='kick')drawKickStrike(ctx,line,reaction,w);
+    if(reaction?.action==='kick'&&!reaction.noStrike)drawKickStrike(ctx,line,reaction,w);
     const clapProgress=reaction?.action==='clap'&&!reaction.poisonImmobile&&!reaction.floorRest
       ? (reaction.age-clapTiming.contact)/clapTiming.startle : 0;
     const jumpHeight=kind==='buna'?(reaction?.bracesForClap?8:15):(reaction?.bracesForClap?19:34);

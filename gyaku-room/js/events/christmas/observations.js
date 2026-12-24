@@ -36,6 +36,12 @@ export const christmasObservations=[
     hint:'クリスマスの夜。機嫌を良くして、部屋でのんびり過ごしていると……。',
     scene:'sleigh',kind:'normal',spriteScale:1.1,time:99/30,x:321,y:405,crop:[38,34,528]
   },
+  {
+    id:'christmas.trick',title:'残念なプレゼント',
+    description:'プレゼントの中身にがっかりして泣いた。',
+    hint:'プレゼントは良いものだけとは限りません。',
+    scene:'trick',kind:'normal',spriteScale:1.1,time:3.5,x:560,y:478,crop:[256,207,428]
+  },
 ];
 
 // Freeze the real room, effects and outfit at the sampled frame, even after the event.
@@ -48,12 +54,14 @@ export function drawChristmasObservation(ctx,entry,room,character,bodyHeight){
   ctx.translate(-left,-top);
   const meal=scene==='meal'?event.meals.find(item=>item.id==='turkey'):null;
   room.drawRoom({season:event.season,night,roomEvent:event,weatherTime:100+time,boxPresent:false,
-    blanketPresent:false,bedOffset:0,crumbsEaten:scene==='bells',meal,foodServed:meal?5/6:0});
+    blanketPresent:false,bedOffset:0,crumbsEaten:scene==='bells'||scene==='trick',meal,foodServed:meal?5/6:0});
   let frame;
   if(meal){
     frame={pose:'sideMeal',face:'content',ordinary:{clip:'sideMeal',frame:3,tilt:0,height:1,width:1,dip:0}};
   }else if(scene==='gift'){
     frame={pose:'open',face:'smile'};
+  }else if(scene==='trick'){
+    frame={pose:'sit',face:'cry'};
   }else{
     const moment={name:scene,arms:true,legs:true,brazen:kind!=='normal'};
     event.activity.draw(ctx,moment,time,{x,y,baby});
@@ -62,6 +70,11 @@ export function drawChristmasObservation(ctx,entry,room,character,bodyHeight){
   const anchor=character({kind,originalKind:kind,sex:scene==='gift'?'female':'male',baby,
     spriteScale,key:'look',x,y,t:time,target:{x,y},damage:0,missingLimbs:0,...frame});
   if(scene==='gift')event.gift.draw(ctx,{age:time,change:event.gift.start(true,true)},x,y,baby);
+  if(scene==='trick'){
+    // Leave the open box empty for both outcomes.
+    const parcel={trick:true,base:y+21,cx:x-130,side:1};
+    event.gift.draw(ctx,{age:time,change:event.gift.start(true,true),parcel},x,y,baby);
+  }
   anchor?.drawHands?.();
   ctx.restore();
 }

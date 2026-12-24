@@ -74,7 +74,7 @@ export function finishNaturalDeath(vitals,elapsed){
 export function finishChildbirthDeath(vitals,elapsed){
   return markDead(vitals,'childbirth',elapsed);
 }
-function applyBodyDamage(vitals,damage,cause,elapsed){
+export function applyBodyDamage(vitals,damage,cause,elapsed){
   if(vitals.dead)return false;
   vitals.damage=Math.min(vitalLimits.damage,vitals.damage+damage);
   return vitals.damage>=vitalLimits.damage&&markDead(vitals,cause,elapsed);
