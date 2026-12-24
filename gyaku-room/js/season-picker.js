@@ -80,24 +80,28 @@ export function createSeasonPicker(doc,{state,choose}){
     dialog.showModal();
     button.setAttribute('aria-expanded','true');
   };
-  apply.onclick=()=>{
+  function closePicker(event){
+    // Native dialog focus restoration is useful for keyboard users only.
+    dialog.close();
+    if(event?.detail>0||event?.pointerType)button.blur();
+  }
+  apply.onclick=event=>{
     if(!dialog.open||apply.disabled)return;
     const current=state();
-    dialog.close();
+    closePicker(event);
     if(current.locked||current.season!==initial.season||current.night!==initial.night||
         current.outside!==initial.outside||(current.outside&&selected!==current.season))return;
     choose(selected,dark);
   };
-  byId('season-cancel').onclick=byId('close-season').onclick=()=>dialog.close();
+  byId('season-cancel').onclick=byId('close-season').onclick=closePicker;
   dialog.addEventListener('click',e=>{
     if(e.target!==dialog)return;
     const r=dialog.getBoundingClientRect();
-    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
+    if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)closePicker(e);
   });
   dialog.onclose=()=>{
     if(dialog.open)return;
     button.setAttribute('aria-expanded','false');
-    button.focus({preventScroll:true});
   };
   return {render};
 }
