@@ -12,8 +12,9 @@ const youngBunaSounds=['ブ！','ブブ！','ブ？','ブブ……','ブブ…�
 export function newbornSound(child,now,mood,random=Math.random){
   if(child.dead)return '';
   const age=now-child.bornAt;
-  const first=isBunaInfant(child.kind)?firstBunaSounds:firstSounds;
-  const sounds=isBunaInfant(child.kind)&&age<120?youngBunaSounds:infantSounds[child.kind==='whiteBuna'?'red':child.kind];
+  const buna=isBunaInfant(child.kind);
+  const first=buna?firstBunaSounds:firstSounds;
+  const sounds=buna?(age<120?youngBunaSounds:infantSounds.buna):infantSounds[child.kind];
   if(age<60&&mood===4)return first[4+Math.floor(random()*2)];
   if(mood==='first')return first[Math.floor(random()*2)];
   if(age>=60&&age<120&&(mood===4||mood===1)){
