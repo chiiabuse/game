@@ -76,6 +76,9 @@ function queuePriorityCall(voices,entry){
 export function queueLastCall(voices,child,now){
   if(child.stillborn)return;
   queuePriorityCall(voices,{id:child.id,text:deathUtterance(child.kind),final:true,expires:now+12});
+  // Impacts can occur after the voice tick. Show the final call in that frame,
+  // without interrupting another child's final call.
+  if(!voices.current)voices.current={...voices.queue.shift(),until:now+voiceDuration};
 }
 export function queueBabySound(voices,child,now,mood,random=Math.random){
   if(child.dead||child.cryLevel&&mood!==4)return;

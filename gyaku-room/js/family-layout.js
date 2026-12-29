@@ -1,5 +1,5 @@
 import { isBunaInfant } from './infant-kind.js';
-import { rebuffContact, rebuffTarget, tossTiming } from './neglect.js';
+import { rebuffContact, rebuffTarget, strikeFlight, tossTiming } from './neglect.js';
 import { hasUsableArm, limbs } from './limb-loss.js';
 import { lastMotionFrame } from './ordinary-motion.js';
 import { stillbirthCastAge } from './stillbirth.js';
@@ -331,9 +331,10 @@ function rejectionSwing({armed,pickup},age,kind){
     tilt:.09*lift-.29*swing,width:1+.06*bend,height:1-.12*bend+.045*swing,
     dip:(pickup?.24:.07)*bend-.04*swing,shiftX:10*lift-31*swing};
 }
-function releasedPosition(plan,age,index,outdoor){
+function releasedPosition(plan,age,index,outdoor,dead=false){
   const {x,y,tx,ty,pickup,armed,unit,side}=plan;
   const scale=outdoor?outdoorDelivery.newbornScale:1;
+  if(dead)return {x:tx,y:ty,scale};
   const {release,flight:duration,bounce:rebound}=tossTiming;
   const {lift,swing}=rejectionBeat(Math.min(age,birthTiming.born+release));
   const flight=age-birthReleaseAt(index);
@@ -402,20 +403,22 @@ export function rebuffMotion(care,now,kind){
     tilt:side*(.16*push-.08*(wind-hit)),width:1+.07*push,height:1-.08*push,
     shiftX:side*((care.armed?14:35)*push-11*(wind-hit)),dip:.14*push};
 }
-function rebuffedPosition(care,now){
+function rebuffedPosition(care,now,dead=false){
   const age=now-care.start;
   const flight=age-rebuffContact(care);
   if(care.action==='toss'){
-    const pos=releasedPosition({...care,pickup:care.armed},birthTiming.born+age,0,false);
+    const pos=releasedPosition({...care,pickup:care.armed},birthTiming.born+age,0,false,dead);
     // Keep a floor projection in case a command or death interrupts the arc.
-    const floorY=care.y+(care.ty-care.y)*infantProgress(flight/tossTiming.flight);
+    const floorY=dead?care.ty:care.y+(care.ty-care.y)*infantProgress(flight/tossTiming.flight);
     return {...pos,floorY,rebuffed:true,hit:flight>=0};
   }
-  const p=infantProgress(flight/.63);
+  // Older saves can already have a fatal hit at the start of the arc.
+  if(dead)return {x:care.tx,y:care.ty,floorY:care.ty,scale:1,rebuffed:true,hit:true};
+  const p=infantProgress(flight/strikeFlight);
   const arc=p*(1-p)*4;
   const floorY=care.y+(care.ty-care.y)*p;
   return {x:care.x+(care.tx-care.x)*p,y:floorY-36*arc,floorY,
-    tilt:care.side*(arc*.9+.28*p*(1-easeRejection((flight-.63)/.5))),scale:1,rebuffed:true,hit:flight>=0};
+    tilt:care.side*(arc*.9+.28*p*(1-easeRejection((flight-strikeFlight)/.5))),scale:1,rebuffed:true,hit:flight>=0};
 }
 export function settleRejection(family){
   for(const {id,tx,ty} of family.delivery.releases??[]){
@@ -499,7 +502,7 @@ export function childLocation(child,index,family,now,birthOrigin=null){
   }
   const delivery=family.delivery;
   const order=delivery?.releases?.findIndex(r=>r.id===child.id)??-1;
-  if(order>=0&&(!child.dead||child.maternalDeath))return releasedPosition(delivery.releases[order],deliveryMotionAge(delivery,now),order,outdoor);
+  if(order>=0&&(!child.dead||child.maternalDeath))return releasedPosition(delivery.releases[order],deliveryMotionAge(delivery,now),order,outdoor,child.dead);
   if(!outdoor&&child.floor){
     if(child.lowerTo&&needsNewbornSupport(child,now))return {...child.floor,scale:1,held:true};
     return {...child.floor,scale:1};
@@ -549,7 +552,7 @@ export function familyLayout(family,now,location,x,y,kind,scale,arms,missing=0){
   const layout=new Map();
   const child=family.children[i];
   if(care.type==='rebuff'){
-    if(rebuffTarget(care,child))layout.set(child.id,rebuffedPosition(care,now));
+    if(rebuffTarget(care,child))layout.set(child.id,rebuffedPosition(care,now,child.dead));
     return layout;
   }
   const age=now-care.start-careRules.approach;

@@ -87,9 +87,10 @@ function readDelivery(pending,children,active,now){
       Number.isFinite(r.unit)&&r.unit>0&&r.unit<=3&&[-1,0,1].includes(r.side)&&
       typeof r.armed==='boolean'&&typeof r.pickup==='boolean'))
     delete event.releases;
-  // A delivery saved by an older build after release must not deal a retroactive hit.
+  // A new save can still have a pending hit in flight. Legacy saves without
+  // a flag already counted the throw at release.
   if(event.releases)event.releases=event.releases.map((r,i)=>({...r,
-    hit:deliveryMotionAge(event,now)>=birthReleaseAt(i)}));
+    hit:typeof r.hit==='boolean'?r.hit:deliveryMotionAge(event,now)>=birthReleaseAt(i)}));
   // Older saves kept hasWhite instead of the result. Use the registered child.
   if(registered)event.abandoned=registered.abandoned===true;
   if(event.farewell&&(!registered||deliveryAge(event,now)<birthTiming.born||

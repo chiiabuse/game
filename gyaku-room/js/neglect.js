@@ -7,6 +7,7 @@ export const rejectedChild=c=>c?.abandoned&&!c.dead&&!c.away&&(c.kind==='red'||i
 export const rebuffDuration=3;
 // Time since the start of rejection, both at delivery and on a later return.
 export const tossTiming=Object.freeze({release:1.48,flight:1.07,bounce:.24,stagger:.12});
+export const strikeFlight=.63;
 export const rebuffContact=care=>care.action==='toss'?tossTiming.release:1.04;
 
 // Keep the review numbers stable. Lines 1 and 2 are also used after a cry.

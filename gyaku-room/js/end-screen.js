@@ -85,13 +85,7 @@ export function createEndScreen(doc){
     const children=birthHistory(snapshot.pregnancy);
     const pregnant=snapshot.pregnancy?.active;
     get('end-births').hidden=!children.length&&!pregnant;
-    const summary=get('end-birth-summary');
-    summary.textContent='累計出産数 '+children.length+'匹'+(pregnant?' ／ 妊娠中':'');
-    if(children.length){
-      const hint=doc.createElement('small');
-      hint.textContent='飼育開始からの経過時間（分・秒）';
-      summary.append(hint);
-    }
+    get('end-birth-summary').textContent='累計出産数 '+children.length+'匹'+(pregnant?' ／ 妊娠中':'');
     get('end-birth-list').replaceChildren(...children.map(c=>birthRow(doc,c,stamp,snapshot.clockOffset)));
     const moments=listRunHighlights(highlights,10,snapshot);
     const timeline=get('end-highlights');

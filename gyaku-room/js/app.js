@@ -40,7 +40,7 @@ import { showBabyChoices, formulaActivity } from './baby-picker.js';
 import { removalLine, missedHugByVoice } from './parenting-lines.js';
 import { startFormula, paintFormula, formulaReplyAt, formulaEnd } from './formula.js';
 import { canDrinkFormula, formulaControls, applyChildLoss, removalLines, careRules, careEligible, dueChild, updateInfants, finishMilk, chooseCare, careWords, neglectWords, noticeDeaths } from './parenting.js';
-import { followMother, planRebuff, rejectedChild, rebuffTarget, rebuffContact, rebuffDuration, rebuffWords } from './neglect.js';
+import { followMother, planRebuff, rejectedChild, rebuffTarget, rebuffContact, strikeFlight, tossTiming, rebuffDuration, rebuffWords } from './neglect.js';
 import { bunaDeliveryLayout, standardBirthOrigin, bunaBirthOrigin, idleFloorY, routeAroundStillbirths, indoorDeliveryX, readFloorBear, familyBearSpot, childPropPenalty, prepareRejection, rejectionMotion, prepareStillbirthCast, stillbirthCast, cotFor, rebuffMotion, settleRejection, advanceChildPositions, childLocation, familyLayout } from './family-layout.js';
 import { canStartle, prepareCrushImages, paintCrush, removalGripAt, removalReleaseAt, removalVanishAt, removalFinishAt, paintRemoval, paintFamily, drawChildren, drawEmerging, positionInfantBubble } from './family-scene.js';
 import { selectCommandTab, resetCommandScroll, setupCompactUI, showOutdoorCommands } from './compact-ui.js';
@@ -996,6 +996,7 @@ function resetForCare(keepSpeech=false){
 }
 function cancelCare({keepPresentation=false,reserved}={}){
   if(!pregnancy?.care)return;
+  settleInterruptedRebuff(reserved);
   pregnancy.care=undefined;
   advanceInfants(reserved);
   resetForCare(keepPresentation);
@@ -1019,6 +1020,7 @@ function discoverLoss(returning=false){
   if(!lost.length)return false;
   const steps=noticeDeaths(pregnancy.children,emotions,brazenParent(),returning,Math.random,kind);
   if(!steps)return false;
+  settleInterruptedRebuff();
   if(lost.some(c=>!c.abandoned&&!c.stillborn))recordFamilyGrief();
   resetForCare();
   const text=starvationText(lost);
@@ -1171,7 +1173,15 @@ function beginRebuff(child){
   presentSpeech({utterance:care.voice,face:'angry',scoldChildId:child.id,duration:rebuffDuration,hold:rebuffDuration});
   return true;
 }
-function maternalImpact(child){
+// Interrupting either flight puts the child on its floor projection.
+function settleInterruptedRebuff(reserved){
+  const care=pregnancy.care;
+  if(care?.type!=='rebuff'||!care.released||care.hit)return;
+  const child=pregnancy.children.find(c=>c.id===care.id);
+  if(child!==reserved&&rejectedChild(child))maternalImpact(child,care.action,care.armed);
+}
+function maternalImpact(child,action,armed){
+  if(action==='toss')effects.rebuff(action,armed);
   applyInfantImpact(child,1,elapsed,'mother');
   if(!child.maternalDeath)return;
   if(formula?.child===child)formula=null;
@@ -1184,14 +1194,20 @@ function advanceRebuff(care){
   const child=pregnancy.children.find(c=>c.id===care.id);
   if(!rebuffTarget(care,child)||!brazenParent()){cancelCare();return;}
   const age=elapsed-care.start;
-  if(!care.hit&&age+1e-8>=rebuffContact(care)){
-    care.hit=true;
+  const contact=rebuffContact(care);
+  if(!care.hit&&!care.released&&age+1e-8>=contact){
+    care.released=true;
+    if(care.action==='strike')effects.rebuff(care.action,care.armed);
     observationBook.unlock('family.rebuff');
     const text=care.action==='toss'?(care.armed?'を放り投げた。':'を体で押し戻した。'):
       (care.armed?'を叩いた。':'に体当たりした。');
     care.text=newbornNames[child.kind]+text;
     presentActivity(care.text);
-    maternalImpact(child);
+  }
+  const landing=contact+(care.action==='toss'?tossTiming.flight:strikeFlight);
+  if(!care.hit&&age+1e-8>=landing){
+    care.hit=true;
+    maternalImpact(child,care.action,care.armed);
     if(!child.dead){
       silenceChild(child.id);
       queueBabySound(voices,child,elapsed,4);
@@ -1505,10 +1521,10 @@ function deliveryTick(delta=0){
   }
   // Several older siblings can be released at staggered times in the same phase.
   if(event.releases)for(const [index,release] of event.releases.entries()){
-    if(release.hit||age<birthReleaseAt(index))continue;
+    if(release.hit||age+1e-8<birthReleaseAt(index)+tossTiming.flight)continue;
     release.hit=true;
     const child=pregnancy.children.find(c=>c.id===release.id);
-    if(child?.abandoned&&!child.dead)maternalImpact(child);
+    if(child?.abandoned&&!child.dead)maternalImpact(child,'toss');
   }
   if(event.phase===phase)return true;
   event.phase=phase;

@@ -125,9 +125,13 @@ export function createGameEffects(play,releaseVoice){
       play({id:'20',priority:voicePriority.reaction,...voice},trip);
     }
   }
+  function rebuff(action,armed){
+    if(action==='toss')sound('05',.8,{rate:1.15});
+    else sound(armed?contactSounds.slap:contactSounds.poke,.85);
+  }
   function birth(age,delta){
     // 出現途中の山に合わせる。倍速切替でも一度だけ鳴るよう判定時刻は固定。
     if(crosses(age-delta,age,birthTiming.middle-soundLead.birth))sound('23');
   }
-  return {opening,motion,flight,burst,toilet,birth,crumb,crush:()=>sound('07'),door:()=>sound('15'),clean:()=>sound('22')};
+  return {opening,motion,flight,burst,toilet,birth,rebuff,crumb,crush:()=>sound('07'),door:()=>sound('15'),clean:()=>sound('22')};
 }
