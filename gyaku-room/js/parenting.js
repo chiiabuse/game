@@ -1,7 +1,7 @@
 import { whiteBunaPair } from './white-buna.js';
 import { isWhiteInfant, isBunaInfant } from './infant-kind.js';
 import { validRebuff, rebuffWords } from './neglect.js';
-import { removalLine, parentLine } from './parenting-lines.js';
+import { removalLine, parentLine, missedHugLines } from './parenting-lines.js';
 import { limbs, hasUsableArm } from './limb-loss.js';
 
 export function removalLines({child,ignored,brazen},index){
@@ -17,10 +17,10 @@ export function removalLines({child,ignored,brazen},index){
   return ids.map(id=>({text:removalLine(id),weight:id>=27&&id<=29?3:1}));
 }
 export const careRules={
-  milk:[80,100],cry:100,wail:140,starve:180,cryGap:[10,15],wailGap:[5,8],
+  milk:[80,100],milkRecoveryGap:30,cry:100,wail:140,starve:180,cryGap:[10,15],wailGap:[5,8],
   hunger:5,approach:1.5,prepare:1.5,reply:2,grief:4,commentGap:18,
   duration:{rock:8,nuzzle:6,talk:8,pride:7,nurse:10},
-  chance:{modest:.7,white:.8,red:.5},whiteWeight:3,whiteBunaWeight:2,whiteBunaLineChance:.4,
+  chance:{modest:.7,white:.8,red:.5},whiteWeight:3,whiteBunaWeight:2,whiteBunaLineChance:.4,missedHugChance:.3,
   weights:{rock:[35,15],nuzzle:[25,20],talk:[30,25],pride:[10,40]},
   concern:.4,neglect:.35,
   // hate, fear, satisfaction
@@ -34,6 +34,28 @@ export const careRules={
 export const careEligible=c=>!c.dead&&!c.abandoned&&!c.away;
 export const careWait=(c,now)=>now-(c.fedAt??c.bornAt);
 export const isNursing=(care,c)=>care?.type==='nurse'&&care.id===c.id&&care.arrived;
+export const formulaCandidate=c=>!c.away&&!c.dead&&!c.stillborn;
+export const canDrinkFormula=(family,c)=>formulaCandidate(c)&&!isNursing(family.care,c);
+export function hungerLevel(wait){
+  return wait+1e-8>=careRules.wail?2:wait+1e-8>=careRules.cry?1:0;
+}
+// Nursing children stay in the picker, but only drinkable children can prompt a feed.
+export function formulaControls(family,now,blocked){
+  let indoorChild=false,canOfferMilk=false,urgentMilk=false;
+  for(const child of family.children){
+    if(!child||!formulaCandidate(child))continue;
+    indoorChild=true;
+    if(blocked)break;
+    if(isNursing(family.care,child))continue;
+    canOfferMilk=true;
+    if(hungerLevel(careWait(child,now))===2){
+      urgentMilk=true;
+      break;
+    }
+  }
+  return {indoorChild,canOfferMilk,urgentMilk};
+}
+
 export function careTimer(c,now,random=Math.random){
   const [min,max]=careRules.milk;
   if(!Number.isFinite(c.milkDelay))c.milkDelay=min+random()*(max-min);
@@ -65,7 +87,7 @@ export function updateInfants(family,now,onDeath,reserved){
       child.cryLevel=0;
       continue;
     }
-    const level=wait+1e-8>=careRules.wail?2:wait+1e-8>=careRules.cry?1:0;
+    const level=hungerLevel(wait);
     if(level!==child.cryLevel){
       child.cryLevel=level;
       if(level)child.nextCall=now;
@@ -74,6 +96,11 @@ export function updateInfants(family,now,onDeath,reserved){
   return starved;
 }
 export function finishMilk(child,now){
+  if(!formulaCandidate(child))return;
+  if(child.guardDamage>0&&(child.healedAt===undefined||now-child.healedAt+1e-8>=careRules.milkRecoveryGap)){
+    child.guardDamage--;
+    child.healedAt=now;
+  }
   child.fedAt=now;
   child.milkDelay=undefined;
   child.cryLevel=0;
@@ -102,10 +129,18 @@ export function chooseCare(family,brazen,kind,missing,random=Math.random){
   return {child,type:carePick(types,t=>careRules.weights[t][+brazen],random)};
 }
 const whiteBunaCare={rock:17,nuzzle:19,sleep:21,floorSleep:21,talk:23,pride:25,nurse:27,fed:29};
-export function careWords(type,brazen,child,random=Math.random,motherKind){
+export function careWords(type,brazen,child,random=Math.random,motherKind,{missing=0,night=false}={}){
   const special=brazen&&motherKind!=='buna'&&child?.kind==='whiteBuna';
-  if(special&&whiteBunaCare[type]&&random()<careRules.whiteBunaLineChance){
-    return whiteBunaPair(whiteBunaCare[type],random);
+  const whiteChance=special&&whiteBunaCare[type]?careRules.whiteBunaLineChance:0;
+  const missedHug=type==='nuzzle'&&!night&&(motherKind==='normal'||motherKind==='evil')&&
+    !hasUsableArm(motherKind,missing)&&child&&careEligible(child);
+  if(whiteChance||missedHug){
+    // One draw keeps the white Buna share at 40% and the new share at 30%.
+    const roll=random();
+    if(roll<whiteChance)return whiteBunaPair(whiteBunaCare[type],random);
+    if(missedHug&&roll<whiteChance+careRules.missedHugChance){
+      return missedHugLines[(brazen?2:0)+(random()<.5?0:1)].text;
+    }
   }
   const ranges={rock:[1,5,6,10],nuzzle:[11,15,16,20],sleep:[21,25,26,30],floorSleep:[21,24,26,30],
     talk:[31,36,37,42],pride:[43,46,47,isWhiteInfant(child?.kind)?56:55],

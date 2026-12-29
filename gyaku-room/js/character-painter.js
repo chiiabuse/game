@@ -38,6 +38,8 @@ export function infantSpriteSVG(kind,pose,face,bare,bodyColor=null,frame=0){
 export const heldToyScale = .7 * CHARACTER_SCALE;
 export const loosePochetteLayout={x:55*CHARACTER_SCALE,y:3,scale:.8*CHARACTER_SCALE};
 export const drawWindowVisitor=createWindowVisitorPainter(posedSVG);
+// Floor coordinates use the feet, drawKumacha takes the centre of the head.
+export const bearFeet = 49*heldToyScale;
 // Keep the whole horizontal prop to one side of the newborn and its resting place.
 function deliverySasumataX(x,scale,{left,right}){
   const length=125*scale, gap=90;
@@ -175,7 +177,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
   const drawFutonSleeper=createFutonSleepPainter(ctx);
   function drawWashingItems({bear,pouch,cape,fork},weaponScale){
     if(fork)drawSasumata(ctx,fork.x,fork.y,weaponScale,{floor:true});
-    if(bear)drawKumacha(bear.x,bear.y-49*heldToyScale,heldToyScale);
+    if(bear)drawKumacha(bear.x,bear.y-bearFeet,heldToyScale);
     if(pouch)drawPochette(pouch.x,pouch.y-30,loosePochetteLayout.scale);
     if(cape){
       ctx.save();
@@ -184,17 +186,18 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
       ctx.restore();
     }
   }
-  // The front layer follows the mother's actual transform, including walking bob.
+  // The front layer follows the holder, including walking bob and bag shaking.
   const handLayers=new Map();
-  function supportingHands(missing){
+  function supportingHands(missing,kind){
     const mask=missing&(limbs.leftArm|limbs.rightArm);
-    if(!handLayers.has(mask)){
+    const key=kind+':'+mask;
+    if(!handLayers.has(key)){
       const image=new Image();
       if(onSpriteLoad)image.onload=onSpriteLoad;
-      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(posedSVG('normal','cradleHands','neutral',0,null,0,mask));
-      handLayers.set(mask,image);
+      image.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(posedSVG(kind,'cradleHands','neutral',0,null,0,mask));
+      handLayers.set(key,image);
     }
-    return handLayers.get(mask);
+    return handLayers.get(key);
   }
   function drawCharacter({life,stride,floorCrumb,heat,dish=waterDish,dishApproach=false,gestureAge,stampAge,ordinary,washingItems,deliveryBounds,restingBear,siblings,belly=0,kind,originalKind=kind,sex,baby,spriteScale,key,x,y,t,target,face,pose,reaction,afterglow,despairActive,eatingToiletMark=false,toiletPress=null,roughPress=null,toiletDistress=false,futonX=null,wakeAge=null,sleepMotion=null,toyInFuton=false,toyPresent,pochettePresent,capePresent=false,sasumataPresent=false,dead=false,damage=0,missingLimbs=0,poisonedWobble=false}){
     const rest=life?.motion;
@@ -236,7 +239,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
         if(toyInFuton){
           const offset=kind==='buna'?68:baby?28:46;
           drawKumacha(futonX-offset,futonCenter.y-(kind==='buna'?22:38),heldToyScale);
-        }else drawKumacha(futonX+204,486-49*heldToyScale,heldToyScale);
+        }else drawKumacha(restingBear?.x??futonX+204,restingBear?.y??486-bearFeet,heldToyScale);
       }
       // Clear the quilt, the pet sheet and the dishes, including shifted beds.
       if(sasumataPresent)drawSasumata(ctx,futonX-325,369,weaponScale,{floor:true});
@@ -270,7 +273,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
     }
     const moving=pose!=='nannare'&&!dead&&!despairActive&&Math.hypot(target.x-x,target.y-y)>5,
     stepping=pose!=='nannare'&&!dead&&(stride?stride.weight>0:moving||key==='walk');
-    const bob=life||ordinary?.paws?0:dead||kind==='buna'||ordinary?.crumb?0:stride?stride.bob:isProfileWalk(pose)?
+    const bob=life||ordinary?.paws||ordinary?.fall!=null?0:dead||kind==='buna'||ordinary?.crumb?0:stride?stride.bob:isProfileWalk(pose)?
       -(kind==='evil'?4:2)*Math.abs(Math.cos(t*Math.PI*2*profileWalkRate(kind)/profileWalkFrames)):stepping?Math.sin(t*13)*2:Math.sin(t*2)*.7;
     const spriteTop=spriteTopOffset(kind,h);
     const halo=dead?deathHaloGeometry(w,h,baby,kind,pose):null;
@@ -283,7 +286,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
     }
     const floorY=reaction?.action==='ballHit'?reaction.originY:y;
     const shadowOffset=kind==='buna'?4:ordinary?.crumb?-7*unit:stride||ordinary?.face?-14*unit:4;
-    ellipse(x+(ordinary?.shiftX||0), floorY+shadowOffset, w*.34, 7, '#68534322');
+    ellipse(x+(ordinary?.shiftX||0), floorY+shadowOffset+(ordinary?.mochi?(kind==='buna'?-6:-11):0), w*.34, 7, '#68534322');
     if(reaction?.action==='kick'&&!reaction.noStrike)drawKickStrike(ctx,line,reaction,w);
     const clapProgress=reaction?.action==='clap'&&!reaction.poisonImmobile&&!reaction.floorRest
       ? (reaction.age-clapTiming.contact)/clapTiming.startle : 0;
@@ -449,11 +452,16 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
       weaponPlay,weaponThreat,playFrame,reaction,missingLimbs
     });
     const heatFace=breathing&&['heat','heat','heat-low','heat-cry'][breathing.stage]+'-'+breathing.phase;
-    const im=sprites.get({
+    const subject={
       kind,originalKind,sex,face:heatFace||face,dead,damage,
       missing:supportsLimbLoss(kind)?missingLimbs:missingLimbs&curlPart,
       outfit,gear:rearGear(sequence.pose,capePresent,pochettePresent)
-    },sequence);
+    };
+    // Decode the terminal sprite before the last living pose leaves the canvas.
+    if(ordinary?.fall!=null){
+      sprites.get({...subject,dead:true,face:'despair'},{pose:'collapsed',frame:0,frames:1},true);
+    }
+    const im=sprites.get(subject,sequence);
     if(roughPress?.flinch)ctx.translate(-w*.022*roughPress.flinch,h*.014*roughPress.flinch);
     if((capePresent||capeOut!=null)&&pose!=='backSit'){
       ctx.save();
@@ -470,16 +478,27 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
         ?outfit?outfitViewport(sequence.pose):weaponPosed?weaponViewport:null
         :sprites.viewport;
       drawSprite(ctx,im,-w/2,spriteTop,w,h,viewport);
+      if(ordinary?.mochi&&ctx.getTransform?.()?.transformPoint){
+        // Follow the actual side-profile mouth, including the second bite and the white baby's lean.
+        const p=ordinary.frame/lastMotionFrame,buna=kind==='buna';
+        const angle=(buna?-18+p*6:-37+13*p)*Math.PI/180;
+        const a=buna?83:104,b=buna?97:90,lip=baby?24:28;
+        const u=a+(lip-a)*Math.cos(angle)-(112-b)*Math.sin(angle);
+        const v=b+(lip-a)*Math.sin(angle)+(112-b)*Math.cos(angle);
+        const mx=buna?-5+.915*u:kind==='white'?u-10*(1-p):u,my=buna?73+.96*v:v;
+        const point=ordinary.frontBite?{x:0,y:spriteTop+136*unit}:{x:(mx-104)*unit,y:spriteTop+(my+8)*unit};
+        ordinary.mouth=ctx.getTransform().transformPoint(point);
+      }
       if(breathing)drawHeatSweat(ctx,breathing,pose,unit,spriteTop);
       if(belly&&!dead&&!weaponPosed&&!(pochettePresent&&adult))drawBellyContour(ctx,kind,ordinary?.clip?pose:sequence.pose,spriteTop,w,h,belly);
     }
     if(sequence.pose==='cradleMother'){
-      const hands=supportingHands(missingLimbs);
+      const hands=supportingHands(missingLimbs,kind);
       const transform=ctx.getTransform?.();
       if(spriteReady(hands)&&transform)anchor.drawHands=()=>{
         ctx.save();
         ctx.setTransform(transform);
-        if(ordinary?.guardHands)ordinary.guardHands(ctx,supportingHands,missingLimbs,w,spriteTop);
+        if(ordinary?.guardHands)ordinary.guardHands(ctx,mask=>supportingHands(mask,kind),missingLimbs,w,spriteTop);
         else ctx.drawImage(hands,-w/2,spriteTop,w,h);
         ctx.restore();
       };
@@ -713,15 +732,14 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
       const showingToy=afterglow?.step.type==='toyPride';
       const talksWhileHolding=adult&&talk?.holding;
       const hug=talksWhileHolding?talk.approach:showingToy||afterglow?.step.type==='cuddle'?Math.min(afterglow.age/1.4,1):0;
-      if(kickItemsOnFloor)drawKumacha(itemX-w*.28,itemY-49*heldToyScale,heldToyScale);
-      else if(showingToy&&!hasUsableArm(kind,missingLimbs))drawKumacha(x-w*.28,y-49*heldToyScale,heldToyScale);
+      if(kickItemsOnFloor)drawKumacha(itemX-w*.28,itemY-bearFeet,heldToyScale);
+      else if(showingToy&&!hasUsableArm(kind,missingLimbs))drawKumacha(x-w*.28,y-bearFeet,heldToyScale);
       else if(nuzzling){
-        if(!holdingNuzzleToy)drawKumacha(x-w*.35,y-49*heldToyScale,heldToyScale);
+        if(!holdingNuzzleToy)drawKumacha(x-w*.35,y-bearFeet,heldToyScale);
       }
       else if(moment==='toyRock'){
-        const base=49*heldToyScale;
         ctx.save();
-        ctx.translate(x-w*.28*(1-approach)+w*.09*sway*approach,y-base-(h*.34-base)*approach);
+        ctx.translate(x-w*.28*(1-approach)+w*.09*sway*approach,y-bearFeet-(h*.34-bearFeet)*approach);
         ctx.rotate(approach*.24*sway);
         drawKumacha(0,0,heldToyScale);
         ctx.restore();
@@ -729,10 +747,9 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
       else if(talk&&!talksWhileHolding){
         const {side}=talk;
         const offset=Math.max(40,w*.37);
-        const base=49*heldToyScale;
-        const lift=talk.holding?Math.max(0,h*.43-base)*talk.approach:0;
+        const lift=talk.holding?Math.max(0,h*.43-bearFeet)*talk.approach:0;
         ctx.save();
-        ctx.translate(x+side*offset,y-base-lift);
+        ctx.translate(x+side*offset,y-bearFeet-lift);
         ctx.rotate(-side*.32*talk.approach);
         drawKumacha(0,0,heldToyScale);
         ctx.restore();
@@ -740,7 +757,7 @@ export function createCharacterPainter(ctx,painter,onSpriteLoad=null,staticFrame
       else if(restingBear&&!showingToy&&afterglow?.step.type!=='cuddle'&&(reaction?.action!=='gift'||reaction.floorRest)){
         drawKumacha(restingBear.x,restingBear.y,heldToyScale);
       }
-      else if(pouchVisit)drawKumacha(x+w*.4,y-49*heldToyScale,heldToyScale);
+      else if(pouchVisit)drawKumacha(x+w*.4,y-bearFeet,heldToyScale);
       else if(key==='sleep'&&toyInFuton){
         drawKumacha(x-w*(kind==='buna'?.16:.23),y-(kind==='buna'?17:32),heldToyScale);
       }

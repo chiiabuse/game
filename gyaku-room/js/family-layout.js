@@ -8,7 +8,7 @@ import { ballRadius } from './ball-play.js';
 import { feedingBowl, waterDish } from './room-painter.js';
 import { careEligible, careRules } from './parenting.js';
 import { birthTiming, birthReleaseAt, childSpacing, deliveryMotionAge } from './family.js';
-import { bunaSupineRear, characterDimensions, heldToyScale } from './character-painter.js';
+import { bunaSupineRear, characterDimensions, heldToyScale, bearFeet } from './character-painter.js';
 import { outdoorDelivery, outdoorDeliveryView, outdoorDeliveryY, outdoorWindow } from './outdoor-scene.js';
 
 export const infantSize=characterDimensions(true,'red','sit',.65);
@@ -94,19 +94,31 @@ export function readFloorBear(p){
   }
   return spot;
 }
-export function familyBearSpot(family,x,y,buna,ballX,sasumata,previous=null,dt=0,grip=null){
+// Coordinates are the bear's head centre. Keep the full silhouette off the
+// wall, plant stand and box (including its flaps), not just the centre point.
+const bearHeight=71*heldToyScale;
+const bearHalfWidth=30*heldToyScale;
+function clearBearRow(px,boxPresent){
+  // drawBackground: floor starts at 367, stand ends at 410. drawShelter: base ends at 479.
+  if(px<130+bearHalfWidth)return 414+bearHeight;
+  if(boxPresent&&px>521-bearHalfWidth&&px<808+bearHalfWidth)return 483+bearHeight;
+  return 375;
+}
+export function familyBearSpot(family,x,y,buna,ballX,sasumata,previous=null,dt=0,grip=null,boxPresent=true){
   if(!previous&&!family?.children.some(careEligible))return null;
   if(grip)return {...grip,held:true};
-  if(previous&&!previous.held){
-    if(!previous.drop)return previous;
-    const d=previous.drop;
+  const d=previous?.drop;
+  const released=previous&&!previous.held;
+  // Validate only the landing point. A hand or a falling bear may still be above the floor.
+  if(released&&(d?.ty??previous.y)+bearFeet>=clearBearRow(d?.tx??previous.x,boxPresent)){
+    if(!d)return previous;
     d.t=Math.min(1,d.t+dt/.68);
     const p=d.t*d.t*(3-2*d.t);
     if(d.t===1)return {x:d.tx,y:d.ty,side:previous.side};
     return {x:d.x+(d.tx-d.x)*p,y:d.y+(d.ty-d.y)*p,side:previous.side,drop:d};
   }
   const gap=buna?204:184;
-  const row=Math.min(600,y+28);
+  const row=Math.min(600,Math.max(375,y+28));
   const preferred=previous?.side??(sasumata?-1:1);
   let best=null,score=Infinity;
   const offsets=previous?[buna?112:87,138,gap,gap+78]:[gap,gap+78];
@@ -114,21 +126,26 @@ export function familyBearSpot(family,x,y,buna,ballX,sasumata,previous=null,dt=0
     for(const offset of offsets){
       const px=x+side*offset;
       if(px<32||px>868)continue;
-      for(const py of [row,row-85]){
-        const cy=py-49*heldToyScale;
-        let cost=previous?Math.hypot(px-previous.x,cy-previous.y)+2*(row-py):offset+row-py;
-        if(nearDish(px,py))cost+=350;
+      const minRow=clearBearRow(px,boxPresent);
+      // The strip behind the dishes is usable even when the rear row is above the floor.
+      const rear=nearDish(px,row)?Math.min(row-1,waterDish.y-30):row-85;
+      for(const py of [Math.max(row,minRow),rear]){
+        if(py<minRow)continue;
+        const cy=py-bearFeet;
+        const travel=Math.abs(row-py);
+        let cost=previous?Math.hypot(px-previous.x,cy-previous.y)+2*travel:offset+travel;
+        if(nearDish(px,py)||(px+bearHalfWidth>=673&&py>=498))cost+=350;
         if(sasumata&&side>0&&offset<216&&py>y-48)cost+=400;
         if(ballX!=null&&Math.abs(px-ballX)<74&&py>500)cost+=300;
         for(const c of family.children){
-          const pos=c.floor;
-          if(!c.away&&pos&&Math.abs(px-pos.x)<67&&Math.abs(py-pos.y)<68)cost+=1000;
+          const pos=restingPosition(c);
+          if(pos&&Math.abs(px-pos.x)<67&&Math.abs(py-pos.y)<68)cost+=1000;
         }
         if(cost<score){best={x:px,y:cy,side};score=cost;}
       }
     }
   }
-  if(!previous||!best)return best;
+  if(!previous||!best||(released&&!d))return best;
   return {x:previous.x,y:previous.y,side:best.side,
     drop:{x:previous.x,y:previous.y,tx:best.x,ty:best.y,t:0}};
 }
@@ -136,7 +153,7 @@ export function familyBearSpot(family,x,y,buna,ballX,sasumata,previous=null,dt=0
 const floorWalks=new WeakMap();
 export function childPropPenalty(x,y,ballX,bear){
   if(ballX!=null&&Math.abs(x-ballX)<76&&y>500)return 600;
-  if(bear&&!bear.held&&Math.abs(x-bear.x)<67&&Math.abs(y-bear.y-49*heldToyScale)<68)return 500;
+  if(bear&&!bear.held&&Math.abs(x-bear.x)<67&&Math.abs(y-bear.y-bearFeet)<68)return 500;
   return 0;
 }
 function childTargets({x,y,wide,sasumata,ballX,bear},occupied,moving,watchPose){
@@ -187,7 +204,7 @@ function childTargets({x,y,wide,sasumata,ballX,bear},occupied,moving,watchPose){
     add(px,ballX!=null&&Math.abs(px-ballX)<76?Math.min(flank,495):flank,dx<0?2:3);
     add(px,Math.max(345,Math.min(y-86,nearDish(px,flank)?waterDish.y-48:600)),42);
   }
-  if(y<=520)add(x,y+86,6);
+  if(y<=530)add(x,Math.min(y+86,600),6);
   // Extra places prevent the last child from being squeezed against a wall.
   for(let n=1;n<=5;n++){
     for(const dx of [-side-n*childSpacing,right+n*childSpacing]){
@@ -210,7 +227,9 @@ function childTargets({x,y,wide,sasumata,ballX,bear},occupied,moving,watchPose){
       if(i&&!best)continue;
       const from=c.floor;
       const distance=from?Math.hypot(from.x-p.x,from.y-p.y):0;
-      const cross=watchPose&&from&&Math.abs(from.x-x)>45&&(p.x-x)*(from.x-x)<=0?180:0;
+      // A centre slot also changes sides while the parent moves into a talking pose.
+      const crosses=from&&(p.x-x)*(from.x-x)<0;
+      const cross=from&&Math.abs(from.x-x)>45&&(crosses||watchPose&&p.x===x)?220:0;
       const change=keep[i]&&(keep[i].x!==p.x||keep[i].y!==p.y)?340:0;
       next.push({p,cost:(best?.cost??0)+p.cost+distance+change+cross,prev:best});
     }
@@ -221,10 +240,20 @@ function childTargets({x,y,wide,sasumata,ballX,bear},occupied,moving,watchPose){
   for(;end;end=end.prev)result.unshift({x:end.p.x,y:end.p.y});
   return result;
 }
-function stepFloorWalk(child,goal,dt,speed,delay){
+function nearParent(pos,{x,y,wide}){
+  return pos&&Math.abs(pos.x-x)<(wide?110:94)&&pos.y<y+60&&pos.y>y-175;
+}
+// When a parent crosses the row, take the clear path around her feet first.
+function stepFloorWalk(child,goal,dt,scene,delay,occupied){
+  const {x,y,speed=1}=scene;
   const from=child.floor;
   if(!from){child.floor={x:goal.x,y:goal.y};return;}
-  const dx=goal.x-from.x,dy=goal.y-from.y;
+  const near=nearParent(from,scene);
+  const crowded=occupied.some(p=>Math.abs(from.x-p.x)<64&&Math.abs(from.y-p.y)<60);
+  const crossing=(goal.x-x)*(from.x-x)<=0;
+  const detour=crossing&&Math.abs(goal.x-from.x)>30&&from.y<y+64&&y<=535;
+  const dx=detour&&!near?0:goal.x-from.x;
+  const dy=detour?y+65-from.y:goal.y-from.y;
   const distance=Math.hypot(dx,dy);
   if(distance<.05){
     floorWalks.delete(child);
@@ -235,13 +264,14 @@ function stepFloorWalk(child,goal,dt,speed,delay){
     walk={age:-delay};
     floorWalks.set(child,walk);
   }
-  if(walk.goal!==goal)walk.goal={x:goal.x,y:goal.y};
+  if(walk.goal?.x!==goal.x||walk.goal.y!==goal.y)walk.goal={x:goal.x,y:goal.y};
   // Limit visible travel at high speed. A pickup, a pillow or a care pose takes
   // ownership immediately and always starts at the actual floor coordinates.
   const delta=dt/Math.sqrt(speed);
   walk.age+=delta;
   const acceleration=Math.max(0,Math.min(1,walk.age/.24));
-  const travel=Math.min(distance,delta*175*acceleration,delta*Math.sqrt(800*distance));
+  const travel=near||crowded?Math.min(distance,dt*225):
+    Math.min(distance,delta*175*acceleration,delta*Math.sqrt(800*distance));
   from.x+=dx*travel/distance;
   from.y+=dy*travel/distance;
 }
@@ -400,7 +430,8 @@ export function advanceChildPositions(family,now,dt,scene){
   // A common interpolation fraction preserves the siblings' left-to-right order.
   let longest=0;
   if(layout)for(const p of layout.values()){
-    if(p.pillow)longest=Math.max(longest,Math.hypot(p.x-p.pillow.x,p.y-p.pillow.y));
+    const target=p.target;
+    if(target)longest=Math.max(longest,Math.hypot(p.x-target.x,p.y-target.y));
   }
   const progress=longest?Math.min(1,dt*240/longest):1;
   // Keep the exit clear even before the newborn is registered.
@@ -416,32 +447,48 @@ export function advanceChildPositions(family,now,dt,scene){
     }
     const special=layout?.get(c.id);
     if(special){
-      const {x,y,pillow,floorY}=special;
-      c.floor=pillow?{x:x+(pillow.x-x)*progress,y:y+(pillow.y-y)*progress}:{x,y:floorY??y};
+      const {x,y,floorY,target}=special;
+      c.floor=target?{x:x+(target.x-x)*progress,y:y+(target.y-y)*progress}:{x,y:floorY??y};
     }
-    if(c===dependent||c===scene.reserved||!careEligible(c)||special||family.care?.id===c.id){
+    // The bottle tracks the child. Keep the pair still unless the parent walks into them.
+    const drinking=c===scene.drinking&&!nearParent(c.floor,scene);
+    if(c===dependent||c===scene.reserved||drinking||!careEligible(c)||special||family.care?.id===c.id){
       floorWalks.delete(c);
       const pos=childLocation(c,i,family,now,origin);
       if(c.dead&&!c.stillborn&&!c.floor)c.floor={x:pos.x,y:pos.y};
       occupied.push(pos);
+      if(c.lowerTo)occupied.push(c.lowerTo);
     }else moving.push(c);
   }
   if(!moving.length)return;
   if(moving.length>1)moving.sort((a,b)=>(a.floor?.x??scene.x)-(b.floor?.x??scene.x));
   const targets=childTargets(scene,occupied,moving,family.care?.watchPose);
+  moveSiblings(moving,targets,occupied,scene,dt);
+}
+function moveSiblings(moving,targets,occupied,scene,dt){
+  const gaps=[];
   let previousX,starts=0;
   for(const [i,c] of moving.entries()){
     const target=targets[i]??c.floor??{x:42+i*childSpacing,y:495};
     const start=c.floor?.x??target.x;
     const wasWalking=floorWalks.has(c);
-    stepFloorWalk(c,target,dt,scene.speed??1,starts*.11);
+    stepFloorWalk(c,target,dt,scene,starts*.11,occupied);
     if(!wasWalking&&floorWalks.has(c))starts++;
-    if(dt>0)c.floor.x=Math.min(c.floor.x,858-(moving.length-1-i)*childSpacing);
-    if(i&&dt>0){
-      const gap=Math.min(childSpacing,start-previousX+dt*70);
-      c.floor.x=Math.min(858,Math.max(c.floor.x,moving[i-1].floor.x+gap));
-    }
+    if(i)gaps[i]=Math.min(childSpacing,start-previousX+dt*60);
     previousX=start;
+  }
+  // After a bath or a cuddle several children can start on the same vertical
+  // line. Restore only the spacing that can be opened in this step at either wall.
+  if(!dt||moving.length<2)return;
+  for(let i=1;i<moving.length;i++){
+    const pos=moving[i].floor;
+    pos.x=Math.max(pos.x,moving[i-1].floor.x+gaps[i]);
+  }
+  const last=moving.at(-1).floor;
+  last.x=Math.min(858,last.x);
+  for(let i=moving.length-2;i>=0;i--){
+    const pos=moving[i].floor;
+    pos.x=Math.min(pos.x,moving[i+1].floor.x-gaps[i+1]);
   }
 }
 export function childLocation(child,index,family,now,birthOrigin=null){
@@ -490,7 +537,7 @@ export function familyLayout(family,now,location,x,y,kind,scale,arms,missing=0){
       const pos=child.floor??pillow;
       const distance=Math.hypot(pillow.x-pos.x,pillow.y-pos.y);
       // Only draw behind the quilt after reaching the pillow.
-      layout.set(child.id,{x:pos.x,y:pos.y,pillow,scale:bed?.82+.18*infantProgress(distance/90):1,
+      layout.set(child.id,{x:pos.x,y:pos.y,target:pillow,scale:bed?.82+.18*infantProgress(distance/90):1,
         sleep:true,bed:bed&&distance<1});
     });
     return layout;
@@ -507,7 +554,6 @@ export function familyLayout(family,now,location,x,y,kind,scale,arms,missing=0){
   }
   const age=now-care.start-careRules.approach;
   const from=care.pickup??childLocation(child,i,family,now);
-  const p=infantProgress(age/.65);
   const sway=Math.sin(age*Math.PI);
   const low=kind==='buna'||!arms;
   let dx=-82,dy=0,tilt=0;
@@ -531,7 +577,9 @@ export function familyLayout(family,now,location,x,y,kind,scale,arms,missing=0){
       tilt=.035+.018*Math.sin(age*3);
       break;
   }
-  layout.set(child.id,{x:from.x+(x+dx*scale-from.x)*p,y:from.y+(y+dy*scale-from.y)*p,
+  const travelX=x+dx*scale-from.x,travelY=y+dy*scale-from.y;
+  const p=infantProgress(age/Math.max(.65,Math.hypot(travelX,travelY)/255));
+  layout.set(child.id,{x:from.x+travelX*p,y:from.y+travelY*p,
     scale:1,tilt:tilt*p,nurse:care.type==='nurse',
     held:!low&&p>0&&['rock','pride','nuzzle'].includes(care.type)});
   return layout;

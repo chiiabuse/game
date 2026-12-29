@@ -82,7 +82,7 @@ export function advanceOutdoorState({outdoor,vitals,emotions,toilet,kind,seconds
     if(vitals.dead)vitals.damage=Math.min(vitalLimits.damage,vitals.damage+damage);
     else applyTemperatureDamage(vitals,damage,rules.cause,start+spent);
   }
-  emotions.hate=Math.min(100,emotions.hate+.4*spent);
+  emotions.hate=Math.min(100,emotions.hate+rules.hate*spent);
   emotions.fear=Math.min(100,emotions.fear+rules.fear*spent);
   emotions.satisfaction=Math.max(0,emotions.satisfaction-.5*spent);
   return {spent};
@@ -91,13 +91,13 @@ export function advanceOutdoorState({outdoor,vitals,emotions,toilet,kind,seconds
 function createColdMoments(brazen,arms,legs){
   return brazen?[
     {pose:legs?'stomp':arms?'fists':'crouch',face:'worried',tone:'angry',text:legs?'寒さに震え、足を踏み鳴らして中へ入れろと抗議している。':'寒さに震え、体を揺らして中へ入れろと抗議している。'},
-    {pose:arms?'fists':'crouch',face:'worried',tone:'angry',text:arms?'胸元に手を寄せ、悔し涙をこらえている。':'身を縮め、悔し涙をこらえている。'},
+    {pose:arms?'fists':'crouch',sniff:arms,face:'worried',tone:'angry',text:arms?'胸元に手を寄せ、悔し涙をこらえている。':'身を縮め、悔し涙をこらえている。'},
     {pose:'crouch',face:'scared',tone:'afraid',text:'寒さに身を縮めながら、部屋へ戻せと訴えている。'},
     {pose:arms?'reach':'crouch',face:'worried',tone:'angry',text:arms?'こちらへ手を伸ばし、中へ入れろと抗議している。':'こちらを見上げ、中へ入れろと抗議している。'}
   ]:[
     {pose:'crouch',face:'scared',tone:'afraid',text:'寒さに震え、部屋へ入れてほしいと訴えている。'},
     {pose:arms?'reach':'crouch',face:'worried',tone:'afraid',text:arms?'こちらへ手を伸ばし、部屋へ戻りたいと訴えている。':'こちらを見上げ、部屋へ戻りたいと訴えている。'},
-    {pose:'sit',face:'cry',tone:'sad',text:'座り込み、涙をこぼしながら部屋へ入れてほしいと訴えている。'},
+    {pose:'sit',sniff:true,face:'cry',tone:'sad',text:'座り込み、涙をこぼしながら部屋へ入れてほしいと訴えている。'},
     {pose:'crouch',face:'worried',tone:'afraid',text:'身を縮め、寒さをこらえながらこちらを見ている。'}
   ];
 }

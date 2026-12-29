@@ -62,7 +62,11 @@ function readChildren(saved,now){
     const point=child.restPoint;
     if(!child.stillborn||!Array.isArray(point)||point.length!==2||!point.every(Number.isFinite))delete restored.restPoint;
     if(!Number.isFinite(child.nextCall))delete restored.nextCall;
-    if(!Number.isFinite(restored.fedAt)||restored.fedAt<child.bornAt||restored.fedAt>now)delete restored.fedAt;
+    // Hunger and healing use independent clocks with the same valid range.
+    for(const key of ['fedAt','healedAt']){
+      const at=child[key];
+      if(!Number.isFinite(at)||at<child.bornAt||at>now)delete restored[key];
+    }
     children.push(restored);
   }
   return children;

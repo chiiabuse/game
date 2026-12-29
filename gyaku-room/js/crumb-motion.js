@@ -8,6 +8,9 @@ export function crumbGrip(clip,progress){
   return {x:70+18*down,y:170+49*down-(219-endY)*lift};
 }
 
+// Gathering and inspecting keep the piece intact. Without usable arms the same individual eats it.
+export const eatsCrumb=(kind,noArms)=>noArms||(kind!=='evil'&&kind!=='white');
+export const crumbBiteAt=5.76;
 export const crumbScoop=age=>ramp(3,4,age);
 
 function biteFace(age){
@@ -24,7 +27,7 @@ function biteFace(age){
 
 export function crumbMotion(kind,age,noArms){
   const gather=kind==='evil',inspect=kind==='white',buna=kind==='buna';
-  const eating=noArms||!gather&&!inspect;
+  const eating=eatsCrumb(kind,noArms);
   const spy=gesture(age-.2,.8,1.95,2.6);
   const look=gesture(age-.62,.7,1.58,2.62);
   const scoop=crumbScoop(age);
@@ -40,7 +43,7 @@ export function crumbMotion(kind,age,noArms){
   // Once picked up, the grip itself already describes the full rise.
   const contact=noArms?ramp(5.3,5.75,age):ramp(4.32,4.59,age);
   const crumb={lift:contact,x:buna?84:103,y:buna?187:noArms?181:grip.y+4-10*bite,
-    size:eating?1-ramp(5.76,6,age):1};
+    size:eating?1-ramp(crumbBiteAt,6,age):1};
   let height=1-.04*spy+.046*look-(noArms?.23:.146)*bend-.085*hide-.052*study;
   let tilt=.071*spy-.024*bend+.083*study;
   let width=1+.036*bend+.052*hide;

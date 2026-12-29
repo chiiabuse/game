@@ -34,7 +34,7 @@ function drawShelter(){
   path([[557, 340], [629, 385], [593, 388], [521, 343]], '#dbc39c', '#aa9573');
   path([[629, 385], [772, 366], [796, 376], [653, 395]], '#dac098', '#aa9573');
 }
-function drawBackground(night,boxPresent,season,decorate){
+function drawBackground(night,boxPresent,season,roomEvent){
   let g=ctx.createLinearGradient(0, 0, 0, 620);
   g.addColorStop(0, night?'#8f9c9f':'#e9e6d8');
   g.addColorStop(1, night?'#b0ada2':'#f4f0df');
@@ -77,7 +77,7 @@ function drawBackground(night,boxPresent,season,decorate){
   // curtain
   path([[55, 35], [98, 35], [94, 281], [69, 316], [53, 309]], '#e1dfcc', '#c8cbb8', 1);
   for(let i=0; i<3; i++)line(64+i*10, 42, 61+i*11, 300, '#c1c5af66', 1);
-  if(!decorate){
+  if(!roomEvent?.drawRoom){
     // little wall note
     ctx.save();
     ctx.translate(451, 154);
@@ -90,22 +90,24 @@ function drawBackground(night,boxPresent,season,decorate){
     line(19, 63, 55, 63, '#c1c4af');
     ctx.restore();
   }
-  // plant on low stand
-  round(34, 352, 96, 13, 4, '#a8ae92');
-  line(44, 365, 39, 410, '#a8ae92', 5);
-  line(120, 365, 125, 410, '#a8ae92', 5);
-  path([[55, 306], [112, 306], [104, 352], [64, 352]], '#c4af92', '#a99c84', 1);
-  line(82, 312, 82, 252, '#758c6a', 3);
-  for(let i=0; i<5; i++){
-    ctx.save();
-    ctx.translate(81, 263+i*9);
-    ctx.rotate((i%2?1:-1)*.65);
-    ellipse(i%2?12:-12, 0, 17, 7, '#8fa381');
-    ctx.restore()
+  if(!roomEvent?.replacesPlant){
+    // plant on low stand
+    round(34, 352, 96, 13, 4, '#a8ae92');
+    line(44, 365, 39, 410, '#a8ae92', 5);
+    line(120, 365, 125, 410, '#a8ae92', 5);
+    path([[55, 306], [112, 306], [104, 352], [64, 352]], '#c4af92', '#a99c84', 1);
+    line(82, 312, 82, 252, '#758c6a', 3);
+    for(let i=0; i<5; i++){
+      ctx.save();
+      ctx.translate(81, 263+i*9);
+      ctx.rotate((i%2?1:-1)*.65);
+      ellipse(i%2?12:-12, 0, 17, 7, '#8fa381');
+      ctx.restore()
+    }
   }
-  if(decorate){
+  if(roomEvent?.drawRoom){
     ctx.save();
-    decorate(ctx,night);
+    roomEvent.drawRoom(ctx,night);
     ctx.restore();
   }
   if(boxPresent)drawShelter();
@@ -116,13 +118,13 @@ function drawBackground(night,boxPresent,season,decorate){
 // Cache only fixed scenery. The padding keeps the floor lines beyond the room edges.
 function createBackgroundLayer(ctx,createCanvas){
   let layer=null;
-  return function drawCachedBackground(night,boxPresent,season,decorate){
+  return function drawCachedBackground(night,boxPresent,season,roomEvent){
     const transform=ctx.getTransform?.();
     if(!transform||transform.b!==0||transform.c!==0||transform.a!==transform.d||transform.a<=0)return false;
     const {a:scale,e:x,f:y}=transform;
     const left=Math.floor(x-192*scale), top=Math.floor(y);
     const offsetX=x-left, offsetY=y-top;
-    if(!layer||layer.decorate!==decorate||layer.boxPresent!==boxPresent||layer.season!==season||layer.night!==night||layer.scale!==scale||layer.offsetX!==offsetX||layer.offsetY!==offsetY){
+    if(!layer||layer.roomEvent!==roomEvent||layer.boxPresent!==boxPresent||layer.season!==season||layer.night!==night||layer.scale!==scale||layer.offsetX!==offsetX||layer.offsetY!==offsetY){
       const width=Math.ceil(offsetX+(900+192)*scale), height=Math.ceil(offsetY+622*scale);
       if(width*height>4_000_000)return false;
       const canvas=layer?.canvas||createCanvas();
@@ -132,8 +134,8 @@ function createBackgroundLayer(ctx,createCanvas){
       const background=canvas.getContext('2d');
       if(!background)return false;
       background.setTransform(scale,0,0,scale,offsetX,offsetY);
-      createRoomScenery(background,createCanvasPainter(background)).drawBackground(night,boxPresent,season,decorate);
-      layer={canvas,decorate,season,boxPresent,night,scale,offsetX,offsetY};
+      createRoomScenery(background,createCanvasPainter(background)).drawBackground(night,boxPresent,season,roomEvent);
+      layer={canvas,roomEvent,season,boxPresent,night,scale,offsetX,offsetY};
     }
     ctx.save();
     ctx.setTransform(1,0,0,1,0,0);
@@ -238,8 +240,7 @@ function drawMovingShelter(frame){
 function drawRoom({night,season,roomEvent,weatherTime=0,visitor,furniture,boxPresent=true,waterInFront=false,blanketPresent,bedOffset,crumbsEaten,toiletMarks={},hiddenToiletMark=null,hideBowl=false,foodServed=false,foodType,meal,toiletScale=1}){
   const movingBox=furniture&&!furniture.bed;
   if(movingBox)boxPresent=false;
-  const decorate=roomEvent?.drawRoom;
-  if(!drawCachedBackground?.(night,boxPresent,season,decorate))drawBackground(night,boxPresent,season,decorate);
+  if(!drawCachedBackground?.(night,boxPresent,season,roomEvent))drawBackground(night,boxPresent,season,roomEvent);
   // Keep moving details out of the cached layer and behind the window frame.
   if(season){
     ctx.save();

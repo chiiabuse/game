@@ -1,27 +1,20 @@
 import { christmasLine } from './dialogue.js';
-import { emotionDeltas } from '../../emotion-config.js';
 import { createKickFlight, kickFlightFrame, kickTiming } from '../../kick-motion.js';
-import { visibleSceneBounds } from '../../scene-viewport.js';
-import { applyBodyDamage, physicalActionDamage } from '../../vital-state.js';
+import { placeParcel, applyGiftTrick } from '../outfit-gift.js';
 
 const easeParcel=v=>.5-.5*Math.cos(Math.PI*Math.min(1,Math.max(0,v)));
 const punchHold=.1;
 
 // Anchor the parcel to the floor, independently of the recipient and the camera.
 export function prepareParcel(change,{trick,again,brazen,baby,stationary,context}){
-  const {x,y,width,height,kind,view,canvasWidth}=context;
-  const {left,right}=visibleSceneBounds(view,canvasWidth);
-  const side=x>=(left+right)/2?1:-1;
-  const buna=kind==='buna',unit=baby?.74:1;
-  const gap=baby?105:buna?145:150;
-  const space=(side>0?x-left:right-x)-gap-150*unit;
-  const travel=stationary?0:Math.max(0,Math.min(space,(trick?156:92)*unit));
-  const stop=x-side*travel,base=Math.min(598,y+36*unit);
   if(trick){
     change.changeAt=again?3.86:3.2;
     change.duration=change.changeAt+5.8;
   }
-  return {trick,again,brazen,buna,baby,stationary,context,side,travel,stop,base,cx:stop-side*gap,
+  const parcel=placeParcel(context,baby,stationary,trick?156:92);
+  const {y,width,height}=context;
+  const {base,gap,buna,unit}=parcel;
+  return {...parcel,trick,again,brazen,
     contactX:gap-width*.35,contactY:y-base+48*unit-height*(stationary?.23:buna?.44:.56)};
 }
 
@@ -36,13 +29,9 @@ function openTrick(r,p,random){
   }
 }
 
-function commitTrick(p,{emotions,vitals,elapsed}){
+function commitTrick(p,state){
   const punch=p.outcome==='punch';
-  const deltas=punch?emotionDeltas.kick:[20,-30,5];
-  ['hate','satisfaction','fear'].forEach((key,i)=>{
-    emotions[key]=Math.max(0,Math.min(100,emotions[key]+deltas[i]));
-  });
-  if(punch)applyBodyDamage(vitals,physicalActionDamage('kick',p),'injury',elapsed);
+  applyGiftTrick(p,state,punch?'injury':null,5);
   return punch?'プレゼントをのぞき込み、びっくり箱のパンチで吹っ飛ばされた。':
     'プレゼントを開けた。中に入っていたのはヤンパァだった。';
 }
@@ -115,6 +104,7 @@ export function advanceParcel(r,state,random=Math.random){
   if(cue&&cue!==p.lastCue){
     p.lastCue=cue;
     frame.line=christmasLine(cue,p.buna,p.brazen);
+    if(cue==='peekInside'&&!p.buna&&!p.brazen)frame.giftVoice={number:156,context:true};
     frame.seconds=end-a;
   }
   return frame;

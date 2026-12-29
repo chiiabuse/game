@@ -2,6 +2,7 @@ import { drawSeasonWeather, seasonSky } from './season-art.js';
 import { mildSpeechFrame } from './season-motion.js';
 import { drawAcorn } from './season-props.js';
 import { createRoomPainter } from './room-painter.js';
+import { drawDeathSnapshot } from './death-snapshots.js';
 import { ballFloorY } from './ball-play.js';
 import { ordinaryMotion } from './ordinary-motion.js';
 import { travelBeat } from './daily-motion.js';
@@ -21,8 +22,10 @@ export function drawObservationLandscape(ctx,season,t=2.2){
 
 // Static frames use local actors and a fixed clock. Never read the active family or roll gameplay RNG.
 export function drawObservationSnapshot(ctx,painter,drawCharacter,id,redraw,drawVisitor){
+  const death=id.startsWith('death.');
+  const defaults=death?{sex:'male',t:.5}:{sex:'female',t:.2};
   function actor(options){
-    const frame={kind:'normal',baby:false,sex:'female',key:'look',t:.2,missingLimbs:0,
+    const frame={kind:'normal',baby:false,key:'look',missingLimbs:0,...defaults,
       spriteScale:.88,pose:'stand',face:'smile',x:160,y:217,...options};
     return drawCharacter({...frame,target:{x:frame.x,y:frame.y}});
   }
@@ -44,6 +47,7 @@ export function drawObservationSnapshot(ctx,painter,drawCharacter,id,redraw,draw
     if(glint)paintRemoval(ctx,painter,{child:{...infant,dead:true},origin:infant.floor,start:0},3.255);
     ctx.restore();
   }
+  if(death)return drawDeathSnapshot(ctx,painter,id,{actor,drawCharacter,infant,redraw,landscape:drawObservationLandscape});
   ctx.save();
   switch(id){
     case 'family.scoldCry':
@@ -139,9 +143,8 @@ export function drawObservationSnapshot(ctx,painter,drawCharacter,id,redraw,draw
       break;
     case 'family.birth.outdoors':
       drawObservationLandscape(ctx,'summer');
-      actor({x:148,y:202,spriteScale:.78,face:'relieved',pose:'sit'});
-      baby(151,234,.52*.86/.455,'cry','collapsed');
-      marks('M102 210l-8 -5 M101 217l-12 -1 M199 210l9 -5 M201 217l11 -1');
+      actor({x:148,y:202,spriteScale:.78,face:'neutral',pose:'sit'});
+      baby(151,234,.52*.86/.455,'sleep','collapsed');
       break;
     case 'family.nurse': {
       actor({y:211,pose:'sit',face:'content'});

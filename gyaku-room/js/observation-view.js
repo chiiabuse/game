@@ -141,7 +141,7 @@ function drawObservationArt(canvas,entry){
     const stride=isProfileWalk(entry.pose)?travelBeat(entry.kind,40):null;
     drawCharacter({kind:entry.kind,originalKind,baby,spriteScale:sleep&&entry.kind==='buna'?1:baby?1.35:.9,
       ordinary,stride,gestureAge:entry.pose==='headTilt'?1.3:0,key:entry.behaviorKey||'look',x:160,y:characterY,t:0,target:{x:160,y:characterY},pose:entry.pose,face:ordinary?.face??entry.face,
-      dead:!!entry.dead,missingLimbs:entry.missingLimbs||0,
+      missingLimbs:entry.missingLimbs||0,
       capePresent:entry.prop==='cape',sasumataPresent:entry.prop==='sasumata',toyPresent:entry.prop==='toy',pochettePresent:entry.prop==='pochette',
       futonX:sleep?160:null,toyInFuton:sleep&&entry.prop==='toy',...scene?.character});
     ctx.restore();
@@ -197,6 +197,9 @@ export function createObservationView(doc,book){
   }
   function showDetail(entry){
     detailEntry=entry;
+    get('observation-event-label').hidden=!entry?.eventLabel;
+    get('observation-event-name').textContent=entry?.eventLabel??'';
+    get('observation-event-dates').textContent=entry?.eventDates??'';
     hintOpen=false;
     renderDetail();
   }
@@ -227,11 +230,6 @@ export function createObservationView(doc,book){
       }
     }
     get('observation-content').hidden=category===null;
-    const eventLabel=get('observation-event-label');
-    eventLabel.hidden=category!=='limited';
-    const heading=category==='limited'?entries[0]:null;
-    get('observation-event-name').textContent=heading?.eventLabel??'';
-    get('observation-event-dates').textContent=heading?.eventDates??'';
     if(category===null){get('observation-grid').replaceChildren();showDetail(null);return;}
     for(const id of filters)get('observation-'+id).setAttribute('aria-pressed',String(id===filter));
     if(filter!=='all')entries=entries.filter(entry=>entry.unlocked===(filter==='known'));
@@ -251,18 +249,15 @@ export function createObservationView(doc,book){
     }
     const cards=entries.map(entry=>{
       const card=doc.createElement('button');
-      const textOnly=category==='death';
-      card.type='button';card.className='observation-card'+(textOnly?' is-text-card':'')+(entry.unlocked?'':' is-unknown');
+      card.type='button';card.className='observation-card'+(entry.unlocked?'':' is-unknown');
       card.setAttribute('data-number',entry.number);
       if(entry.isNew)card.setAttribute('data-new','NEW');
       card.setAttribute('aria-label',entry.number+' '+entry.title+(entry.isNew?' 今回の飼育で初確認':''));
       card.setAttribute('aria-pressed','false');
-      if(!textOnly){
-        if(entry.unlocked){
-          card.append(artFor(entry));
-        }else{
-          const mark=doc.createElement('span');mark.className='observation-unknown';mark.textContent='？';mark.setAttribute('aria-hidden','true');card.append(mark);
-        }
+      if(entry.unlocked){
+        card.append(artFor(entry));
+      }else{
+        const mark=doc.createElement('span');mark.className='observation-unknown';mark.textContent='？';mark.setAttribute('aria-hidden','true');card.append(mark);
       }
       const label=doc.createElement('strong');label.textContent=entry.title;card.append(label);
       card.onclick=()=>selectCard(card,entry);
@@ -327,7 +322,7 @@ export function createObservationView(doc,book){
   get('observation-delete-confirm').onclick=()=>{
     if(!book.clear()){get('observation-delete-error').hidden=false;return;}
     artCache.clear();
-    setDeleteOpen(false);open('観察記録を削除しました。');
+    setDeleteOpen(false);open(get('observation-delete').textContent+'しました。');
   };
   bindDialogKeyboard(get('observation-delete-dialog'),doc,()=>[get('observation-delete-cancel'),get('observation-delete-confirm')],()=>setDeleteOpen(false));
   return {open,render,close};

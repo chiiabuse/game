@@ -63,7 +63,7 @@ export function createCharacterSprites({render,expressionKey=face=>face,onSprite
     return images;
   }
 
-  function get(subject,sequence){
+  function get(subject,sequence,preload=false){
     const {kind,sex,originalKind,dead,damage,missing,face,gear,inFuton}=subject;
     const {pose,frame,bounded}=sequence;
     const expression=expressionKey(face);
@@ -90,7 +90,7 @@ export function createCharacterSprites({render,expressionKey=face=>face,onSprite
     const images=request(sequence);
     let image=images[frame];
     // The futon painter manages its own wake-up transition.
-    if(staticFrame||inFuton)return image;
+    if(preload||staticFrame||inFuton)return image;
     if(sequence.command!==lastCommand||appearance!==lastAppearance){
       recentPaws.length=0;
       lastCommand=sequence.command;

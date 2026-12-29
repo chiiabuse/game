@@ -14,6 +14,7 @@
 <button id="title-start" type="button">新しく始める</button>
 <button id="title-result" type="button" disabled>前の結果を見る</button>
 <button id="title-records" type="button">観察記録</button>
+<button type="button" id="title-config" aria-haspopup="dialog" aria-controls="sound-config">コンフィグ</button>
 </div>
 <div class="title-history">
 <span id="title-version"></span>
@@ -27,15 +28,32 @@
 <button type="button" id="notice-close" aria-label="閉じる" hidden>×</button>
 <h1 id="notice-heading">プレイ前のお願い</h1>
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.8 1.8M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.8-1.8"/></svg>ゲームのURLについて</h2>
-<p>作者の許可なく、ゲームのURLをSNSに投稿したり、DMなどで他の人に教えたりしないでください。</p>
+<p>作者の許可なく、ゲームのURLをSNSに投稿したり、他の人に教えたりしないでください。</p>
 <h2><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h3l2-3h6l2 3h3a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2Z"/><circle cx="12" cy="13" r="4"/></svg>スクリーンショットについて</h2>
-<p>スクリーンショットの撮影・投稿は自由です。ただし、アドレスバーなどにゲームのURLが写り込まないようご注意ください。</p>
+<p>スクリーンショットの撮影、およびSNSへの投稿は自由です。<strong>ただし、アドレスバーなどにゲームのURLが写り込まないようご注意ください。</strong></p>
 <div id="notice-consent">
 <label><input id="notice-check" type="checkbox" autocomplete="off">上記の内容に同意します</label>
 <button type="button" id="notice-accept" disabled>進む</button>
 </div>
 </div>
 </section>
+<dialog id="sound-config" aria-labelledby="config-heading">
+ <div class="release-header"><h2 id="config-heading">コンフィグ</h2>
+ <button type="button" id="config-close" aria-label="閉じる" autofocus>×</button></div>
+ <div class="sound-body">
+  <div class="master-line">
+   <strong id="master-label">音声の一括切替</strong>
+   <div class="master-options" role="radiogroup" aria-labelledby="master-label" aria-describedby="master-hint">
+    <label><input type="radio" name="master" id="master-off" value="off" autocomplete="off"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5.6 8.5H2.5v7h3.1L11 20Z"/><path d="m16 9.5 5 5m0-5-5 5"/></svg>OFF</span></label>
+    <label><input type="radio" name="master" id="master-on" value="on" autocomplete="off"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4 5.6 8.5H2.5v7h3.1L11 20Z"/><path d="M15 8a5.8 5.8 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/></svg>ON</span></label>
+   </div>
+  </div>
+  <p id="master-hint">OFFでも試聴できます。音量の変更はONで。</p>
+  <div id="mixers"></div>
+  <p id="sound-hint" role="status">0は無音です。設定は自動で保存されます。</p>
+  <div class="sound-footer"><button type="button" id="config-reset">初期値に戻す</button><button type="button" id="config-done">閉じる</button></div>
+ </div>
+</dialog>
 <dialog id="release-history" aria-labelledby="release-heading">
 <div class="release-header"><h2 id="release-heading">更新履歴</h2><button id="release-close" type="button" aria-label="閉じる" autofocus>×</button></div>
 <div id="release-list"></div>
@@ -72,12 +90,14 @@
 <h1 class="brand">虐ルーム</h1>
 <div class="elapsed">
 <small>飼育・操作時間</small><span id="timer">00:00.0</span>
+<button type="button" class="voice-toggle" id="voice-desktop" aria-label="音声" aria-pressed="false"></button>
 </div>
 </header>
 <main id="game-main" hidden>
+<p id="sound-message" role="status"></p>
 <div class="layout">
 <section id="play-panel" data-command-tab="harm" class="room-panel" aria-label="白豚を閉じ込めた部屋">
-<div class="mobile-bar"><strong id="mobile-profile">悪辣個体</strong><span id="compact-timer">00:00.0</span><button id="open-details" aria-controls="secondary-panel" aria-expanded="false">詳細・記録</button></div>
+<div class="mobile-bar"><strong id="mobile-profile">悪辣個体</strong><span id="compact-timer">00:00.0</span><button type="button" class="voice-toggle" id="voice-mobile" aria-label="音声" aria-pressed="false"></button><button id="open-details" aria-controls="secondary-panel" aria-expanded="false">詳細・記録</button></div>
 <div class="frame-slot">
 <div class="frame">
 <div class="scene-surface">
@@ -147,7 +167,7 @@
 <section id="indirect-panel" class="interact harm">
 <div class="command-grid">
 <button id="scold">叱る</button>
-<button id="shoo">手で追払う</button>
+<button id="shoo">手で追い払う</button>
 <button id="clap">手を叩いて驚かす</button>
 <button id="ignore">呼んで無視する</button>
 <button id="tease">餌を見せて隠す</button>
@@ -166,7 +186,8 @@
 <div id="event-gift-slot" class="event-commands" hidden></div>
 <button id="feed">餌をあげる</button>
 <button id="snack">おやつをあげる</button>
-<button id="treat">手当をする</button>
+<button id="formulaMilk" hidden disabled>粉ミルクを与える</button>
+<button id="treat">手当てする</button>
 <button id="pet">撫でる</button>
 <button id="washBody">体を洗う</button>
 <button id="ballPlay">ボールで遊ぶ</button>
@@ -371,6 +392,7 @@ SELECT GOMIKUZU
 <div id="baby-options"></div>
 <div id="baby-actions">
 <p id="baby-hint">番号は部屋の左から順に並んでいます。</p>
+<button type="button" id="baby-feed" hidden>飲ませる</button>
 <button type="button" id="baby-discard" hidden>捨てる</button>
 <button type="button" id="baby-crush" hidden>潰す</button>
 </div>

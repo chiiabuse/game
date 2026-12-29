@@ -47,10 +47,21 @@ export function washingLayout(x,width,children,{toyPresent,pochettePresent,capeP
   const wide=radius>210;
   if(sasumataPresent)items.fork={x:forkX,y:wide?349:379};
   if(!children.length&&!toyPresent&&!pochettePresent&&!capePresent)return {children:positions,items};
-  const slots=rankBathSlots(x,radius,sasumataPresent?forkX:null,ballX);
-  const spots=slots.slice(0,children.length).sort((a,b)=>a.x-b.x||a.y-b.y);
-  children.forEach((child,i)=>positions.set(child.id,{x:spots[i].x,y:spots[i].y,scale:1}));
-  let next=children.length;
+  const slots=rankBathSlots(x,radius,sasumataPresent?forkX:null,ballX).slice();
+  // Select nearby free spaces without sending siblings through one another.
+  const ordered=[...children].sort((a,b)=>(a.floor?.x??x)-(b.floor?.x??x));
+  const spots=ordered.map(child=>{
+    const from=child.floor;
+    if(!from)return slots.shift();
+    let best=0,score=Infinity;
+    for(const [i,p] of slots.entries()){
+      const cost=p.score+2*Math.hypot(from.x-p.x,from.y-p.y);
+      if(cost<score){best=i;score=cost;}
+    }
+    return slots.splice(best,1)[0];
+  }).sort((a,b)=>a.x-b.x||a.y-b.y);
+  ordered.forEach((child,i)=>positions.set(child.id,{x:spots[i].x,y:spots[i].y,scale:1}));
+  let next=0;
   if(toyPresent)items.bear={...slots[next++]};
   if(pochettePresent)items.pouch={...slots[next++]};
   if(capePresent)items.cape={...slots[next]};

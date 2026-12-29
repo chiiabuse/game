@@ -3,17 +3,18 @@ import { startYanpaaFeed, yanpaaFrame, drawYanpaaSubject, drawYanpaaBowl, yanpaa
 import { isWhiteInfant } from './infant-kind.js';
 import { ageCommandPosture, ageingCareFace, ageingCommandText } from './ageing-care.js';
 import { ageRestPose, lifePresentation, lifeSpeechOpacity } from './life-motion.js';
-import { ageingStage, lifespanSeconds, readLifespan, lifeMinute, lifeSignDuration, lifeSignText, lifeLine, lyingStillAt, lastBreathAt, lifespanResultAt } from './lifespan.js';
+import { ageingStage, lifespanSeconds, lifeMinute, lifeSignDuration, lifeSignText, lifeSignLine, lifeEnding, lastLifeLine, recordLifeEvent, recordExposure, lyingStillAt, lastBreathAt, lifespanResultAt } from './lifespan.js';
 import { createWindowVisits } from './window-visits.js';
 import { $, setText, setDisabled, setHidden } from './ui-elements.js';
 import { commandGesture, furnitureFrame } from './command-gestures.js';
+import { usesCarryTransfer, carryTransfer, heldForCare, beginTransfer, beforeDeparture, siblingApproach, mealPosition, advanceTransfer } from './gentle-carry.js';
 import { arrivalMotion } from './daily-motion.js';
-import { seasonLine, windowReaction, windowScenery, weatherLines, readOutsideMemory } from './season-dialogue.js';
+import { mildLines, mildVisitStage, outdoorDistress, seasonLine, windowReaction, windowScenery, weatherLines, readOutsideMemory } from './season-dialogue.js';
 import { heatPresentation } from './summer-heat.js';
 import { advanceSeasonVisit, newSeasonVisit, seasonDurations, petalDelightAt, nutFoundAt, nutBiteAt, nutFinishedAt } from './season-activity.js';
-import { seasonActionFrame, mildSpeechFrame } from './season-motion.js';
+import { seasonActionFrame, mildSpeechFrame, mildIdleFrame } from './season-motion.js';
 import { spokenText } from './speech-text.js';
-import { eventForSeason, readEventActivity, readEventGift, giftReaction } from './events/event-manager.js';
+import { eventSchedule, eventForSeason, readEventActivity, readEventGift, giftReaction } from './events/event-manager.js';
 import { calendarSeason, savedSeason, outdoorRulesFor } from './season.js';
 import { createSeasonPicker } from './season-picker.js';
 import { profileActivity } from './profile-activity.js';
@@ -35,9 +36,10 @@ import { takeCryCue, newbornSound, babyVoices, queueLastCall, queueBabySound, ti
 import { planGuard, guardContact, advanceGuardPreparation, guardDrop, guardLossStep, guardCue } from './baby-guard.js';
 import { shieldLook, guardMotion, paintGuardChild, prepareGuardImages } from './guard-painter.js';
 import { crushPlan, crushDuration, crushHitAt, crushMother } from './infant-crush.js';
-import { showBabyChoices } from './baby-picker.js';
-import { removalLine } from './parenting-lines.js';
-import { applyChildLoss, removalLines, careRules, careEligible, dueChild, updateInfants, finishMilk, chooseCare, careWords, neglectWords, noticeDeaths } from './parenting.js';
+import { showBabyChoices, formulaActivity } from './baby-picker.js';
+import { removalLine, missedHugByVoice } from './parenting-lines.js';
+import { startFormula, paintFormula, formulaReplyAt, formulaEnd } from './formula.js';
+import { canDrinkFormula, formulaControls, applyChildLoss, removalLines, careRules, careEligible, dueChild, updateInfants, finishMilk, chooseCare, careWords, neglectWords, noticeDeaths } from './parenting.js';
 import { followMother, planRebuff, rejectedChild, rebuffTarget, rebuffContact, rebuffDuration, rebuffWords } from './neglect.js';
 import { bunaDeliveryLayout, standardBirthOrigin, bunaBirthOrigin, idleFloorY, routeAroundStillbirths, indoorDeliveryX, readFloorBear, familyBearSpot, childPropPenalty, prepareRejection, rejectionMotion, prepareStillbirthCast, stillbirthCast, cotFor, rebuffMotion, settleRejection, advanceChildPositions, childLocation, familyLayout } from './family-layout.js';
 import { canStartle, prepareCrushImages, paintCrush, removalGripAt, removalReleaseAt, removalVanishAt, removalFinishAt, paintRemoval, paintFamily, drawChildren, drawEmerging, positionInfantBubble } from './family-scene.js';
@@ -63,12 +65,14 @@ import { isThreatening, threatLines } from './threat-pose.js';
 import { updateNannareDancePlan, nannareDanceStep, makeNannareStep } from './nannare-dance.js';
 import { initialCharacterPosition, createCommandDisplacement, boundedCommandFrame } from './command-movement.js';
 import { attackTiming, attackMotionFrame, clapTiming, defaultOpeningDuration, commandInputDelays, reactionInputReady } from './impact-timing.js';
-import { finishNaturalDeath, finishChildbirthDeath, vitalLimits, drawInitialHunger, physicalActionDamage, applyVitalAction, advanceVitals, startPoisonCountdown, poisonStage, applyToiletMeal, applyBunaToiletDeath, deathCauseInfo, hungerMoment, hungerStage, hungerRequestThreshold, hungerWeakness, isHungerWeakened, canEatToiletMarkFromHunger, hungerWeaknessFace } from './vital-state.js';
+import { finishChoking, finishNaturalDeath, finishChildbirthDeath, vitalLimits, drawInitialHunger, physicalActionDamage, applyVitalAction, advanceVitals, startPoisonCountdown, poisonStage, applyToiletMeal, applyBunaToiletDeath, deathCauseInfo, hungerMoment, hungerStage, hungerRequestThreshold, hungerWeakness, isHungerWeakened, canEatToiletMarkFromHunger, hungerWeaknessFace } from './vital-state.js';
 import { poisonSymptoms, finalPoisonLines, immobileCommandResponses } from './poison-dialogue.js';
 import { hasUsableArm, limbs, curlPart, limbName, pickRemainingPart, supportsLimbLoss, allBodyParts, limbLossLine, limbLossDescription } from './limb-loss.js';
 import { createLethalImpact, advanceLethalImpact } from './death-sequence.js';
 import { addRunHighlight, jikuLossText } from './run-highlights.js';
 import { createSpeechEvents } from './speech-events.js';
+import { waitsForContact } from './sound-effects.js';
+import { bindGameVoice } from './voice-player.js';
 import { createSpeechHistory } from './speech-history.js';
 import { createJournalView } from './journal-view.js';
 import { createEndScreen } from './end-screen.js';
@@ -98,6 +102,7 @@ import { reactionDescription, reactionOpeningText, reducedReactionText, commandW
 import { profiles, careIds, actionIds, extraActions } from './game-data.js';
 import { readSave, writeSave, removeSave, readSelected, writeSelected, readRoomNight, writeRoomNight, writeCustomPickupSettings, readLastResult, writeLastResult } from './storage.js';
 import { actionEmotionValues, hateAfterTreatment, settledEmotionValues } from './emotion-core.js';
+import { eatsCrumb } from './crumb-motion.js';
 import { isFingerSucking, isCrumbActivity } from './profile-data.js';
 import { createCanvasPainter } from './canvas-painter.js';
 import { drawWindowVisitor, createCharacterPainter, characterDimensions, bunaToiletPosition, loweredHeadPosition, drinkingPosition } from './character-painter.js';
@@ -105,10 +110,10 @@ import { futonCenter } from './futon-sleep-art.js';
 import { idleStateCandidates, idleDistanceBehavior, distanceNarration, idleItemPlan, recentItemWeights, nightSleepTransition } from './behavior-policy.js';
 import { temperamentKeyFor } from './temperament.js';
 import { scoldFace, scoldReactionFor, scoldSceneType, isScoldedPride, isToiletScoldContext } from './scold-reaction.js';
-import { createToiletTrip, advanceToiletTripMotion, toiletTripTiming, isToiletTripApproaching, toiletPressPhase, roughToiletPressFrame, roughToiletTiming, learnToiletFromScold, addToiletUrge, drawInitialToiletUrge, toiletUrgeLimit, bunaToiletTiming, advanceBunaToiletWait, shouldProtestToilet, depositToiletMark, consumeDirtySheetCue, consumeToiletReminder, hasToiletMarks, toiletDirtEffect, toiletCleanupFor, clearToiletMarks, toiletMealTiming, scheduleDespairMeal, isDespairMealReady, nearestToiletMark, approachToiletMeal, finishToiletMeal } from './toilet-state.js';
+import { createToiletTrip, advanceToiletTripMotion, toiletDepositTime, toiletStrainFrame, isToiletTripApproaching, toiletPressPhase, roughToiletPressFrame, roughToiletTiming, learnToiletFromScold, addToiletUrge, drawInitialToiletUrge, toiletUrgeLimit, bunaToiletTiming, advanceBunaToiletWait, shouldProtestToilet, depositToiletMark, consumeDirtySheetCue, consumeToiletReminder, hasToiletMarks, toiletDirtEffect, toiletCleanupFor, clearToiletMarks, toiletMealTiming, scheduleDespairMeal, isDespairMealReady, nearestToiletMark, approachToiletMeal, finishToiletMeal } from './toilet-state.js';
 import { pendingPickup, showPickupChoices, installPickupPicker } from './pickup-view.js';
 import { positionSpeechBubble, setSpeechRoomSize, observeSpeechSize } from './speech-layout.js';
-import { createCommandView } from './command-view.js';
+import { createCommandView, allowedOutside } from './command-view.js';
 import { currentActivityText, resizeActivity, renderActivityText, renderVitalLabels, renderElapsedTime } from './room-status-view.js';
 
 // Single simulation instance. Pure calculations and drawing live in their own modules.
@@ -120,6 +125,10 @@ const renderEndScreen=createEndScreen(document);
 const journalView=createJournalView(document,stamp);
 const speechHistory=createSpeechHistory(document,stamp);
 const speechEvents=createSpeechEvents(speechHistory);
+const gameVoice=bindGameVoice(document,speechEvents,()=>simulationBlocked()||!$('end-screen').hidden,
+  event=>({reaction,afterglow,lethal:lethalImpact,reply:lastReply,speaking:speechClock<speechUntil,
+    actionOwner:event&&event.childId==null?voiceActionOwner(event):null}),()=>speed);
+const effects=gameVoice.effects;
 let restoringSpeech=false;
 const deathPresentation=createDeathPresentation(document);
 const observationBook=createObservationBook({getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)},window);
@@ -148,6 +157,7 @@ const stateDependentActions={
   roughJiku:()=>jikuCommandAvailable(true),
   roughToilet:()=>kind==='buna',
   yanpaaFeed:()=>!isPoisonImmobile()&&hasToiletMarks(toilet),
+  formulaMilk:()=>!!pregnancy?.children.some(c=>canDrinkFormula(pregnancy,c)),
   discardBaby:()=>!!pregnancy?.children.some(c=>!c.away),
   takeBox:()=>boxPresent,
   returnBox:()=>!boxPresent,
@@ -168,11 +178,10 @@ const initialSave=readSave(initialSlot);
 observationBook.restoreDiscoveries(selected?initialSave.discoveries:null);
 let {
   kind,profile,individual,vitals,elapsed,clockOffset,logs,seen,toyPresent,ballX,pochettePresent,capePresent,sasumataPresent,boxPresent,blanketPresent,
-  bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,jiku,pregnancy,outdoor,itemAttachment,eventMemory,highlights,finalScene
+  bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,jiku,pregnancy,outdoor,itemAttachment,eventMemory,highlights,finalScene,lifespan
 }=readProfileSnapshot(initialSave,initialSlot);
 let receivedGift=readEventGift(initialSave.eventGift);
 let eventActivity=readEventActivity(initialSave.eventActivity,elapsed);
-let lifespan=readLifespan(initialSave.lifespan,elapsed+clockOffset,profile.baby,vitals);
 let lifeSpeaking=false;
 let lastResult=readLastResult(profiles);
 if(!lastResult&&selected&&vitals.dead){
@@ -320,6 +329,7 @@ const scoldedPrideUntil=new Map();
 let nextToiletHelpCueAt=0;
 let showingBunaToiletDistress=false;
 function showResults(){
+  gameVoice.stop();
   viewingPreviousResult=false;
   deathPresentation.hideSpeech();
   $('game-main').inert=true;
@@ -354,6 +364,7 @@ function crumbsEaten(){
 }
 function finishRun(){
   if(roomCamera.zoomed)roomCamera.focus(subjectFocus(),true);
+  formula=null;
   removal=null;
   if(pregnancy){
     if(pregnancy.loss?.cot!=null)stopStillbirth();
@@ -384,8 +395,9 @@ function finishRun(){
   clearSpeechTiming();
   finalScene??=captureFinalScene(x,y);
   if(vitals.cause==='lifespan'){
-    speechHistory.add(journalTime(),lifeSpeech(60));
-    presentLastBreath();
+    const line=lifeSpeech(60);
+    presentLastBreath(line);
+    speechEvents.lastWords(journalTime(),kind,line);
     persist();
   }else{
     const line=deathPresentation.showDeath(false,kind);
@@ -401,7 +413,9 @@ function restoreEndedRun(){
     x=finalScene.x;y=finalScene.y;
     if(finalScene.sleep)current=behaviorIndex.sleep;
     stoppedLayout=taskFamilyLayout();
-    presentLastBreath();
+    // Reuse the original words even for a saved farewell from an earlier release.
+    const latest=speechHistory.save()[0];
+    presentLastBreath(latest&&!latest.childKind?latest.text:lifeSpeech(60));
     if(lifespan.age>=lastBreathAt)showActivity(deathCauseInfo('lifespan').log);
     actionUI();
     return;
@@ -762,7 +776,8 @@ function startJikuCommand(command){
 }
 function speakJikuTopic(topic,seconds,observation){
   const line=jikuSpeech(topic,kind,individual,sceneUtterances);
-  speak(line,seconds,{literal:kind!=='buna',faceOverride:line.face,interruptible:true,observation});
+  speak(line,seconds,{literal:kind!=='buna',faceOverride:line.face,interruptible:true,observation,
+    voiceSource:topic==='roughJiku'?'roughJikuReply':undefined});
 }
 function tryIdleJikuSpeech(){
   if(!jiku||adultAgeStage()||afterglow||toiletTrip||toiletMeal||toiletProtestPending||limbLossSpeechActive()
@@ -791,6 +806,7 @@ function finishJikuCommand(){
   jiku.value=0;
   changeEmotions(action,1);
   if(rough){
+    recordLifeEvent(lifespan,action);
     jiku.lost=true;
     recordRunHighlight('jikuLoss');
     updateProfile();
@@ -870,12 +886,27 @@ function brazenParent(){return temperamentKeyFor(kind,individual)==='brazen';}
 function isWashing(){
   return reaction?.action==='washBody'&&!vitals.dead;
 }
+const bathPlans=new WeakMap();
 function activeBath(){
   if(!isWashing())return null;
-  const pose=currentPose(kind,states[current].key);
-  return washingLayout(x,currentCharacterDimensions(pose).width,caredChildren(),{
-    toyPresent,pochettePresent,capePresent:capePresent&&!currentOutfit(),sasumataPresent,ballX
-  });
+  let plan=bathPlans.get(reaction);
+  if(!plan){
+    const pose=currentPose(kind,states[current].key);
+    plan=washingLayout(x,currentCharacterDimensions(pose).width,caredChildren(),{
+      toyPresent,pochettePresent,capePresent:capePresent&&!currentOutfit(),sasumataPresent,ballX
+    });
+    bathPlans.set(reaction,plan);
+  }
+  // Keep the same side of the tray for the whole bath. Draw and speak at the
+  // current floor position, even if the action ends partway to the destination.
+  if(!plan.children.size)return plan;
+  const positions=new Map();
+  for(const child of pregnancy.children){
+    if(!careEligible(child))continue;
+    const target=plan.children.get(child.id);
+    if(target)positions.set(child.id,{...(child.floor??target),scale:1,target});
+  }
+  return {items:plan.items,children:positions};
 }
 function focusedNewborn(now=elapsed){
   if(outdoor.active||!pregnancy?.children.length)return;
@@ -893,6 +924,16 @@ function restingActivity(){
   const state=states[current];
   return state===pendingIdleArrival?idleApproachText(state):state.text;
 }
+function gentleChild(){
+  if(!pregnancy?.children.length||brazenParent()||!hasUsableArm(kind,vitals.missingLimbs)||
+    despair.active||weakenedByHunger()||poisonStage(vitals,elapsed)>=2||pregnancy.delivery||pregnancy.loss)return;
+  const active=carryTransfer(transferOwner());
+  if(active?.frame?.layout)return active.child;
+  return heldForCare(pregnancy);
+}
+function transferOwner(){
+  return reaction??toiletTrip??pregnancy?.care??afterglow;
+}
 function handsFreeForNewborn(){
   if(outdoor.active||vitals.dead||removal||reaction||pregnancy?.guardLoss||pregnancy?.lossPause||toiletTrip||toiletMeal||toiletProtestPending||
     despair.active||weakenedByHunger()||isPoisonImmobile()||automaticThreatActive())return false;
@@ -900,7 +941,7 @@ function handsFreeForNewborn(){
     const child=pregnancy.children.at(-1);
     return child?.cradled&&pregnancy.care.id===child.id&&!pregnancy.care.arrived;
   }
-  if(afterglow)return afterglow.step.type==='sing';
+  if(afterglow)return afterglow.step.type==='sing'||!!afterglow.keepCradle;
   return distanceMode!=='protest'&&!['wash','crumb','stretch'].includes(states[current].key);
 }
 function liveFamilyLayout(bath=activeBath()){
@@ -909,6 +950,8 @@ function liveFamilyLayout(bath=activeBath()){
     if(cast)return new Map([[cast.child.id,cast.pos]]);
     return farewellLayout(currentHold(),x,y,profile.spriteScale,supportingSide(vitals.missingLimbs));
   }
+  const transfer=carryTransfer(transferOwner());
+  if(transfer?.frame)return transfer.frame.layout;
   const layout=taskFamilyLayout(bath);
   if(layout||!pregnancy?.children.length||!handsFreeForNewborn())return layout;
   return cradleLayout(youngestDependent(pregnancy,elapsed),elapsed,t);
@@ -996,6 +1039,7 @@ function silenceChild(id){
   voices.queue=voices.queue.filter(q=>q.id!==id);
 }
 function beginCare(type,child){
+  const held=gentleChild();
   const pos=childLocation(child,pregnancy.children.indexOf(child),pregnancy,elapsed);
   // Meet the child where it is. Do not walk back to the old nursery row.
   const newborn=child===youngestDependent(pregnancy,elapsed);
@@ -1013,13 +1057,14 @@ function beginCare(type,child){
     watchPose:type==='talk'&&!child.cradled&&!pochettePresent&&!capePresent&&kind!=='buna'&&profileWalker(kind,vitals.missingLimbs)
       ?(pos.x>destination.x?'watchRight':'watchLeft'):undefined,
     text:newbornNames[child.kind]+(child.cradled?'を抱いている。':'のそばへ向かっている。')};
+  if(held&&held!==child)beginTransfer(care,held,x,y,pregnancy.children);
   presentActivity(care.text);
   return true;
 }
 function startSocialCare(){
   if(!pregnancy?.children.length||night||!indoorMomentAllowed()||attention>0||speechClock<speechProtectedUntil)return false;
   const plan=chooseCare(pregnancy,brazenParent(),kind,vitals.missingLimbs);
-  return plan?beginCare(plan.type,plan.child):false;
+  return plan&&plan.child!==formula?.child?beginCare(plan.type,plan.child):false;
 }
 const careLabels={nurse:'に授乳している。',talk:'に話しかけている。',rock:'を抱いてあやしている。',nuzzle:'に頬ずりしている。',pride:'を得意そうに見せている。'};
 function carePose(care){
@@ -1037,18 +1082,20 @@ function nursingSpeechActive(){
 function returnLineActive(){
   return nursingSpeechSource==='return'&&nursingSpeechActive();
 }
-function careFace(care){
+function careFace(care,voice=care.voice){
   if(care.type==='rebuff')return 'angry';
   if(care.type==='nurse'&&nursingSpeechActive())return speechFace;
   if(care.type==='grief')return care.steps[care.index].face;
   if(!care.arrived)return 'neutral';
   if(care.type==='pride'&&brazenParent())return 'smug';
-  return care.type==='nurse'||care.type==='nuzzle'?'content':'smile';
+  if(care.type==='nuzzle')return missedHugByVoice.get(voice)?.face??'content';
+  return care.type==='nurse'?'content':'smile';
 }
 function careSpeechLeft(care){
   if(care.type==='rebuff')return rebuffDuration-(elapsed-care.start);
   const talk=care.type==='talk';
-  const duration=talk?careRules.duration.talk-careRules.prepare:3;
+  const nuzzle=care.type==='nuzzle'?missedHugByVoice.get(care.voice):null;
+  const duration=talk?careRules.duration.talk-careRules.prepare:nuzzle?.seconds??3;
   return duration-(elapsed-care.start-careRules.approach-(talk?careRules.prepare:0));
 }
 function advanceCareAction(care){
@@ -1063,7 +1110,7 @@ function advanceCareAction(care){
   if(!child||!careEligible(child)){cancelCare();return;}
   const arriving=!care.arrived;
   if(arriving){
-    const p=Math.min(1,(age+1e-8)/careRules.approach);
+    const p=siblingApproach(care,age);
     x=care.fromX+(care.x-care.fromX)*p;y=care.fromY+(care.y-care.fromY)*p;
     if(p<1)return;
     care.pickup=childLocation(child,pregnancy.children.indexOf(child),pregnancy,elapsed);
@@ -1074,9 +1121,10 @@ function advanceCareAction(care){
   }
   const held=age-careRules.approach;
   if(!care.voice&&!nursingSpeechActive()&&held+1e-8>=(care.type==='talk'?careRules.prepare:0)){
-    const face=careFace(care);
     if(care.type!=='nurse')observationBook.unlock('family.'+care.type);
-    care.voice=careUtterance(careWords(care.type,brazenParent(),child,Math.random,kind),face);
+    const words=careWords(care.type,brazenParent(),child,Math.random,kind,{missing:vitals.missingLimbs,night});
+    const face=careFace(care,words);
+    care.voice=careUtterance(words,face);
     // The care action and its observation still progress during an ageing line.
     if(!lifeSpeaking){
       clearSpeechTiming();
@@ -1126,6 +1174,7 @@ function beginRebuff(child){
 function maternalImpact(child){
   applyInfantImpact(child,1,elapsed,'mother');
   if(!child.maternalDeath)return;
+  if(formula?.child===child)formula=null;
   recordRunHighlight('infantDeath');
   silenceChild(child.id);
   lastInfantCall(child);
@@ -1155,9 +1204,26 @@ function advanceRebuff(care){
     showActivity(restingActivity());
   }
 }
+function commandAfterglow(){
+  return afterglow&&(knownActionIds.has(afterglow.action)||afterglow.action==='favoriteReunion');
+}
+// The same action keeps its identity across bubbles. Command follow-ups
+// are continuations, not new automatic interruptions.
+function voiceActionOwner(event){
+  if(event.poisonSymptom)return 'poison';
+  if(event.temperatureCollapse)return 'collapse';
+  if(event.source==='lifespan'||event.source==='threat')return event.source;
+  if(event.delivery)return pregnancy?.delivery??pregnancy?.loss??pregnancy?.guardLoss;
+  if(afterglow&&!commandAfterglow())return afterglow;
+  if(bunaToiletDistressed())return 'toiletHelp';
+  if(event.despair)return 'despair';
+  if(weakenedByHunger())return 'weakness';
+  if(reaction||afterglow)return null;
+  return pregnancy?.guardLoss??pregnancy?.loss??toiletTrip??toiletMeal??outdoorToiletTrip??
+    pregnancy?.care??outdoor.visit?.action??eventSpeechOwner;
+}
 function careInterrupted(stage){
-  const reply=afterglow&&(knownActionIds.has(afterglow.action)||afterglow.action==='favoriteReunion');
-  return reaction||reply||toiletTrip||toiletMeal||toiletProtestPending||limbLossSpeechActive()||stage===3;
+  return reaction||commandAfterglow()||toiletTrip||toiletMeal||toiletProtestPending||limbLossSpeechActive()||stage===3;
 }
 function parentCanSpeak(){
   return speechClock>=speechProtectedUntil&&!pendingSpeech;
@@ -1194,7 +1260,7 @@ function neglectTick(asleep,dt){
   if(night||youngestDependent(pregnancy,elapsed)||attention||jikuPresentation()||
     jiku?.endsAt!=null)return false;
   // A mother's distance from the player does not determine whether her child follows.
-  const child=followMother(pregnancy,elapsed,dt,x,y,kind,profile.spriteScale,vitals.missingLimbs,c=>cotFor(pregnancy,c));
+  const child=followMother(pregnancy,elapsed,dt,x,y,kind,profile.spriteScale,vitals.missingLimbs,c=>cotFor(pregnancy,c),formula?.child);
   if(dt>0&&pregnancy.children.some(c=>c.trail?.steppedAt===elapsed)){
     observationBook.unlock('family.follow');
     if(!highlights.abandonedFollow)recordRunHighlight('abandonedFollow');
@@ -1236,7 +1302,7 @@ function parentingTick(asleep,stage,dt){
 }
 function childReaction(nearby=null){
   if(!pregnancy?.children.length||night||pregnancy.care||reaction?.guard||pregnancy.guardLoss)return;
-  const candidates=pregnancy.children.filter(c=>!c.dead&&elapsed-c.bornAt>=10&&(!nearby||nearby===c));
+  const candidates=pregnancy.children.filter(c=>c!==formula?.child&&!c.dead&&elapsed-c.bornAt>=10&&(!nearby||nearby===c));
   if(candidates.length&&Math.random()<.35)queueBabySound(voices,candidates[Math.floor(Math.random()*candidates.length)],elapsed,2);
 }
 function starvationText(children){
@@ -1259,6 +1325,7 @@ function advanceInfants(reserved){
 }
 function advanceFamilyVoices(){
   advanceInfants(removal?.crush?.child);
+  if(formula)advanceFormula();
   if(reaction?.guard?.child.dead&&!reaction.guard.hit)delete reaction.guard;
   if(removal?.crush||reaction?.guard||pregnancy.guardLoss)return;
   if(!outdoor.active&&!pregnancy.delivery&&!pregnancy.loss){
@@ -1285,7 +1352,7 @@ function deliveryMessage(event,phase){
 function sayBirthLine(line,face){
   if(!line)return;
   clearSpeechTiming();
-  speak(line,3,{literal:kind!=='buna',faceOverride:face,protectDuration:true,impact:true});
+  speak(line,3,{literal:kind!=='buna',faceOverride:face,protectDuration:true,impact:true,delivery:true});
 }
 function currentHold(){
   return stillbirthHold(pregnancy,elapsed,hasUsableArm(kind,vitals.missingLimbs));
@@ -1377,14 +1444,14 @@ function advanceStillbirth(restoring=false){
   const utterance=kind==='buna'?loss.voices?.[step.index]:step.text;
   const duration=step.until-elapsed;
   // These lines are already voiced. The simulation controls each stage's end.
-  if(typeof utterance==='string'&&utterance)presentSpeech({utterance,face:step.face,duration,hold:duration});
+  if(typeof utterance==='string'&&utterance)presentSpeech({utterance,delivery:true,face:step.face,duration,hold:duration});
   return true;
 }
 function showBirthFarewell(event){
   const line=birthFarewell(birthGroup(event,pregnancy.children),event.child.dead,event.farewell);
   const duration=birthTiming.fatalEnd-deliveryAge(event,elapsed);
   clearSpeechTiming();
-  presentSpeech({...line,duration,hold:duration});
+  presentSpeech({...line,delivery:true,duration,hold:duration});
 }
 function advanceBirthFarewell(event){
   const age=deliveryAge(event,elapsed);
@@ -1405,7 +1472,7 @@ function showWelcome(event,restoring=false){
   clearSpeechTiming();
   presentSpeech({...stage,hold:stage.duration});
 }
-function deliveryTick(){
+function deliveryTick(delta=0){
   if(!pregnancy)return false;
   if(pregnancy.loss)return advanceStillbirth();
   if(!pregnancy.delivery){
@@ -1414,6 +1481,7 @@ function deliveryTick(){
     finishLossDance();
     cancelCare();
     removal=null;
+    formula=null;
     beginDelivery(pregnancy,selected||kind,brazen,elapsed,x,y);
     resumeIdle=false;
     afterglow=null;
@@ -1426,6 +1494,7 @@ function deliveryTick(){
   }
   const event=pregnancy.delivery;
   const age=deliveryMotionAge(event,elapsed);
+  effects.birth(age,delta);
   const phase=deliveryPhase(age);
   if(event.welcome)showWelcome(event);
   if(!outdoor.active){
@@ -1457,7 +1526,6 @@ function deliveryTick(){
         recordRunHighlight('stillbirth');
       }else{
         observationBook.unlock('family.birth.'+child.kind);
-        if(child.away)observationBook.unlock('family.birth.outdoors');
         recordRunHighlight('firstBirth');
         if(event.changed||child.abandoned)observationBook.unlock('family.neglect');
         if(child.abandoned)recordRunHighlight('neglect');
@@ -1466,6 +1534,7 @@ function deliveryTick(){
           recordRunHighlight('changedCare',event);
         }
       }
+      if(child.away)observationBook.unlock('family.birth.outdoors');
       // Registration is the one-shot boundary, including on a resumed delivery.
       event.farewell=applyBirthOutcome(birthGroup(event,pregnancy.children),child.dead,kind==='buna',vitals,emotions);
       planWelcome(event);
@@ -1513,7 +1582,7 @@ function placeSubjectSpeech(anchor,view,dead){
     const scale=outdoor.active?outdoorWindow.scale:1;
     anchor.height=currentCharacterDimensions().height*scale;
   }
-  positionSpeechBubble(anchor,view,dead);
+  positionSpeechBubble(anchor,view,dead,waitsForContact(reaction));
 }
 function drawGrievingMother(view,hold){
   const grief=grievingPose(hold,pregnancy.lossPause,elapsed,kind==='buna');
@@ -1855,8 +1924,14 @@ function seasonLocked(){
 function simulationBlocked(){
   return frontScreen!=='game'||simulationPaused()||otherDialogOpen();
 }
-function commandsBlocked({allowCareReaction=false,allowOutdoor=false}={}){
-  const reactionBlocks=reaction&&!reactionInputReady(reaction)&&!(allowCareReaction&&careIds.includes(reaction.action));
+// Punitive bowls share the feeding action but must keep their input lock.
+function ordinaryMealInProgress(){
+  return reaction&&!reaction.dishState?.choking&&!reaction.foodType&&!reaction.poisonImmobile&&(reaction.action==='feed'||reaction.action==='snack');
+}
+function commandsBlocked({allowCareReaction=false,allowOutdoor=false,allowMeal=false}={}){
+  const reactionBlocks=reaction&&!reactionInputReady(reaction)
+    &&!(allowCareReaction&&!reaction.dishState&&careIds.includes(reaction.action))
+    &&!(allowMeal&&ordinaryMealInProgress());
   return lifespanDue()||babyCommandBusy()||!!pregnancy?.delivery||jikuCommandRunning()||outdoor.active&&!allowOutdoor||vitals.dead||Boolean(reactionBlocks)||Boolean(toiletTrip)||toiletProtestPending||isFutonWaking()||isEatingToiletMark()&&!outdoor.active||simulationBlocked();
 }
 function isFutonWaking(){return afterglow?.step.type==='futonWake';}
@@ -1869,7 +1944,7 @@ function incrementActionCount(action){
 function canPerformAction(action,meal=null) {
   // A button may outlive the event between the last paint and the tap.
   if(meal&&(action!==meal.action||!currentRoomEvent()?.meals?.includes(meal)))return false;
-  return !commandsBlocked({allowOutdoor:action==='bringInside'})&&actionAvailable(action);
+  return !commandsBlocked({allowOutdoor:true,allowMeal:action==='formulaMilk'})&&actionAvailable(action);
 }
 function contextualScoldAvailable(weakened=weakenedByHunger(),poisonImmobile=isPoisonImmobile()){
   return !vitals.dead&&!poisonImmobile&&!despair.active&&!weakened;
@@ -1878,9 +1953,9 @@ function commandScoldFace(action){
   if(action==='scold'&&contextualScoldAvailable())return scoldFace(temperamentKeyFor(kind,individual));
 }
 function actionAvailable(action){
+  if(outdoor.active&&!allowedOutside(action))return false;
   if(action==='eventTrick')return !!availableGift(currentRoomEvent())?.trickLabel&&!giftBlocked();
   if(action==='eventGift')return !!availableGift(currentRoomEvent())&&!giftBlocked();
-  if(outdoor.active&&action!=='bringInside')return false;
   return Object.hasOwn(stateDependentActions,action)?stateDependentActions[action]():knownActionIds.has(action);
 }
 function commandStatus(){
@@ -1892,7 +1967,7 @@ function commandStatus(){
   if(jikuCommandRunning())return 'チンヨチ中';
   if(isFutonWaking())return '寝起き中';
   if(toiletTrip?.rough)return 'ポンヨチ(虐)中';
-  if(reaction?.gift)return reaction.trick?'プレゼントに反応中':'着替え中';
+  if(reaction?.gift)return reaction.trick?(reaction.gift.trickStatus??'プレゼントに反応中'):'着替え中';
   if(reaction)return reactionInputReady(reaction)?'反応中 · 続けて操作できます':'反応中 · '+reaction.count+'回目';
   if(isEatingToiletMark())return 'ヤンパァを食べている';
   if(despair.active)return '絶望状態 · 操作できます';
@@ -1905,8 +1980,12 @@ function actionUI() {
   const roomEvent=currentRoomEvent();
   vitalUI();
   const blocked=commandsBlocked({allowOutdoor:true});
+  const hasChildren=!!pregnancy?.children.length;
+  // Only a regular meal can make formula available while other commands are locked.
+  const milkBlocked=hasChildren&&blocked&&(!ordinaryMealInProgress()||commandsBlocked({allowOutdoor:true,allowMeal:true}));
   renderCommands(commandHintContext(blocked),{
-    kind,baby:profile.baby,hasJiku:!!jiku,hasFamily:!!pregnancy,outside:outdoor.active,
+    milk:hasChildren?formulaControls(pregnancy,elapsed,milkBlocked):null,
+    kind,baby:profile.baby,hasJiku:!!jiku,hasChildren,outside:outdoor.active,
     canUseSasumata:supportsSasumata(),capePresent,sasumataPresent,toyPresent,pochettePresent,
     eventGift:roomEvent?.gift,receivedGift,giftBlocked:roomEvent?.gift&&giftBlocked(),
     meals:roomEvent?.meals,lockSeason:seasonLocked(),status:commandStatus()
@@ -1981,6 +2060,7 @@ function waitForToiletHelp(seconds,distressed=false){
 }
 function assistToilet(){
   if(!canAssistToilet())return;
+  gameVoice.interruptForCommand();
   stopLifeSign();
   quietCommand=null;
   removal=null;
@@ -1990,11 +2070,12 @@ function assistToilet(){
   startToiletTrip({assisted:true});
   actionUI();
 }
-function startToiletTrip({assisted=false,protest=false,rough=false}={}){
+function startToiletTrip({assisted=false,protest=false,rough=false,held}={}){
   if(kind==='buna'&&!assisted)return;
   resumeIdle=false;
   lastIdleObservation=null;
   toiletTrip=createToiletTrip(toilet,kind,individual,x,y,emotions.hate,{protest,rough});
+  if(!assisted&&!protest)beginTransfer(toiletTrip,held??gentleChild(),x,y,pregnancy?.children);
   if(toiletTrip.assisted&&toiletTrip.spot)toiletTrip.target=bunaToiletPosition(toiletTrip.target,profile.baby,profile.spriteScale);
   distanceMode='neutral';
   attention=0;
@@ -2017,6 +2098,7 @@ function advanceRoughToilet(trip,frame){
   }
   if(frame.pressed){
     const action='roughToilet';
+    recordLifeEvent(lifespan,action);
     const count=incrementActionCount(action);
     const alreadySevere=isSevereDespair(emotions);
     changeEmotions(action,1);
@@ -2039,7 +2121,10 @@ function advanceRoughToilet(trip,frame){
 }
 function advanceToiletTrip(seconds){
   const trip=toiletTrip;
+  seconds=beforeDeparture(trip,seconds);
+  if(seconds<=0)return;
   const frame=advanceToiletTripMotion(trip,seconds);
+  effects.toilet(trip,trip.age-seconds,speed);
   ({x,y}=frame);
   if(trip.rough){advanceRoughToilet(trip,frame);return;}
   if(frame.arrived&&trip.assisted&&!frame.deposited){
@@ -2086,6 +2171,8 @@ function presentToiletReminder(){
 }
 function cleanToilet(){
   if(commandsBlocked()||!hasToiletMarks(toilet))return;
+  gameVoice.interruptForCommand();
+  effects.clean();
   stopLifeSign();
   removal=null;
   finishLossDance();
@@ -2130,14 +2217,16 @@ function speakCommandReply(seconds){
       {tone:'sad',faceOverride:Math.random()<.5?'cry':'worried',prevoiced:true,literal:kind!=='buna'});
     return;
   }
+  // Keep the source with a deferred line. A fatal impact or a shield has its own cry.
+  const voiceSource=reaction.realTime||reaction.guard?null:action;
   if(reaction.favoriteScene&&!despair.active&&!weakenedByHunger()){
     const exchange=reaction.favoriteScene;
     const scene=favoriteReaction(exchange,phase,kind,individual,reaction.memory);
     const reply=chooseReply(scene.lines.map(text=>({text,tone:scene.tone,weight:1})),{action,phase});
     if(scene.tone==='happy')reply.text=withBabyPrefix(reply.text,kind,.8);
-    speak(reply,seconds,{faceOverride:scene.face,interruptible:true});
+    speak(reply,seconds,{voiceSource,faceOverride:scene.face,interruptible:true});
   }else speak(weak?undefined:actionReply(action,phase),seconds,{
-    faceOverride:commandScoldFace(action),
+    voiceSource,faceOverride:commandScoldFace(action),
     // The first line ends with the visible cue (praise or withdrawal).
     interruptible:!weak&&!despair.active&&phase===0&&
       (usesToiletPraise(reaction,phase)||['tease','toy','ignore'].includes(action))
@@ -2208,6 +2297,8 @@ function applyCommandItems(action){
 }
 function reactWhilePoisoned(command,action,itemScene,meal){
   const {text,lines}=immobileCommandResponses[action];
+  const loss=favoriteExchange(itemAttachment,action,favoriteHeld())?.loss;
+  if(action!=='feed')recordLifeEvent(lifespan,loss?'favoriteLoss':action);
   applyCommandItems(action);
   if(action==='shift')bedOffset=bedOffset>0?-65:65;
   if(action==='treat')applyVitalAction(vitals,action,{baby:profile.baby,kind});
@@ -2232,14 +2323,40 @@ function reactWhilePoisoned(command,action,itemScene,meal){
 let removal=null;
 function liftingBaby(){return removal&&!removal.crush&&elapsed-removal.start<removalFinishAt-1e-8;}
 function babyCommandBusy(){return !!pregnancy?.guardLoss||!!removal?.crush||!!removal?.forceDespair||!!liftingBaby();}
-function openBabyDialog(){
-  if(!canPerformAction('discardBaby'))return;
+let formula=null;
+function giveFormula(child){
+  if(!canPerformAction('formulaMilk')||!pregnancy.children.includes(child)||!canDrinkFormula(pregnancy,child))return;
+  const activity=formulaActivity(child,elapsed);
+  formula=startFormula(child,elapsed,night,voices.current);
+  silenceChild(child.id);
+  finishMilk(child,elapsed);
+  // A different child's feeding and the mother's sleep must continue.
+  const care=pregnancy.care;
+  if(care?.type==='nurse'&&care.id===child.id&&!care.arrived)cancelCare();
+  if(roomCamera.zoomed)focusChild(currentChildPosition(child));
+  presentCommandActivity('formulaMilk',incrementActionCount('formulaMilk'),activity);
+  actionUI();
+}
+function advanceFormula(){
+  const {child,start}=formula;
+  if(child.dead||child.away){formula=null;return;}
+  const age=elapsed-start;
+  if(!formula.replied&&age>=formulaReplyAt){
+    formula.replied=true;
+    silenceChild(child.id);
+    queueBabySound(voices,child,elapsed,1);
+  }
+  if(age>=formulaEnd)formula=null;
+}
+function openBabyDialog(milk=false){
+  if(!canPerformAction(milk?'formulaMilk':'discardBaby'))return;
   if(!showBabyChoices($,pregnancy,liveFamilyLayout(),elapsed,(child,crush)=>{
     if(!pregnancy?.children.includes(child))return;
     closeBabyDialog();
-    if(crush)crushBaby(child);
+    if(milk)giveFormula(child);
+    else if(crush)crushBaby(child);
     else discardBaby(child);
-  },roomCamera.view()))return;
+  },sceneViewport(canvas.width,canvas.height),milk))return;
   setHidden('baby-dialog',false);
   $('game-main').inert=true;
   $('baby-close').focus();
@@ -2248,9 +2365,10 @@ function closeBabyDialog(){
   if($('baby-dialog').hidden)return;
   setHidden('baby-dialog',true);
   $('baby-markers').replaceChildren();
-  $('baby-discard').onclick=$('baby-crush').onclick=null;
+  $('baby-feed').onclick=$('baby-discard').onclick=$('baby-crush').onclick=null;
   $('game-main').inert=false;
-  if(!$('discardBaby').disabled)$('discardBaby').focus();
+  const opener=$($('baby-dialog').getAttribute('data-milk')==='true'?'formulaMilk':'discardBaby');
+  if(!opener.disabled)opener.focus();
 }
 function selectedRoomChild(child){
   return canPerformAction('discardBaby')&&!child.away&&pregnancy.children.includes(child);
@@ -2265,6 +2383,8 @@ function despairAfterRemoval(child,brazen){
 }
 function discardBaby(child){
   if(!selectedRoomChild(child))return;
+  gameVoice.interruptForCommand();
+  formula=null;
   presentPendingLossReport();
   finishLossDance();
   const brazen=brazenParent();
@@ -2274,6 +2394,8 @@ function discardBaby(child){
   const asleep=sleepLocation(poisonStage(vitals,elapsed),weakenedByHunger());
   stopStillbirth();
   const {ignored,protest}=removeChild(pregnancy,child,brazen,emotions,elapsed);
+  if(!pregnancy.children.length)roomBear=null;
+  if(!child.dead&&!ignored)recordLifeEvent(lifespan,'childLoss');
   if(!child.dead)recordRunHighlight('infantDeath');
   silenceChild(child.id);
   cancelCare();
@@ -2289,6 +2411,8 @@ function discardBaby(child){
 }
 function crushBaby(child){
   if(!selectedRoomChild(child)||child.dead||child.stillborn)return;
+  gameVoice.interruptForCommand();
+  formula=null;
   presentPendingLossReport();
   const origin=currentChildPosition(child);
   finishLossDance();
@@ -2309,6 +2433,7 @@ function crushBaby(child){
 function advanceCrush(r,age){
   const scene=r.crush,child=r.child;
   if(age>=crushHitAt&&!child.dead){
+    effects.crush();
     // Commit at contact. A later discard only moves this same child into history.
     if(roomCamera.zoomed)focusChild(scene.floor,true);
     Object.assign(child,{dead:true,crushed:true,diedAt:elapsed,cryLevel:0,floor:{...scene.floor}});
@@ -2316,6 +2441,7 @@ function advanceCrush(r,age){
     silenceChild(child.id);
     const layout=liveFamilyLayout();
     if(pregnancy.children.some(c=>canStartle(c)&&!layout?.has(c.id)))observationBook.unlock('reaction.siblingShock');
+    if(!scene.ignored)recordLifeEvent(lifespan,'childLoss');
     applyChildLoss(child,emotions,scene.brazen,'player');
     r.forceDespair=despairAfterRemoval(child,scene.brazen);
     recordRunHighlight('infantDeath');
@@ -2432,7 +2558,7 @@ function choosePluckPart(part){
   closePluckDialog();
   interfere('pluck',part);
 }
-function changeBox(command){
+function changeBox(command,held){
   const returning=command==='returnBox';
   const hidden=shelterOccludes();
   boxPresent=returning;
@@ -2452,6 +2578,7 @@ function changeBox(command){
     reactWhilePoisoned(command,command);
     return;
   }
+  recordLifeEvent(lifespan,command);
   presentCommandActivity(command,incrementActionCount(command),text);
   if(despair.active)speak(despairReply(),4,{tone:'despair'});
   else if(weakenedByHunger())presentHungerWeakness();
@@ -2463,6 +2590,7 @@ function changeBox(command){
     const face=returning?'smile':hidden?'cry':brazen?'angry':'surprise';
     const step={type:command,duration:4,face,pose:hidden?'crouch':kind==='buna'?'rise':'fists',text};
     afterglow={action:command,steps:[step],step,index:0,age:0,...(restingAgeStage()?{floorRest:true}:{})};
+    carryIntoCommand(afterglow,held);
     speak(line,4,{tone:returning?'happy':hidden?'afraid':brazen?'angry':'worried',faceOverride:face,interruptible:true});
   }
   actionUI();
@@ -2571,14 +2699,19 @@ function prepareScolding(action){
 }
 function interfere(command,requestedPart=0,meal=null){
   if(!canPerformAction(command,meal))return;
+  if(command==='formulaMilk'){openBabyDialog(true);return;}
   stopLifeSign();
   if(command==='discardBaby'){openBabyDialog();return;}
   if(command==='pluck'&&requestedPart&&
     ((requestedPart===curlPart&&kind!=='white')||!pluckParts.some(([,part])=>part===requestedPart)||(vitals.missingLimbs&requestedPart)))return;
+  gameVoice.interruptForCommand(command==='gift'&&displayedFace(kind,states[current].key)==='cry');
+  formula=null;
   if(roomCamera.zoomed&&command!=='leaveOutside'&&command!=='bringInside')roomCamera.focus(subjectFocus(),true);
   if(eventSpeechOwner)stopEventSpeech();
   quietCommand=null;
   finishLossDance();
+  // Save the actual cuddle target before cancelCare clears the care pose.
+  const held=usesCarryTransfer(command)?gentleChild():null;
   const guard=chooseBabyGuard(command);
   const windupFace=['slap','poke','kick'].includes(command)?displayedFace(kind,states[current].key):null;
   const wasHeld=command==='takeSasumata'&&!!sasumataHand(vitals.missingLimbs)&&(
@@ -2592,7 +2725,7 @@ function interfere(command,requestedPart=0,meal=null){
   resumeIdle=false;
   if(['takeBox','returnBox','gift','toy','restore','clap'].includes(command))childReaction();
   if(command==='assistJiku'||command==='roughJiku'){startJikuCommand(command);return;}
-  if(command==='takeBox'||command==='returnBox'){changeBox(command);return;}
+  if(command==='takeBox'||command==='returnBox'){changeBox(command,held);return;}
   if(command==='leaveOutside'||command==='bringInside'){changeOutdoorLocation(command);return;}
   rememberScoldedPride(reaction);
   const terminal=isPoisonImmobile();
@@ -2618,11 +2751,12 @@ function interfere(command,requestedPart=0,meal=null){
       const pose=resting?(reaction.floorRest?ageRestPose(kind):'collapsed'):kind==='buna'?'rise':'open';
       reaction.parcel=gift.prepareParcel(reaction.change,{
         trick,again:!!actionCounts.eventTrick,brazen:brazenParent(),baby:profile.baby,
-        stationary:resting||!profileWalker(kind,vitals.missingLimbs),
-        context:characterMotionContext(pose)
+        stationary:resting||(!trick&&!!held)||!profileWalker(kind,vitals.missingLimbs),
+        context:characterMotionContext(pose),missingLimbs:vitals.missingLimbs
       });
     }
     if(trick&&gift.trickObservation)observationBook.unlock(gift.trickObservation);
+    carryIntoCommand(reaction,held);
     showActivity(reaction.change.opening);
     actionUI();
     return;
@@ -2643,11 +2777,18 @@ function interfere(command,requestedPart=0,meal=null){
     return;
   }
   startCommandReaction({command,action,meal,requestedPart,itemScene,terminal,disciplineFeed,guard,windupFace,wasHeld});
+  carryIntoCommand(reaction,held);
   persist();
   actionUI();
 }
+function carryIntoCommand(owner,child){
+  if(!child||owner.floorRest||owner.ageStage)return;
+  beginTransfer(owner,child,x,y,pregnancy.children,owner.action==='feed'?feedingBowl:null);
+  updateCarryPose(owner);
+}
 function startCommandReaction({command,action,meal,requestedPart,itemScene,terminal,disciplineFeed,guard,windupFace,wasHeld}){
   const toiletPraise=action==='pet'?afterglow?.step.praise:null;
+  const previousTraining=toilet.training;
   const scoldResponse=prepareScolding(action);
   const hitAt=attackTiming[action]?.contact;
   const targetPart=action==='pluck'?(requestedPart||pickRemainingPart(vitals.missingLimbs)):0;
@@ -2673,6 +2814,9 @@ function startCommandReaction({command,action,meal,requestedPart,itemScene,termi
   }):null;
   if(ballMotion)ballX=ballMotion.end;
   const exchange=favoriteExchange(itemAttachment,action,favoriteHeld(),eventMemory[itemAttachment.favorite]?.strength);
+  // Impacts and meals commit later. A successful toilet lesson is exempt.
+  if(hitAt===undefined&&action!=='feed'&&toilet.training===previousTraining)
+    recordLifeEvent(lifespan,exchange?.loss?'favoriteLoss':action);
   rememberEvent(eventMemory,action,individual);
   if(exchange){
     itemAttachment.searchPending=exchange.loss;
@@ -2751,6 +2895,7 @@ function startCommandReaction({command,action,meal,requestedPart,itemScene,termi
 function presentCommandOpening(command,remembered,targetPart,terminal){
   // Opening text can still use a weak memory even when it will not drive the following reaction.
   const {action,count,ballPlay,scoldResponse,toiletPraise,itemScene,favoriteScene,feeding,bracesForClap,guard}=reaction;
+  if(!reaction.meal?.silentServing)effects.opening(action);
   const openingText=ballPlay?(remembered?.first||ballPlay.first):
     (scoldResponse?.text??remembered?.first??toiletPraise?.opening??itemSceneDialogue(itemScene)?.openingText??reactionOpeningText(action));
   const floorText=reaction.floorRest&&!commandWindupText[action]&&
@@ -2772,18 +2917,24 @@ function presentCommandOpening(command,remembered,targetPart,terminal){
   }
   if(!terminal){
     if(scoldResponse){
-      const presentation={faceOverride:scoldResponse.face};
+      const presentation={faceOverride:scoldResponse.face,voiceSource:action};
       if(kind==='buna')speak(scoldResponse.line,defaultOpeningDuration,presentation);
       else speakSceneLines(scoldResponse.lines,'scold:'+scoldResponse.type,defaultOpeningDuration,presentation);
     }
     else if(bracesForClap)speakClapAnticipation(defaultOpeningDuration);
     else if(guard)startBabyGuard(guard);
+    else if(reaction.meal?.scene){
+      const context=dishContext(reaction);
+      const face=context.despair?'despair':context.cautious?'scared':context.brazen?'smug':'smile';
+      speakDishLine(reaction,reaction.meal.scene.opening(context),face,reaction.feeding.arrival+.32);
+    }
     else speakCommandReply(defaultOpeningDuration);
   }
 }
 function feedingApproachText(r){
   const {style}=r.feeding;
   if(r.ageStage)return style==='cautious'?'伏せたまま、差し出された餌皿を警戒している。':'伏せたまま、口元に運ばれる餌皿を見ている。';
+  if(r.meal?.scene&&style==='eager')return '餌皿へ向かっている。';
   if(style==='crawl')return '低い姿勢のまま、餌皿へゆっくり近づいている。';
   if(style==='cautious')return (r.memory?'以前の出来事を思い出し、':'')
     +'こちらの様子を確かめながら、餌皿へ近づいている。';
@@ -2792,7 +2943,7 @@ function feedingApproachText(r){
 function speakClapAnticipation(seconds,afterSound=false){
   const {lines,tone,face}=clapAnticipationReply(emotions,kind,individual,afterSound);
   const reply=lines.length===1?lines[0]:chooseReply(lines.map(text=>({text,tone,weight:1})),{action:'clap',phase:afterSound?1:0});
-  speak(reply,seconds,{tone,faceOverride:face});
+  speak(reply,seconds,{tone,faceOverride:face,voiceSource:'clap'});
 }
 const equippedItemActions=new Set(['cape','takeCape','sasumata','takeSasumata']);
 function presentReactionActivity(r) {
@@ -2884,10 +3035,12 @@ function applyReactionImpact(r){
     if(currentPose(kind,states[current].key)==='collapsed')r.collapsedPluckWidth=currentCharacterDimensions('collapsed').width;
     changeEmotions(hit.targetPart===curlPart?'pluckCurl':'pluck',1);
     clearSpeechTiming();
-    speakLine(['イヂャァァイッ！','アギョラァァーーッ！'],1.6,{tone:'pain',impact:true,faceOverride:'hurt',interruptible:true});
+    speakLine(['イヂャァァイッ！','アギョラァァーーッ！'],1.6,{voiceSource:r.realTime?null:'pluck',tone:'pain',impact:true,faceOverride:'hurt',interruptible:true});
   }
   const fatal=applyVitalAction(vitals,r.action,{...hit,elapsed});
   if(r.guard)impactBabyGuard(r,fatal);
+  const lost=r.guard?.child.dead&&!r.guard.child.abandoned;
+  recordLifeEvent(lifespan,lost?'childLoss':r.action);
   const newlyMissing=(vitals.missingLimbs||0)&~previouslyMissing;
   const contactText=presentCommandContact(r);
   if(!(previouslyMissing&allBodyParts)&&(newlyMissing&allBodyParts))recordRunHighlight('firstLoss');
@@ -2934,7 +3087,7 @@ function finishPoisonReaction(){
 function feedingTargetX(r){
   return feedingBowl.x+(r.meal&&kind==='buna'?128:85);
 }
-function advanceGift(r){
+function advanceGift(r,previousAge){
   const reveal=r.age+1e-9>=r.change.changeAt;
   if(!r.phase&&reveal&&availableGift(currentRoomEvent())!==r.gift){
     if(eventSpeechOwner===r)stopEventSpeech();
@@ -2944,16 +3097,19 @@ function advanceGift(r){
   }
   if(r.parcel&&(r.trick||!r.phase)){
     const frame=r.gift.advanceParcel(r,{vitals,emotions,elapsed});
+    if(r.parcel.burst)effects.burst(r,previousAge,vitals.dead);
     x=frame.x;
     if(r.speakOnReveal)r.face=frame.face;
     r.giftFrame=r.trick||!reveal?frame:null;
     if(frame.log){
+      recordLifeEvent(lifespan,frame.impact?'kick':r.action);
       incrementActionCount(r.action);
       if(vitals.dead){
         observationBook.unlock('death.'+vitals.cause);
         const {action,age,pose,...motion}=frame.impact;
         lethalImpact=createLethalImpact(action,{x,y,...motion});
         Object.assign(lethalImpact,{noStrike:true,pose,giftOwner:r});
+        if(r.parcel.burst)r.age-=age; // Keep the burst on its clock when the fatal flight takes over.
         finalScene=captureFinalScene(x,y);
         reaction=null;
         stopEventSpeech();
@@ -2965,7 +3121,7 @@ function advanceGift(r){
       presentActivity(frame.log);
       actionUI();
     }
-    if(frame.line&&r.speakOnReveal&&frame.seconds>0)presentEventLine(r,frame.line,frame.seconds,true);
+    if(frame.line&&r.speakOnReveal&&frame.seconds>0)presentEventLine(r,frame.line,frame.seconds,true,frame.giftVoice);
   }
   // Commit the outfit, first-use effect and log together at the reveal.
   if(!r.trick&&!r.phase&&reveal){
@@ -2975,12 +3131,16 @@ function advanceGift(r){
     }
     receivedGift={id:r.gift.id,worn:r.change.worn};
     r.phase=1;
-    r.face=r.revealFace;
+    r.face=r.speakOnReveal&&!r.change.worn&&r.gift.undressFace
+      ?r.gift.undressFace(kind==='buna',brazenParent()):r.revealFace;
     presentActivity(r.change.result);
     if(r.speakOnReveal&&r.gift.line&&r.age<r.change.duration){
       presentEventLine(r,r.gift.line(r.change,kind==='buna',brazenParent()),r.change.duration-r.age);
     }
     actionUI();
+  }
+  if(!r.trick&&r.phase&&r.speakOnReveal&&r.gift.outfitFrame&&!weakenedByHunger()){
+    r.giftFrame=r.gift.outfitFrame(r,kind==='buna',brazenParent());
   }
   if(r.age+1e-9>=r.change.duration){
     if(eventSpeechOwner===r)r.readingOnly=true;
@@ -3010,6 +3170,7 @@ function advanceYanpaaFeed(r){
   r.phase=frame.phase;
   if(changed&&r.phase==='finish'){
     updateCommandActivity(r,'餌皿のヤンパァを残さず食べた。');
+    recordLifeEvent(lifespan,r.action);
     observationBook.unlock('waste.yanpaaFeed');
     if(despair.active)scheduleDespairMeal(toilet,elapsed);
     changeEmotions(r.action,1);
@@ -3035,6 +3196,56 @@ function advanceYanpaaFeed(r){
     }
   }
 }
+function dishContext(r){
+  return {buna:kind==='buna',despair:!!r.startedInDespair,cautious:r.feeding.style==='cautious',
+    brazen:temperamentKeyFor(kind,individual)==='brazen',rest:!!r.ageStage};
+}
+function speakDishLine(r,line,face,duration){
+  r.face=face;
+  if(!line||duration<=0||speechClock<poisonSpeechUntil)return;
+  const words=r.meal.scene.lines[line]??line;
+  presentSpeech({utterance:spokenText(words,kind),face,duration,hold:0,voiceSource:r.meal.id+line});
+}
+function advanceDish(r){
+  const scene=r.meal.scene,state=r.dishState;
+  const step=scene.step(state,r.age-r.feeding.arrival,kind==='buna');
+  if(r.dishPhase===step.phase)return;
+  if(step.phase==='done'&&r.age<carryTransfer(r)?.end)return;
+  r.dishPhase=step.phase;
+  if(step.phase==='bite')return;
+  clearSpeechTiming();
+  if(step.phase==='choking'){
+    if(finishChoking(vitals,elapsed)){
+      ({x,y}=scene.landing({x,y,kind,baby:profile.baby}));
+      lastLivingPose='collapsed';
+      finishRun();
+    }
+    return;
+  }
+  if(step.phase==='done'){
+    reaction=null;
+    startAfterglow(r);
+    persist();
+    return;
+  }
+  if(step.record&&!restoringSpeech)observationBook.unlock(step.record,r.meal);
+  state.choking=state.choked&&step.phase!=='stretch';
+  if(step.log&&!restoringSpeech)presentActivity(step.log);
+  else if(restoringSpeech)showActivity(step.log??logs[0]?.text??'');
+  const face=state.choking?'scared':r.startedInDespair?'despair':step.phase==='stretch'?'surprise':'content';
+  speakDishLine(r,step.line,face,step.duration);
+}
+function restoreDish(saved){
+  if(!saved||outdoor.active)return false;
+  const meal=eventSchedule.flatMap(event=>event.meals??[]).find(item=>item.id===saved.id);
+  const dishState=meal?.scene?.read(saved,kind==='buna');
+  if(!dishState)return false;
+  reaction={action:'feed',meal,dishState,count:actionCounts.feed||1,fed:true,age:saved.seconds,phase:1,originX:x,originY:y,
+    feeding:{arrival:0,pause:0,travel:0,style:'eager'},ageStage:dishState.rest?restingAgeStage():0,
+    startedInDespair:dishState.stretch===0,face:'content',lossScale:1};
+  advanceDish(reaction);
+  return true;
+}
 function advanceReaction(d){
   if(!reaction)return;
   const r=reaction;
@@ -3042,15 +3253,21 @@ function advanceReaction(d){
     d=advanceGuardPreparation(r.guard,d);
     if(d<=1e-9)return;
   }
+  const transfer=carryTransfer(r);
+  if(transfer?.releaseOnly){
+    d=beforeDeparture(r,d);
+    if(d<=0)return;
+  }
   const previousAge=r.age;
   const terminal=isPoisonImmobile();
   r.age+=d;
   if(r.action==='yanpaaFeed')return advanceYanpaaFeed(r);
-  if(r.gift)return advanceGift(r);
+  if(r.gift)return advanceGift(r,previousAge);
   if(r.poisonImmobile){
     if(r.age>=3)finishPoisonReaction();
     return;
   }
+  effects.motion(r,previousAge);
   if(r.pendingHit&&r.action==='pluck'&&r.age>=attackTiming.pluck.grip&&r.age-d<attackTiming.pluck.grip&&r.age<r.pendingHit.at){
     updateCommandActivity(r,limbName(r.pendingHit.targetPart)+'を掴んだ。');
   }
@@ -3087,24 +3304,32 @@ function advanceReaction(d){
   }
   if(canMove&&r.action==='ignore'&&r.age<2.3)y=r.originY+Math.min(r.age/2.3, 1)*(r.displacement?.y??20);
   if(canMove&&r.action==='shoo')x=r.originX+Math.min(r.age/commandInputDelays.shoo, 1)*(r.displacement?.x??-42);
+  if(transfer?.stop)({x,y}=mealPosition(transfer,r.age));
   if(r.action==='feed'){
     const frame=feedingFrame(r);
-    const progress=frame.progress;
-    x=r.originX+(feedingTargetX(r)-r.originX)*progress;
-    y=r.originY+(feedingBowl.y+20-r.originY)*progress;
+    if(!transfer){
+      x=r.originX+(feedingTargetX(r)-r.originX)*frame.progress;
+      y=r.originY+(feedingBowl.y+20-r.originY)*frame.progress;
+    }
     if(!frame.approaching&&!r.fed){
       r.fed=true;
+      if(r.meal?.scene){
+        r.dishState=r.meal.scene.start(dishContext(r));
+        r.phase=1;
+      }
       if(r.meal?.observation&&currentRoomEvent()?.meals?.includes(r.meal))observationBook.unlock(r.meal.observation);
       applyVitalAction(vitals,'feed',{baby:profile.baby,despairActive:despair.active,kind,meal:r.meal});
+      if(r.foodType)recordLifeEvent(lifespan,r.foodType);
       if(r.foodType==='disciplineFeed'){
         changeEmotions('disciplineFeed',repeatStreak.count);
       }
       if(r.foodType==='poisonFeed')startPoisonCountdown(vitals,elapsed);
       toilet.urge=addToiletUrge(toilet.urge,'feed');
-      clearSpeechTiming();
+      if(!r.dishState)clearSpeechTiming();
       persist();
     }
   }
+  if(r.dishState)return advanceDish(r);
   if(timing)({x,y}=attackMotionFrame(r));
   if(r.displacement&&!timing)({x,y}=boundedCommandFrame(x,y,r.displacement));
   if(!weakened&&r.ballPlay?.chases){
@@ -3145,7 +3370,7 @@ function advanceReaction(d){
     else if(r.meal)showActivity(r.meal.name+'を食べ終えた。');
     else showActivity(r.action==='snack'?'シュークリームを食べ終えた。':'餌を食べ終えた。');
   }
-  if(r.ageStage?r.age+1e-9>=9:r.age>=Math.max(8+(r.lossScale-1)*5,mealEnd)){
+  if(r.ageStage?r.age+1e-9>=9:r.age>=Math.max(8+(r.lossScale-1)*5,mealEnd,transfer?.end??0)){
     reaction=null;
     startAfterglow(r);
   }
@@ -3237,6 +3462,7 @@ function startAfterglow(previous){
   // planAfterglow returns fresh steps. Only the initial sniff can be prolonged by loss.
   if(previous.lossScale>1&&steps[0].type==='sniff')steps[0].duration*=previous.lossScale;
   afterglow={action:reunion?'favoriteReunion':previous.action,steps,index:0,age:0};
+  if(carryTransfer(previous)?.child.cradled)afterglow.keepCradle=true;
   if(previous.memory&&!previous.favoriteExchange&&!afterglow.steps.some(step=>step.type==='watch'))afterglow.steps.unshift({type:'watch',duration:4.5,pose:'fists',face:dialogueFace('cautious',emotions),text:previous.memory.afterglow,lines:kind==='buna'?[previous.memory.later[0]]:previous.memory.later,speechKey:'memory:'+previous.memory.key});
   if(revival)afterglow.steps.unshift(revival);
   stateTime=0;
@@ -3299,6 +3525,13 @@ function advanceAfterglow(d){
     }
   }
   afterglow.age+=d;
+  const {step,age}=afterglow;
+  if(age<step.duration){
+    if(step.type==='scoldFear'&&age-d<1.5&&age>=1.5)gameVoice.sniff(afterglow,kind);
+    if(step.type==='cuddle'&&age-d<1.4&&age>=1.4&&toyPresent&&hasUsableArm(kind,vitals.missingLimbs)){
+      gameVoice.cuddle(afterglow,kind);
+    }
+  }
   if(afterglow.replyAt!=null&&afterglow.age>=afterglow.replyAt&&afterglow.age<afterglow.step.duration){
     const remaining=afterglow.step.duration-afterglow.age;
     if(afterglow.rough){
@@ -3406,7 +3639,7 @@ function presentDistance(behavior,arriving=false){
     const line=chooseApproachLine({kind,individual,missingLimbs:vitals.missingLimbs,original:behavior.lines,
       first:!approachGreeted,key:states[current].key,walked:approachWalked,recent:approachHistory});
     speak(line.text,4,{tone,prevoiced:true,literal:true,interruptible:true,approachLine:line});
-  }else speakLine(threatening?(armedThreat?sasumataThreatLines:threatLines):behavior.lines,4,{tone,faceOverride:threatening?'worried':undefined});
+  }else speakLine(threatening?(armedThreat?sasumataThreatLines:threatLines):behavior.lines,4,{tone,voiceSource:threatening?'threat':null,faceOverride:threatening?'worried':undefined});
   if(armedThreat)observationBook.unlock('item.sasumataThreat');
   const text=threatening?(behavior.mode==='hide'?'段ボールの陰で、':'少し離れた場所で、')
     +(armedThreat?'涙目でこらえながら、さすまたを構えて威嚇している。':'涙目でこらえながら、腕を震わせて威嚇している。'):behavior.text;
@@ -3582,17 +3815,17 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   threatObservedInEpisode=false;
   ({
     kind,profile,individual,vitals,elapsed,clockOffset,logs,seen,toyPresent,ballX,pochettePresent,capePresent,sasumataPresent,boxPresent,blanketPresent,
-    bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,jiku,pregnancy,outdoor,itemAttachment,eventMemory,highlights,finalScene
+    bedOffset,actionCounts,repeatStreak,emotions,despair,toilet,jiku,pregnancy,outdoor,itemAttachment,eventMemory,highlights,finalScene,lifespan
   }=readProfileSnapshot(saved,k,favoriteDraw));
   receivedGift=readEventGift(saved.eventGift);
   eventActivity=readEventActivity(saved.eventActivity,elapsed);
-  lifespan=readLifespan(saved.lifespan,elapsed+clockOffset,profile.baby,vitals);
   lifeSpeaking=false;
   $('speech').style.opacity='';
   windowVisits=createWindowVisits(saved.windowVisits);
+  formula=null;
   removal=null;
   stoppedLayout=undefined;
-  roomBear=toyPresent?readFloorBear(saved?.floorBear):null;
+  roomBear=toyPresent&&pregnancy?.children.length?readFloorBear(saved?.floorBear):null;
   if(!vitals.dead)ballX??=294; // Between the dish and the futon, preserving saved positions.
   voices=babyVoices();
   setHidden('baby-speech',true);
@@ -3648,6 +3881,8 @@ function selectProfile(k, fresh=false, pickedIndividual=null, initialHunger=0, i
   }
 }
 function openPicker(){
+  gameVoice.stop();
+  gameVoice.setMusicPaused(false);
   viewingPreviousResult=false;
   showPickupChoices();
   $('game-main').inert=true;
@@ -3675,6 +3910,7 @@ function resumeCurrentGame(){
   $('picker').hidden=true;
   $('game-main').inert=false;
   setFrontScreen('game');
+  gameVoice.setMusicPaused(paused&&!vitals.dead);
   if(vitals.dead){
     // Opening a result directly completes an interrupted fatal presentation once.
     if(lethalImpact||toiletTrip?.rough)finishRun();
@@ -3688,6 +3924,11 @@ function resumeCurrentGame(){
   $('choose').focus();
 }
 function setFrontScreen(screen){
+  if(screen==='game')gameVoice.enter();
+  else{
+    gameVoice.stop();
+    gameVoice.setMusicPaused(false);
+  }
   frontScreen=screen;
   setHidden('title-screen',screen!=='title');
   setHidden('notice-screen',screen!=='notice');
@@ -3756,7 +3997,7 @@ function presentActivity(text,key,repeatable=false){
 }
 function presentCommandActivity(action,count,text,scene,meal=null){
   // Count the underlying care command as usual, but name the dish in its log.
-  if(meal)return record('【'+meal.label+'】'+showActivity(meal.describe(text)));
+  if(meal)return record('【'+(meal.logLabel??meal.label)+'】'+showActivity(meal.describe(text)));
   return record(commandLogText(action,count,showActivity(text),scene));
 }
 function record(text, key, repeatable=false){
@@ -3783,6 +4024,10 @@ function saveResumeScene(){
   const position=timing&&!reaction.poisonImmobile
     ?attackMotionFrame({...reaction,age:timing.motionEnd??timing.travelEnd}):{x,y};
   const scene={x:position.x,y:position.y,...playbackSettings()};
+  if(reaction?.dishState){
+    const {choked,stretch,success,rest}=reaction.dishState;
+    scene.dish={id:reaction.meal.id,choked,stretch,success,rest,seconds:Math.max(0,reaction.age-reaction.feeding.arrival)};
+  }
   // Removal animations are skipped on reload. Only a committed loss can be pending.
   if(pendingLossDespair())scene.lossDespair=true;
   if(afterglow?.lossDance){
@@ -3821,6 +4066,7 @@ function outdoorObservationKey(presentation){
   if(presentation.overheated)return collapseObservationKey()+(presentation.heat===3?':severe':'');
   if(presentation.freezing)return collapseObservationKey();
   if(presentation.heat!=null)return 'outdoor:heat:'+presentation.heat;
+  if(presentation.mildCue)return 'outdoor:line:'+presentation.mildCue;
   if(presentation.seasonal)return 'outdoor:'+presentation.seasonal.mode;
   return 'outdoor:'+presentation.pose+':'+presentation.face+':'+night;
 }
@@ -3831,6 +4077,7 @@ function restoreScene(scene){
     ({x,y}=position);
   }
   current=behaviorIndex.look;
+  if(restoreDish(scene?.dish))return;
   if(scene?.lossDance&&pregnancy&&!pregnancy.delivery&&!pregnancy.loss&&!pregnancy.guardLoss&&!pregnancy.care){
     const child=pregnancy.children.find(c=>c.id===scene.lossDance.id);
     if(startLossDance(child,child?.crushed&&scene.lossDespair===true,scene.lossDance))return;
@@ -4031,7 +4278,11 @@ function enter(i,wokeUp=false,arriving=false,sleepCompanion=null){
       // A movement log has no entry in the list of discovered behaviors.
       if(pendingIdleArrival)presentActivity(idleApproachText(s),'moving:'+s.key,true);
     }else presentActivity(boxPresent?description:description.replace('段ボールのそばで','部屋の中で'),s.key,!wakingStretch);
-    speak(idleReply(s,wakingStretch,arriving),4,{interruptible:arriving,face:autoFace(kind,s.key),faceOverride:kind==='evil'&&s.key==='wash'?'scorn':undefined});
+    const reply=idleReply(s,wakingStretch,arriving);
+    const chewing=isCrumbActivity(kind,s.key)&&eatsCrumb(kind,!hasUsableArm(kind,vitals.missingLimbs))
+      &&reply.text.startsWith('はんちゃっちゃ');
+    speak(reply,4,{arriving,interruptible:arriving,face:autoFace(kind,s.key),voiceSource:chewing?'crumb':undefined,
+      faceOverride:kind==='evil'&&s.key==='wash'?'scorn':undefined});
   }
   return true;
 }
@@ -4059,6 +4310,13 @@ function speakSceneLines(lines,scene,seconds,presentation,faceForLine){
   }
   const recent=sceneUtterances.get(scene)||[];
   const {text,expression,outdoorGesture}=chooseWeighted(candidates,Math.random,recent);
+  if(typeof outdoorGesture==='number'){
+    // The reviewed speech is already voiced. Keep the exact address in line 08.
+    presentation.prevoiced=true;
+    presentation.literal=kind!=='buna';
+    presentation.tone=mildLines[outdoorGesture].tone;
+    presentation.faceOverride=undefined;
+  }
   if(expression?.tone)presentation.tone=expression.tone;
   if(expression?.face)presentation.faceOverride=expression.face;
   if(faceForLine)presentation.faceOverride=faceForLine(text,kind,individual);
@@ -4080,7 +4338,7 @@ function speak(reply,seconds=3,presentation={}){
   }
   else if(ordinarySpeech&&isPoisonImmobile()){
     reply=finalPoisonReply();
-    presentation={tone:'pain',faceOverride:'hurt'};
+    presentation={tone:'pain',faceOverride:'hurt',poisonSymptom:true};
   }else if(ordinarySpeech&&weakenedByHunger()&&!presentation.outdoorCold){
     const lines=reaction?.meal?hungerWeakness.lines.map(reaction.meal.voice):hungerWeakness.lines;
     reply=chooseReply(lines.map(text=>({text,tone:'hunger',weight:1,reason:'hunger'})));
@@ -4090,9 +4348,12 @@ function speak(reply,seconds=3,presentation={}){
   const result=resolveSpeechPresentation({reply,kind,individual,emotions,presentation,reaction,idleFace:autoFace(kind,states[current].key),previousBunaUtterance:lastBunaUtterance});
   if(reaction)reaction.face=result.face;
   const speech={...result,...speechTiming(result.utterance,seconds),limbLoss:!!presentation.limbLoss,approachLine:presentation.approachLine,
-    outdoorGesture:presentation.outdoorGesture,
+    voiceSource:presentation.voiceSource,delivery:presentation.delivery,outdoorGesture:presentation.outdoorGesture,
     observation:presentation.observation??(reply?.tone==='relieved'?'reaction.relieved':null)};
   // An arrival greeting may be long after baby pronunciation, but never delays the next reaction.
+  if(presentation.arriving)speech.arriving=true;
+  // Preserve the origin of the actual line, including while it waits behind another bubble.
+  if(presentation.poisonSymptom)speech.poisonSymptom=true;
   if(presentation.interruptible)speech.hold=0;
   if(presentation.protectDuration)speech.hold=speech.duration;
   // Once the current line has been read, show the most recent automatic reply.
@@ -4101,11 +4362,11 @@ function speak(reply,seconds=3,presentation={}){
   return result.face;
 }
 // Use the displayed pronunciation for reading time. Timed cues leave the next beat silent.
-function presentEventLine(owner,text,seconds,fixed=false){
+function presentEventLine(owner,text,seconds,fixed=false,giftVoice){
   if(!parentCanSpeak()||lifeSpeaking||limbLossSpeechActive()||speechClock<poisonSpeechUntil)return;
   const utterance=spokenText(text,kind);
   const duration=fixed?seconds:speechTiming(utterance,Math.max(3,seconds)).duration;
-  presentSpeech({utterance,face:owner.face??null,duration,hold:0,eventOwner:owner});
+  presentSpeech({utterance,face:owner.face??null,duration,hold:0,eventOwner:owner,voiceSource:owner.action,giftVoice});
 }
 function eventLineStillVisible(owner){
   if(owner===reaction||owner===afterglow)return true;
@@ -4147,8 +4408,16 @@ function presentSpeech(speech){
   }
   $('speech').classList.add('show');
   if(!restoringSpeech){
-    if(speech.life)speechHistory.add(journalTime(),displayed);
-    else speechEvents.subject(journalTime(),kind,displayed);
+    if(speech.life)speechEvents.subject(journalTime(),kind,displayed,'lifespan');
+    else speechEvents.subject(journalTime(),kind,displayed,speech.voiceSource,{
+      ...(speech.arriving?{arriving:true}:{}),
+      ...(speech.giftVoice?{giftVoice:speech.giftVoice}:{}),
+      ...(speech.delivery?{delivery:true}:{}),
+      ...(speech.poisonSymptom?{poisonSymptom:true}:{}),
+      ...(speech.face==='despair'&&isTemperatureImmobile()?{temperatureCollapse:true}:{}),
+      face:speech.face,despair:despair.active,quiet:!!(reaction?.realTime||reaction?.guard),
+      activity:afterglow?.step?.type??states[current]?.key
+    });
   }
 }
 function clearSpeechTiming(){
@@ -4199,7 +4468,8 @@ function room(foodFrame=feedingFrame(reaction)){
   if(afterglow?.moment&&eventStillActive(afterglow)){
     afterglow.activity.draw(ctx,afterglow.moment,afterglow.age,{x,y,baby:profile.baby});
   }
-  if(outdoor.active)drawIndoorOutdoorItems(ctx,painter,{position:outdoor.indoorPosition||{x,y},originalKind:selected||kind,kind,baby:profile.baby,spriteScale:profile.spriteScale,toyPresent,sasumataPresent,pochettePresent});
+  if(outdoor.active)drawIndoorOutdoorItems(ctx,painter,{position:outdoor.indoorPosition||{x,y},originalKind:selected||kind,kind,baby:profile.baby,spriteScale:profile.spriteScale,toyPresent,sasumataPresent,pochettePresent,
+    restingBear:roomBear?.held||roomBear?.drop?null:roomBear});
 }
 function roomBallFrame(view){
   if(ballX===null)return null;
@@ -4223,7 +4493,9 @@ function savePlayback(){
   if(saved.resumeScene)writeSave(selected,{...saved,resumeScene:{...saved.resumeScene,...playbackSettings()}});
 }
 function setPaused(value){
+  if(value)gameVoice.stop();
   paused=value;
+  gameVoice.setMusicPaused(paused&&!vitals.dead);
   setText('pause',paused?'▶ 再開':'Ⅱ 一時停止');
   $('pause').setAttribute('aria-pressed',paused);
   setText('live',paused?'Ⅱ 一時停止中':'● 稼働中');
@@ -4255,9 +4527,8 @@ function changeLighting(value){
   if(wasForced||pregnancy?.care||pregnancy?.trip)return;
   if(jiku?.endsAt!=null||jikuPresentation())return;
   if(outdoor.active){
-    const presentation=currentOutdoorPresentation();
-    if(!paused&&!presentation.seasonal&&!outdoorToiletTrip&&!toiletMeal&&!pregnancy?.delivery&&!pregnancy?.loss&&!afterglow){clearSpeechTiming();speakOutdoorState(true);}
-    if(speechClock>=outdoorNoticeUntil)presentActivity(presentation.text,outdoorObservationKey(presentation),true);
+    if(!paused&&!outdoor.visit.action&&!outdoorToiletTrip&&!toiletMeal&&!pregnancy?.delivery&&!pregnancy?.loss&&!afterglow){clearSpeechTiming();speakOutdoorState(true);}
+    if(speechClock>=outdoorNoticeUntil)showOutdoorActivity(currentOutdoorPresentation());
     return;
   }
   if(isPoisonImmobile()){presentActivity(night?'部屋が暗くなった。':'部屋が明るくなった。');return;}
@@ -4286,8 +4557,9 @@ function performReset(){
   selected=null;
   reaction=null;
   saveClock=0;
-  selectProfile(k,true,individual,vitals.initialHunger,toilet.initialUrge,jiku?.initial,Math.floor(Math.random()*100),pregnancy?.maternalCareRoll);
+  // selectProfile emits the new greeting synchronously. An open dialog would mute it.
   $('reset-dialog').hidden=true;
+  selectProfile(k,true,individual,vitals.initialHunger,toilet.initialUrge,jiku?.initial,Math.floor(Math.random()*100),pregnancy?.maternalCareRoll);
   updateElapsedClock(true);
   actionUI();
 }
@@ -4464,6 +4736,16 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
     placeSubjectSpeech(anchor,view,false);
     return anchor;
   }
+  const returningToChild=reaction?.dishPhase==='satisfied'&&carryTransfer(reaction)?.stop;
+  if(reaction?.dishState&&!returningToChild){
+    const anchor=reaction.meal.scene.draw(ctx,drawCharacter,{
+      kind,originalKind:selected||kind,sex:individual.sex,baby:profile.baby,spriteScale:profile.spriteScale,
+      x,y,t,stampAge:speechClock,belly:pregnancyStage(),damage:vitals.damage,missingLimbs:vitals.missingLimbs??0,
+      toyPresent,restingBear:toyPresent?roomBear:null,pochettePresent,capePresent,sasumataPresent
+    },reaction.dishState,reaction.age-reaction.feeding.arrival);
+    placeSubjectSpeech(anchor,view,false);
+    return anchor;
+  }
   if(vitals.cause==='lifespan')return drawLifeMoment(view,layout);
   if(!vitals.dead&&lifespan){
     const moment=restMoment();
@@ -4505,7 +4787,11 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const pose=approachingFood&&foodFrame.style==='crawl'?(kind==='buna'?'crawl':'collapsed'):approachingFood&&foodFrame.waiting?(kind==='buna'?'crawl':'stand'):walking?(kind==='buna'?'crawl':'stand'):currentPose(kind,key,approachingToilet,toiletDistress);
   const automaticMotion=true;
   // A command can still animate during early poisoning. Idle gestures yield to all symptoms.
-  const carried=automaticMotion&&layout?.get(pregnancy?.children.at(-1)?.id);
+  const plan=carryTransfer(transferOwner());
+  const transfer=plan?.frame;
+  // Ownership and effects are immediate. The prop appears only once her hands are free.
+  const pendingHandoff=plan?.handoff;
+  const carried=automaticMotion&&(transfer?.arms??layout?.get(pregnancy?.children.at(-1)?.id));
   const cradling=carried?.cradle;
   const basePose=cradling?'fists':pose;
   const canAnimate=automaticMotion&&!cradling&&!vitals.dead&&!incapacitated&&!toiletDistress&&!limbLossSpeechActive();
@@ -4546,16 +4832,17 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
   const activityPose=facingChild||scolding||allowProfile&&profileActivity(reaction,step,pregnancy?.care,target,x,y,kind);
   const eventFrame=canAnimate&&afterglow?.moment&&eventStillActive(afterglow)
     ?afterglow.activity.frame(afterglow.moment,afterglow.age,{profile:allowProfile,x,bodyHeight:currentCharacterDimensions('stand').height}):null;
+  const transferPose=(allowProfile&&transfer?.watch)||(!cradling&&transfer?.stepping?'stand':null);
   const giftFrame=reaction?.giftFrame;
-  const giftPose=(giftFrame?.flight||canAnimate)?giftFrame?.pose:null;
-  const roomPose=giftPose||eventFrame?.pose||activityPose||sideWalk||cue?.pose||basePose;
+  const giftPose=(giftFrame?.flight||canAnimate&&!transfer)?giftFrame?.pose:null;
+  const roomPose=giftPose||transferPose||eventFrame?.pose||activityPose||sideWalk||cue?.pose||basePose;
   const daily=canAnimate&&!reaction&&!removal&&!stage&&!cue?.pose&&!pregnancy?.care&&!attention
     &&!toiletMeal&&!resumeIdle&&!waitingForToilet&&!lethalImpact;
-  const stride=daily?roomStride({kind,key,sideWalk,walkingToFuton,trip:toiletTrip,approachingToilet,
-    step,available,free,mode:distanceMode,distance:remaining}):null;
+  const stride=transfer?.stride??(daily?roomStride({kind,key,sideWalk,walkingToFuton,trip:toiletTrip,approachingToilet,
+    step,available,free,mode:distanceMode,distance:remaining}):null);
   const arrival=daily&&!afterglow&&!toiletTrip?arrivalMotion(onFloor,stateTime,roomPose,target.corner,remaining):null;
   const motion=scolding?null:canAnimate&&pregnancy?.care?.type==='rebuff'?rebuffMotion(pregnancy.care,elapsed,kind):
-    sideWalk||cue?.pose||activityPose&&activityPose!=='sideMeal'?null:cradling?{...cradleMotion(vitals.missingLimbs,carried.newborn),...carried.sway}:available||responding||protesting?resolveRoomMotion({
+    sideWalk||cue?.pose||activityPose&&activityPose!=='sideMeal'?null:cradling?{...cradleMotion(vitals.missingLimbs,carried.newborn||!!transfer),...carried.sway}:available||responding||protesting?resolveRoomMotion({
     kind,baby:profile.baby,pose:roomPose,face,key,missing:vitals.missingLimbs,brazen:temperamentKeyFor(kind,individual)==='brazen',
     reaction,step,mode:protesting?'protest':distanceMode,free,distance,hidden:distance<22&&shelterOccludes(),
     age:protesting?elapsed-removal.start:step?afterglow.age:distanceOverridesIdle?t:stateTime,
@@ -4569,9 +4856,11 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
       ?commandGesture({kind,baby:profile.baby,missing:vitals.missingLimbs,pose:roomPose,reaction,step,quiet,
         elapsed,age:afterglow?.age,bedOffset,x,y,view:view.room??view,canvasWidth:canvas.width,...currentCharacterDimensions(roomPose)}):null;
   const guarding=reaction?.pendingHit&&reaction.guard;
-  const ordinary=giftFrame?.ordinary??(guarding?guardMotion(guarding):lossLine||looking?null:eventFrame?.ordinary??gesture??motion??arrival);
+  const strain=automaticMotion&&!dead&&!cradling&&stage!==3?toiletStrainFrame(toiletTrip):null;
+  const ordinary=strain?.ordinary??giftFrame?.ordinary??(guarding?guardMotion(guarding):lossLine||looking?null:eventFrame?.ordinary??gesture??motion??arrival);
   const calmCradle=cradling&&!stage&&!toiletDistress&&!incapacitated&&!limbLossSpeechActive();
-  const profileExpression=eventFrame?eventFrame.face:calmCradle?'content':scolding?'angry':roomPose==='sideSip'?'content':
+  const cradleFace=reaction?.gift||reaction?.ballPlay&&!reaction.ballPlay.chases?face:'content';
+  const profileExpression=strain?.face?strain.face:eventFrame?eventFrame.face:calmCradle?cradleFace:scolding?'angry':roomPose==='sideSip'?'content':
     roomPose==='sideMeal'&&reaction.foodType!=='disciplineFeed'?'content':
     roomPose==='watchLeft'||roomPose==='watchRight'?(pregnancy?.care?.voice?'content':'neutral'):null;
   const dailyFace=ordinary?.face&&!(speechClock<speechUntil&&speechFace)&&['neutral','content','plead','smile'].includes(face)?ordinary.face:null;
@@ -4585,27 +4874,29 @@ function mouse(view=sceneViewport(canvas.width,canvas.height),foodFrame=feedingF
     removal?.crush&&removalReaction()?removal.offset:null;
   const tuckedWithBear=futonMode==='sleep'&&bedCompanion;
   if(roomPose==='sideSip')drawWaterDish(ctx,painter,night);
+  const giftOwner=lethalImpact?.giftOwner??reaction;
+  giftOwner?.gift?.drawBehind?.(ctx,giftOwner);
   const anchor=drawCharacter({
-    dishApproach:allowProfile&&(step?.type==='waterApproach'||foodFrame?.approaching&&foodFrame.style!=='crawl'),
+    dishApproach:!transfer&&allowProfile&&(step?.type==='waterApproach'||foodFrame?.approaching&&foodFrame.style!=='crawl'),
     washingItems:bath?.items,
-    restingBear:toyPresent&&!bath&&!roomBear?.held&&futonX===null?roomBear:null,
+    restingBear:toyPresent&&!bath&&!roomBear?.held?roomBear:null,
     stride:eventFrame?null:stride,floorCrumb:showLooseCrumb()?{x:states[current].tx,y:states[current].ty}:null,
     gestureAge:cue?.age,stampAge:speechClock,ordinary,siblings:layout?.size&&useSleepFace?()=>paintFamily(ctx,layout,pregnancy,elapsed,voices.current,true):null,
     kind,sex:individual.sex,originalKind:selected||kind,baby:profile.baby,spriteScale:profile.spriteScale,
     key:walkingToFuton?'walk':key,x:giftFrame?.position?.x??x+(removalOffset?removalOffset.dx:!dead&&t<shiverUntil?shiverOffset(t):onFloor&&stateTime%4<.7?1.6*Math.sin(t*35):0),
-    y:giftFrame?.position?.y??y+(removalOffset?.dy??0),t:eventFrame?afterglow.age:t,target:eventFrame||giftFrame?{x,y}:target,face:giftFrame?.flight?'hurt':spriteFace,pose:visiblePose,reaction:lethalImpact||giftFrame?.flight||reaction,afterglow,
+    y:giftFrame?.position?.y??y+(removalOffset?.dy??0),t:eventFrame?afterglow.age:t,target:eventFrame||giftFrame?{x,y}:target,face:giftFrame?.flight?'hurt':spriteFace,pose:visiblePose,reaction:lethalImpact||giftFrame?.flight||(pendingHandoff?null:reaction),afterglow,
     despairActive:incapacitated,eatingToiletMark:isEatingToiletMark(),
     toiletPress:toiletPressPhase(toiletTrip),roughPress,toiletDistress,futonX,
     sleepMotion:useSleepFace?sleepingMotion(sleepEpisode,t,profile.baby):null,
     belly:pregnancyStage(),
     wakeAge:waking?afterglow.age:null,
     toyInFuton:(onFloor&&bedCompanion)||tuckedWithBear||(waking&&afterglow.toyInFuton)||(futonX!==null&&afterglow?.step.type==='cuddle'),
-    toyPresent,pochettePresent,capePresent,sasumataPresent,dead,damage:vitals.damage,missingLimbs:vitals.missingLimbs,
+    toyPresent:toyPresent&&pendingHandoff!=='gift',pochettePresent,capePresent,
+    sasumataPresent:sasumataPresent&&pendingHandoff!=='sasumata',dead,damage:vitals.damage,missingLimbs:vitals.missingLimbs,
     poisonedWobble:!vitals.dead&&stage>=2&&!reaction&&!toiletTrip
   });
   if(roomPose==='sideMeal'&&kind==='buna'&&!reaction?.meal)painter.drawBowlFront(feedingBowl.x,feedingBowl.y,feedingBowl.scale);
   if(waterInFront())drawWaterDish(ctx,painter,night,afterglow.step.type==='drinkWater'?afterglow.age:null,roomPose==='sideSip');
-  const giftOwner=lethalImpact?.giftOwner??reaction;
   if(giftOwner?.gift)giftOwner.gift.draw(ctx,giftOwner,x,y,profile.baby,painter);
   if(reaction?.action==='scold'&&reaction.age<commandInputDelays.scold){
     painter.drawShout(sideEffectX(view,anchor.x,135,76),anchor.y+110,reaction.age);
@@ -4660,7 +4951,7 @@ function stopActivityForPoison(){
   if(!toiletTrip?.rough)toiletTrip=null;
   toiletMeal=null;
   attention=0;
-  if(!reaction||reaction.poisonImmobile||attackTiming[reaction.action])return null;
+  if(!reaction||reaction.dishState||reaction.poisonImmobile||attackTiming[reaction.action])return null;
   const interrupted=reaction;
   reaction=null;
   if(interrupted.ballMotion)ballX=ballMotionFrame(interrupted.ballMotion,'ballPlay',interrupted.age,interrupted.ballPlay?.chases).x;
@@ -4690,6 +4981,7 @@ function presentTemperatureCollapse(){
   poisonSpeechUntil=0;
   clearSpeechTiming();
   collapsePresented=true;
+  recordExposure(lifespan,false,true);
   const presentation=currentOutdoorPresentation();
   const {text}=presentation;
   observationBook.unlock(season==='winter'?'reaction.freezing':'reaction.overheated');
@@ -4697,14 +4989,15 @@ function presentTemperatureCollapse(){
   presentActivity(text,outdoorObservationKey(presentation));
   speakOutdoorState();
 }
-const springLyrics=['ウ','ウワワ','ウワ〜♪'];
-const bunaSpringLyrics=['ブ','ブニャニャ','ブニャ〜♪'];
+const springLyrics=['ウ♪','ウワワ♪','ウワ〜♪'];
+const bunaSpringLyrics=['ブ♪','ブニャニャ♪','ブニャ〜♪'];
 const springLineDuration=seasonDurations.dance/springLyrics.length;
 function springLine(action,now){
   if(!action)return null;
   const age=now-action.start+1e-8;
   if(age<0||age>=seasonDurations[action.mode])return null;
   const buna=kind==='buna';
+  if(action.mode==='petal'&&action.variant&&!buna)return mildLines[2].text;
   if(action.mode==='petal'&&age>=petalDelightAt)return buna?'ブニャァ……！':'わァ……！';
   if(action.mode==='dance')return (buna?bunaSpringLyrics:springLyrics)[Math.floor(age/springLineDuration)];
   return null;
@@ -4720,6 +5013,11 @@ function showSeasonLine(){
     const cue=nutLine(elapsed-current.start+1e-8);
     if(!cue)return;
     const found=cue==='found';
+    if(!found&&current.variant&&kind!=='buna'){
+      const n=temperamentKeyFor(kind,individual)==='brazen'?10:9;
+      presentSpeech({utterance:spokenText(mildLines[n].text,kind),face:n===9?'delighted':'smug',outdoorGesture:n,duration:4,hold:0});
+      return;
+    }
     const id=found?(current.babyLine&&kind==='white'?52:11):(current.babyLine&&kind==='red'?51:13);
     const utterance=kind==='buna'?(found?'ブニャッ？':'ブニャ……♪'):seasonLine(id,kind,individual);
     presentSpeech({utterance,face:found?'delighted':'content',duration:2,hold:0});
@@ -4730,7 +5028,7 @@ function showSeasonLine(){
   if(!line)return;
   const petal=action.mode==='petal';
   presentSpeech({utterance:spokenText(line,kind),face:petal?'delighted':'smile',
-    duration:petal?seasonDurations.petal-petalDelightAt:springLineDuration,hold:0});
+    duration:petal?seasonDurations.petal-(action.variant?0:petalDelightAt):springLineDuration,hold:0});
 }
 function cancelSeasonVisitAction(){
   if(!outdoor.visit.action)return;
@@ -4750,6 +5048,12 @@ function stepSeasonVisit(seconds,blocked){
     clearSpeechTiming();
     $('speech').classList.remove('show');
     if(current?.mode==='nut'&&(kind==='white'||kind==='red'))current.babyLine=Math.random()<.5;
+    // Keep the original reactions available and choose just once per action.
+    if(current&&!outdoorDistress(emotions)&&kind!=='buna'&&
+        (current.mode==='nut'&&!(kind==='red'&&current.babyLine)||
+         current.mode==='petal'&&!night&&temperamentKeyFor(kind,individual)==='modest')&&Math.random()>=.5){
+      current.variant=true;
+    }
     if(current?.mode==='petal'){
       outdoor.memory.petal=true;
       observationBook.unlock('behavior.petal');
@@ -4777,6 +5081,10 @@ function outdoorDancePresentation(){
   const {pose,face,text}=afterglow.step;
   return {pose,face,text};
 }
+function currentMildStage(){
+  const end=outdoor.visit.finishedAt;
+  return mildVisitStage(elapsed-outdoor.enteredAt,Number.isFinite(end)&&elapsed-end<10);
+}
 function currentOutdoorPresentation(){
   if(vitals.dead){
     return outdoorPresentation({kind,dead:true,finalPose:finalScene?.pose});
@@ -4794,21 +5102,40 @@ function currentOutdoorPresentation(){
   if(afterglow?.lossDance)return outdoorDancePresentation();
   if(stage===0&&!presentation.toiletDistress&&!despair.active&&!weakened){
     if(outdoorToiletTrip){
-      const deposited=outdoorToiletTrip.age+1e-9>=toiletTripTiming.arrival;
-      return {pose:deposited?'sit':gestureAvailable('crossLegs',kind,vitals.missingLimbs)?'crossLegs':'stand',face:deposited?(outdoorToiletTrip.brazen?'smug':'smile'):'uneasy',text:deposited?'屋外でヤンパァを出し、座ったまま一息ついている。':'屋外でそわそわしながら、ヤンパァを出そうとしている。'};
+      const seated=!isToiletTripApproaching(outdoorToiletTrip);
+      const deposited=outdoorToiletTrip.age+1e-9>=toiletDepositTime(outdoorToiletTrip);
+      const strain=toiletStrainFrame(outdoorToiletTrip);
+      return {
+        pose:seated?'sit':gestureAvailable('crossLegs',kind,vitals.missingLimbs)?'crossLegs':'stand',
+        face:strain?.face??(deposited?(outdoorToiletTrip.brazen?'smug':'smile'):'uneasy'),
+        ordinary:strain?.ordinary,
+        text:deposited?'屋外でヤンパァを出し、座ったまま一息ついている。':'屋外でそわそわしながら、ヤンパァを出そうとしている。'
+      };
     }
     const action=outdoor.visit.action;
     if(action){
-      const seasonal=seasonActionFrame(action.mode,elapsed-action.start,kind,vitals.missingLimbs);
+      const age=Math.max(0,elapsed-action.start);
+      if(action.variant&&action.mode==='petal')return mildSpeechFrame(2,Math.min(age,3.999),kind,vitals.missingLimbs,false);
+      if(action.variant&&action.mode==='nut'&&age+1e-8>=nutFinishedAt&&outdoorSpeechMotion){
+        const {intent,start}=outdoorSpeechMotion;
+        const frame=mildSpeechFrame(intent,speechClock-start,kind,vitals.missingLimbs);
+        if(frame)return frame;
+      }
+      const seasonal=seasonActionFrame(action.mode,age,kind,vitals.missingLimbs);
       return {seasonal,pose:seasonal.pose,face:seasonal.face,text:seasonal.text};
     }
     if(afterglow?.step.type==='nannare')return outdoorDancePresentation();
     if(automaticThreatActive(currentDistanceBehavior().mode))return {pose:'threat',face:'worried',tone:'angry',text:'窓の外で、涙目でこらえながら腕を震わせて威嚇している。'};
-    if(outdoorSpeechMotion&&speechClock<speechUntil&&(season==='spring'||season==='autumn')&&
-        !pregnancy?.trip&&!pregnancy?.delivery&&!pregnancy?.loss&&!pregnancy?.children.some(c=>c.away&&c.stillborn)){
-      const {intent,start}=outdoorSpeechMotion;
-      const frame=mildSpeechFrame(intent,speechClock-start,kind,vitals.missingLimbs,temperamentKeyFor(kind,individual)==='brazen');
-      if(frame)return {...presentation,...frame};
+    if((season==='spring'||season==='autumn')&&!pregnancy?.trip&&!pregnancy?.delivery&&!pregnancy?.loss&&
+        !pregnancy?.children.some(c=>c.away&&c.stillborn)){
+      const brazen=temperamentKeyFor(kind,individual)==='brazen';
+      if(outdoorSpeechMotion&&speechClock<speechUntil){
+        const {intent,start}=outdoorSpeechMotion;
+        const frame=mildSpeechFrame(intent,Math.min(3.999,speechClock-start),kind,vitals.missingLimbs,brazen);
+        if(frame)return {...presentation,...frame,mildCue:intent};
+      }
+      if(speechClock<speechUntil&&speechFace)return {...presentation,face:speechFace};
+      if(!outdoorDistress(emotions))return mildIdleFrame(currentMildStage(),elapsed-outdoor.enteredAt,kind,vitals.missingLimbs,brazen);
     }
   }
   return presentation;
@@ -4836,11 +5163,12 @@ function speakOutdoorState(lightingChanged=false,entering=false){
     speakSceneLines(hunger.lines,'outdoor:hunger',4,{tone:'hunger',faceOverride:weakenedByHunger()?hungerWeaknessFace(vitals.hunger):'plead',outdoorCold:true});return;
   }
   if(!lightingChanged&&presentation.pose==='threat'&&Math.random()<.5){
-    speakSceneLines(threatLines,'outdoor:threat',4,{tone:'angry',faceOverride:'worried',outdoorCold:true});return;
+    speakSceneLines(threatLines,'outdoor:threat',4,{voiceSource:'threat',tone:'angry',faceOverride:'worried',outdoorCold:true});return;
   }
   const base=season==='winter'?outdoorColdLines(kind,individual,{night,lightingChanged}):outdoorRequests(kind,individual);
   const lines=stage||weakenedByHunger()||presentation.pose==='threat'?base:
-    weatherLines({kind,individual,season,night,damage:vitals.damage,memory:outdoor.memory,entering,lightingChanged},base);
+    weatherLines({kind,individual,season,night,damage:vitals.damage,memory:outdoor.memory,entering,lightingChanged,
+      visitStage:currentMildStage(),distressed:outdoorDistress(emotions)},base);
   speakSceneLines(lines,'outdoor:'+season+':'+(night?'night':'day'),4,
     {tone:presentation.tone||'afraid',faceOverride:presentation.face,outdoorCold:true,interruptible:season!=='winter'});
 }
@@ -4860,7 +5188,7 @@ function changeOutdoorLocation(command){
   presentPendingLossReport();
   const leaving=command==='leaveOutside';
   if(leaving){
-    setNewbornDown(youngestDependent(pregnancy,elapsed),x,y,true);
+    setNewbornDown(youngestDependent(pregnancy,elapsed),x,y,pregnancy?.children,0);
     outdoor.indoorPosition={x,y};outdoor.enteredAt=elapsed;
   }
   else if(outdoor.indoorPosition)({x,y}=outdoor.indoorPosition);
@@ -4880,7 +5208,9 @@ function changeOutdoorLocation(command){
   if(leaving)outdoor.memory=readOutsideMemory({season});
   outdoor.visit=newSeasonVisit(outdoor.visit.lastBite);
   if(leaving)windowVisits.leave();
+  effects.door();
   outdoor.active=leaving;
+  if(lifespan)delete lifespan.exposure;
   if(roomCamera.zoomed)roomCamera.focus(leaving?roomCamera.windowCenter():subjectFocus());
   if(!leaving)moveRoomChildren(0);
   outdoorNoticeUntil=0;
@@ -4911,10 +5241,19 @@ function changeOutdoorLocation(command){
   if(leaving)showOutdoorCommands(document);
   else resetCommandScroll(document);
 }
+function showOutdoorActivity(presentation){
+  // An idle gap between two lines updates the caption without filling the journal.
+  if(presentation.mildPhase){
+    lastIdleObservation=null;
+    showActivity(presentation.text);
+  }else if(presentation.pose==='nannare')showActivity(presentation.text);
+  else presentActivity(presentation.text,outdoorObservationKey(presentation),true);
+}
 function advanceOutdoor(seconds){
   const previousTripAge=pregnancy?.elapsed;
   const previousDamage=vitals.damage;
   const result=advanceOutdoorState({outdoor,vitals,emotions,toilet,kind,seconds,elapsed,season,night,hungerFactor:pregnancyHungerFactor(pregnancy)});
+  if(vitals.damage>previousDamage)recordExposure(lifespan,true,isTemperatureImmobile());
   advancePregnancy(result.spent);
   if(!outdoor.memory)outdoor.memory=readOutsideMemory({season});
   if(despair.active||emotions.fear>=70||pregnancy?.trip&&!isSecretTrip())outdoor.memory.frightened=true;
@@ -4922,7 +5261,7 @@ function advanceOutdoor(seconds){
       pregnancy?.active&&pregnancy.elapsed>=pregnancyRules.duration||
       vitals.poisonDeadline!==undefined||toilet.urge>=toiletUrgeLimit||isHungerWeakened(vitals.hunger))
     cancelSeasonVisitAction();
-  if(!vitals.dead&&(deliveryTick()||waitingAfterLoss())){
+  if(!vitals.dead&&(deliveryTick(seconds)||waitingAfterLoss())){
     advanceItemMemory(result.spent);
     return;
   }
@@ -4953,6 +5292,7 @@ function advanceOutdoor(seconds){
     }
     if(outdoorToiletTrip){
       const frame=advanceToiletTripMotion(outdoorToiletTrip,result.spent);
+      effects.toilet(outdoorToiletTrip,outdoorToiletTrip.age-result.spent,speed);
       if(frame.deposited)deposited=depositOutdoorToilet(outdoor,toilet,elapsed);
       if(frame.finished)outdoorToiletTrip=null;
     }
@@ -5007,43 +5347,68 @@ function advanceOutdoor(seconds){
     if(!highlights.threaten)recordRunHighlight('threaten');
   }
   if(presentation.cold)observationBook.unlock('behavior.outdoorCold');
+  if(presentation.sniff&&kind!=='buna')gameVoice.sniff(outdoor.visit,kind);
   if(presentation.heat!=null)observationBook.unlock('behavior.outdoorHeat');
   if(newNotice)outdoorNoticeUntil=0;
-  if(presentation.pose==='nannare')showActivity(presentation.text);
-  else if(speechClock>=outdoorNoticeUntil)presentActivity(presentation.text,outdoorObservationKey(presentation),true);
-  if(!presentation.seasonal&&!newNotice&&!outdoorToiletTrip&&afterglow?.action!=='nannare'&&!pendingSpeech&&speechClock>=speechUntil+3)speakOutdoorState();
+  // At normal speed leave the four seconds before the first seasonal action
+  // available for a complete line, rather than cutting it off after one second.
+  const age=elapsed-outdoor.enteredAt;
+  const early=age<8&&speed===1&&presentation.mildPhase==='curious'&&outdoorSpeechMotion?.intent===season;
+  const due=!outdoor.visit.action&&!newNotice&&!outdoorToiletTrip&&afterglow?.action!=='nannare'&&
+    !pendingSpeech&&speechClock>=speechUntil+(early?0:3);
+  if(due)speakOutdoorState();
+  if(presentation.pose==='nannare'||speechClock>=outdoorNoticeUntil){
+    const updated=due&&(season==='spring'||season==='autumn');
+    showOutdoorActivity(updated?currentOutdoorPresentation():presentation);
+  }
 }
 
+function updateCarryPose(owner){
+  if(!owner)return;
+  return advanceTransfer(owner,{now:elapsed,time:t,x,y,scale:profile.spriteScale,
+    missing:vitals.missingLimbs,youngest:pregnancy.children.at(-1)});
+}
 function moveRoomChildren(dt,moving=false){
   if(!toyPresent)roomBear=null;
   if(!pregnancy?.children.length||vitals.dead||pregnancy.guardLoss)return;
   const child=youngestDependent(pregnancy,elapsed);
-  if(attackTiming[reaction?.action]){
-    setNewbornDown(child,reaction.originX??x,reaction.originY??y,true);
+  const timing=attackTiming[reaction?.action];
+  const airborne=timing&&(reaction.age??0)<(timing.motionEnd??timing.travelEnd);
+  if(outdoor.active||airborne||reaction?.guard){
+    const anchor=outdoor.active?outdoor.indoorPosition:null;
+    if(child&&reaction?.guard?.child!==child){
+      setNewbornDown(child,anchor?.x??reaction?.originX??x,anchor?.y??reaction?.originY??y,pregnancy.children,dt);
+    }
     return;
   }
-  if(outdoor.active)return;
   const layout=taskFamilyLayout();
-  if(child){
-    const carrying=child.cradled;
+  const carrying=child?.cradled;
+  const transfer=updateCarryPose(transferOwner());
+  if(child&&child!==transfer?.child){
     advanceCradle(child,elapsed,dt,{
       x,y,scale:profile.spriteScale,kind,missing:vitals.missingLimbs,moving,
-      free:handsFreeForNewborn(),special:layout?.has(child.id)
+      free:handsFreeForNewborn(),special:layout?.has(child.id),siblings:pregnancy.children,
+      resting:pregnancy.care?.id!==child.id&&!removal
     });
-    if(moving&&carrying&&child.cradled&&!pregnancy.care)observationBook.unlock('family.carry');
   }
+  if(moving&&carrying&&child.cradled&&!pregnancy.care)observationBook.unlock('family.carry');
   advanceChildPositions(pregnancy,elapsed,dt,{x,y,wide:kind==='buna',sasumata:sasumataPresent,
-    ballX,bear:roomBear,speed,layout,reserved:removal?.crush?.child,origin:deliveryChildOrigin()});
+    ballX,bear:roomBear,speed,layout,reserved:removal?.crush?.child??transfer?.child,drinking:formula?.child,origin:deliveryChildOrigin()});
   if(toyPresent){
     const step=afterglow?.step;
     const holding=(reaction?.action==='gift'&&!reaction.floorRest)||['cuddle','toyRock','toyPride','toyNuzzle'].includes(step?.type)||step?.toyTalk;
     const scale=profile.spriteScale;
     const grip=holding?{x:x-(kind==='buna'?49:17)*scale,y:y-(kind==='buna'?8:83)*scale,side:-1}:null;
-    roomBear=familyBearSpot(pregnancy,x,y,kind==='buna',ballX,sasumataPresent,roomBear,dt,grip);
+    roomBear=familyBearSpot(pregnancy,x,y,kind==='buna',ballX,sasumataPresent,roomBear,dt,grip,boxPresent);
   }
 }
 function clearFloorBall(dt){
   if(ballX===null||outdoor.active||vitals.dead||reaction?.ballMotion||attackTiming[reaction?.action])return;
+  const parcelSpace=reaction?.parcel?.floorSpace;
+  if(parcelSpace&&reaction.age<reaction.change.changeAt&&parcelSpace.y>ballFloorY-ballRadius-30){
+    const view=sceneViewport(canvas.width,canvas.height);
+    ballX=rollBallClear(ballX,dt,parcelSpace.left,parcelSpace.right,view,canvas.width);
+  }
   const dining=!!reaction?.feeding;
   const atBowl=dining&&!reaction.ageStage&&!reaction.rest;
   const snack=reaction?.action==='snack'&&y>ballFloorY-2*ballRadius;
@@ -5053,8 +5418,14 @@ function clearFloorBall(dt){
   const cx=atBowl?feedingTargetX(reaction):x;
   const {width,height}=currentCharacterDimensions();
   const reach=floorFork?125*sasumataDrawScale(height)-30:0;
-  const from=atBowl?feedingBowl.x-(reaction.meal?64:48):cx-width*.44;
-  const to=cx+Math.max(width*.44,reach)+(atBowl&&reaction.action==='yanpaaFeed'?51:0);
+  const beside=carryTransfer(reaction)?.stop;
+  let from=atBowl?feedingBowl.x-(reaction.meal?64:48):cx-width*.44;
+  let to=cx+Math.max(width*.44,reach)+(atBowl&&reaction.action==='yanpaaFeed'?51:0);
+  if(atBowl&&reaction.meal?.scene)to+=profile.baby?48:kind==='buna'?112:80;
+  if(beside){
+    from=Math.min(from,beside.x-55);
+    to=Math.max(to,beside.x+55);
+  }
   const view=sceneViewport(canvas.width,canvas.height);
   if(dining&&!floorFork){
     // A waiting or distant diner has not reached the ball yet.
@@ -5145,7 +5516,7 @@ function drawLifeMoment(view,layout,rest){
   const frame={kind,originalKind:selected||kind,sex:individual.sex,baby:false,spriteScale:profile.spriteScale,
     x,y,target:{x,y},t,face,pose,dead,life,reaction:care,belly:final||!life?0:pregnancyStage(),damage:vitals.damage,missingLimbs:vitals.missingLimbs,
     futonX:bed?futonCenter.x+bedOffset:null,toyPresent,pochettePresent,capePresent,sasumataPresent,
-    restingBear:toyPresent&&!bed?roomBear:null,toyInFuton:bedCompanion,drawChildren:drawOutsideBabies,
+    restingBear:toyPresent?roomBear:null,toyInFuton:bedCompanion,drawChildren:drawOutsideBabies,
     siblings:bed&&layout?.size?()=>paintFamily(ctx,layout,pregnancy,elapsed,voices.current,true):null};
   const anchor=outdoor.active?drawOutdoorScene(ctx,drawCharacter,frame):drawCharacter(frame);
   if(care?.feeding){
@@ -5171,7 +5542,8 @@ function lifeSignBlocked(minute=lifespan?.sign?.minute){
   return pendingSpeech||nursingSpeechActive()||(!pregnancy?.care&&speechClock<speechProtectedUntil);
 }
 function lifeSpeech(minute,child){
-  return lifeLine(minute,kind==='buna',brazenParent(),child);
+  if(minute===60)return lastLifeLine(lifeEnding(lifespan.penalty,emotions,despair.active),kind==='buna',brazenParent());
+  return lifeSignLine(minute,kind==='buna',brazenParent(),child);
 }
 function showLifeSign(sign){
   if(!caringDuringSign())showActivity(lifeSignText(sign.minute));
@@ -5235,13 +5607,12 @@ function finishLifespan(){
   finishNaturalDeath(vitals,elapsed);
   finishRun();
 }
-function presentLastBreath(){
+function presentLastBreath(line){
   $('game-main').inert=true;
   const sleeping=finalScene?.sleep;
   const ended=lifespan.age>=lastBreathAt;
   setText('live',ended?'● 終了':'● 老衰');
   if(!ended)showActivity(sleeping?'そっと目を覚まし、最後の言葉をつぶやいている。':'静かに目を閉じ、横たわっていく。');
-  const line=lifeSpeech(60);
   if(line&&lifespan.age<lyingStillAt){
     renderSpeechBubble(document,$('speech'),line);
     $('speech').classList.add('show');
@@ -5311,7 +5682,7 @@ function advanceRoom(d){
     return;
   }
   const stage=poisonStage(vitals,elapsed);
-  if(deliveryTick()){
+  if(deliveryTick(d)){
     advanceItemMemory(d);
     advanceSaveClock(d);
     return;
@@ -5340,8 +5711,10 @@ function advanceRoom(d){
     stateTime=0;
     showActivity(restingActivity());
   }
+  // An urgent trip can cancel an ongoing hug in parentingTick.
+  const held=pregnancy?.care&&toiletNeedsAttention()?gentleChild():null;
   if(!advancePriorityActivity(d,asleep,stage)){
-    const indoor={stage,asleep,weakened,interruptedByPoison,bedAsleep,beforePoisonStage};
+    const indoor={stage,asleep,weakened,interruptedByPoison,bedAsleep,beforePoisonStage,held};
     if(!advanceIndoorActivity(d,indoor))return;
   }
   advanceSaveClock(d);
@@ -5388,7 +5761,7 @@ function advanceJikuActivity(d){
           afterglow.step.face='hurt';
           presentActivity('痛みに体を跳ねさせている。');
           speakLine(['イヂャァァイッ！','アギョラァァーーッ！'],jikuLanding-afterglow.age,
-            {tone:'pain',faceOverride:'hurt',interruptible:true});
+            {voiceSource:'roughJiku',tone:'pain',faceOverride:'hurt',interruptible:true});
         }
       }
     }else if(afterglow.age>=1&&afterglow.age-d<1){
@@ -5401,7 +5774,7 @@ function advanceJikuActivity(d){
 }
 
 // New and terminal poison notices defer the autosave clock. Reactions still take precedence.
-function advanceIndoorActivity(d,{stage,asleep,weakened,interruptedByPoison,bedAsleep,beforePoisonStage}){
+function advanceIndoorActivity(d,{stage,asleep,weakened,interruptedByPoison,bedAsleep,beforePoisonStage,held}){
   if(afterglow?.step.praise&&(stage>0||toilet.urge>=toiletUrgeLimit))afterglow=null;
   const newPoisonNotice=presentPoisonStage(stage);
   advanceSleepMoment(asleep&&stage===0&&!weakened&&!despair.active,d);
@@ -5440,7 +5813,7 @@ function advanceIndoorActivity(d,{stage,asleep,weakened,interruptedByPoison,bedA
   }else if(!asleep&&toiletNeedsAttention()&&!limbLossSpeechActive()){
     if(consumeDirtySheetCue(toilet))presentToiletAfterglow('dirtySheet',temperamentKeyFor(kind,individual)==='brazen');
     else if(needsToiletHelp())waitForToiletHelp(d);
-    else startToiletTrip();
+    else startToiletTrip({held});
   }else if(!asleep&&!limbLossSpeechActive()&&speechClock>=speechProtectedUntil&&consumeToiletReminder(toilet,elapsed)){
     presentToiletReminder();
   }else if(lifespanDue()||reserveLifeSign()){
@@ -5475,7 +5848,13 @@ function advanceIdleActivity(d,stage,asleep,bedAsleep,beforePoisonStage){
   // Walking to bed consumes game time, but none of the sleep interval.
   const walkingToBed=states[current].key==='sleep'&&blanketPresent&&distanceMode==='neutral'
     &&beforePoisonStage<2&&!bedAsleep;
+  const before=stateTime;
   if(!walkingToBed)stateTime+=d*(adultAgeStage()>=55&&!asleep?.65:1);
+  if(!stage&&!pendingIdleArrival&&!attention&&distanceMode==='neutral'&&isCrumbActivity(kind,states[current].key)
+      &&eatsCrumb(kind,!hasUsableArm(kind,vitals.missingLimbs))){
+    const target=distanceTarget();
+    if(reachingForCrumb(Math.hypot(target.x-x,target.y-y),stateTime))effects.crumb(before,stateTime,lastReply);
+  }
   attention=Math.max(0,attention-d);
   advanceDistance(d);
   // Only the quiet wait ends at 60s. Ongoing care, sleep and commands keep their own timers.
@@ -5507,7 +5886,9 @@ function advanceEndSequence(seconds){
   }
   if(toiletTrip?.rough)advanceToiletTrip(seconds);
   else if(lethalImpact){
+    const before=lethalImpact.age;
     const impact=advanceLethalImpact(lethalImpact,seconds);
+    effects.flight(lethalImpact,before);
     if(lethalImpact.giftOwner)lethalImpact.giftOwner.age+=seconds;
     x=impact.x;
     if(impact.y!==undefined)y=impact.y;
@@ -5522,7 +5903,7 @@ function requestGameFrame(){
   frameQueued=true;
   requestAnimationFrame(tick);
 }
-let impactEmphasis=false;
+let impactEmphasis=false,impactShifted=false;
 function renderImpactFeedback(){
   const age=afterglow?.action==='roughJiku'?afterglow.age:0;
   const emphasize=age>=jikuContact&&age<jikuLanding;
@@ -5535,8 +5916,10 @@ function renderImpactFeedback(){
   if(phase>=0&&phase<1){
     const shake=4*(1-phase)*Math.sin(phase*4*Math.PI);
     canvas.style.setProperty('--impact-shift',shake+'px');
-  }else if(canvas.style.getPropertyValue?.('--impact-shift')){
+    impactShifted=true;
+  }else if(impactShifted){
     canvas.style.removeProperty('--impact-shift');
+    impactShifted=false;
   }
 }
 function tick(now){
@@ -5549,10 +5932,14 @@ function tick(now){
   if(frontScreen!=='game'||!result.hidden)return;
   if(vitals.dead){
     if($('picker').hidden)advanceEndSequence(dt);
+  }else if(simulationBlocked()){
+    gameVoice.stop();
+  }else if(speed===4){
+    // The first half can end the game or open a dialog.
+    advanceSimulation(dt*2);
+    if(!vitals.dead&&!simulationBlocked())advanceSimulation(dt*2);
   }else{
-    // Keep 4× updates within the same maximum simulation step as 2×.
-    const steps=speed===4?2:1;
-    for(let i=0;i<steps&&!vitals.dead&&!simulationBlocked();i++)advanceSimulation(dt*speed/steps);
+    advanceSimulation(dt*speed);
   }
   renderRoomFrame();
   actionUI();
@@ -5563,7 +5950,9 @@ function renderRoomFrame(){
   renderImpactFeedback();
   // Change the camera only. Movement, object bounds and hits use the full room.
   const roomView=sceneViewport(canvas.width,canvas.height);
-  const view=roomCamera.view(roomView);
+  // The selector and its markers use the full room. Keep the live camera untouched.
+  const choosingChild=!$('baby-dialog').hidden;
+  const view=choosingChild?roomView:roomCamera.view(roomView);
   ctx.setTransform(1,0,0,1,0,0);
   ctx.fillStyle='#e6e3d5';
   ctx.fillRect(0,0,canvas.width,canvas.height);
@@ -5572,7 +5961,14 @@ function renderRoomFrame(){
   room(foodFrame);
   const ball=roomBallFrame(roomView);
   const bath=activeBath();
-  const layout=vitals.dead?stoppedLayout:liveFamilyLayout(bath);
+  let layout=vitals.dead?stoppedLayout:liveFamilyLayout(bath);
+  // Keep cradle and sleep anchors for the mother, draw the drinking child once in front.
+  if(formula){
+    const {child}=formula;
+    const pos=currentChildPosition(child,layout);
+    layout=new Map(layout);
+    layout.set(child.id,{...pos,formula:true,supported:layout.has(child.id)||pos.held});
+  }
   const lifting=liftingBaby();
   const visible=lifting?{children:removal.children}:pregnancy;
   const crushing=removal?.crush;
@@ -5590,7 +5986,7 @@ function renderRoomFrame(){
   drawChildren(ctx,visible,elapsed,night,false,birthOrigin,voices.current,slots,false,startled,y);
   // Keep the resting ball behind meals, floor props and the children. Moving balls keep their depth.
   const behind=ball&&!ball.inFlight&&(ball.y<y||reaction?.action!=='ballPlay'&&
-    (sasumataPresent||toyPresent||pochettePresent||reaction?.feeding||reaction?.action==='snack'||toiletMeal||pregnancy?.children.length));
+    (sasumataPresent||toyPresent||pochettePresent||reaction?.parcel||reaction?.feeding||reaction?.action==='snack'||toiletMeal||pregnancy?.children.length));
   if(behind)painter.drawBall(ball.x,ball.y);
   const anchor=mouse(view,foodFrame,layout,bath);
   paintFamily(ctx,layout,pregnancy,elapsed,voices.current);
@@ -5608,7 +6004,7 @@ function renderRoomFrame(){
     anchor.height=size.height*scale;
   }
   positionInfantBubble(bubble,$('speech'),canvas,view,visible,cue,elapsed,speechClock<speechUntil,birthOrigin,slots,anchor);
-  if(cue)speechEvents.infant(journalTime(),cue,bubble,visible);
+  if(cue&&!choosingChild)speechEvents.infant(journalTime(),cue,bubble,visible);
   if(ball&&!behind)painter.drawBall(ball.x,ball.y);
   if(shelterOccludes())drawShelter();
   else if(afterglow?.step.type==='takeBox'){
@@ -5616,6 +6012,7 @@ function renderRoomFrame(){
     if(box?.front)drawMovingShelter(box);
   }
   drawChildren(ctx,visible,elapsed,night,false,null,voices.current,slots,true,startled,y);
+  if(formula)paintFormula(ctx,painter,formula,layout.get(formula.child.id),elapsed);
 }
 function updateElapsedClock(force=false){
   renderElapsedTime(vitals,elapsed,clockOffset,stamp,force);
@@ -5637,6 +6034,7 @@ function initialize() {
     if(shownEvent!==scene.roomEvent){
       shownEvent=scene.roomEvent;
       banner.hidden=!shownEvent;
+      banner.setAttribute('data-event',shownEvent?.id??'');
       banner.innerHTML=shownEvent?.banner??'';
     }
     return scene;
@@ -5649,6 +6047,7 @@ function initialize() {
     setFrontScreen('game');
     openPicker();
   };
+  gameVoice.initialize();
   bindReleaseHistory(document);
   bindNoticeReview(setFrontScreen);
   $('title-records').onclick=()=>{
@@ -5692,9 +6091,11 @@ function initialize() {
   };
   $('reset-confirm').onclick=()=>performReset();
   bindDialogKeyboard($('reset-dialog'),document,()=>[$('reset-cancel'),$('reset-confirm')],()=>$('reset-cancel').onclick());
-  $('discardBaby').onclick=openBabyDialog;
+  $('discardBaby').onclick=()=>openBabyDialog();
   $('baby-close').onclick=closeBabyDialog;
-  bindDialogKeyboard($('baby-dialog'),document,()=>[$('baby-close'),...$('baby-options').children,...[$('baby-discard'),$('baby-crush')].filter(b=>!b.hidden&&!b.disabled)],closeBabyDialog);
+  bindDialogKeyboard($('baby-dialog'),document,()=>[
+    $('baby-close'),...$('baby-options').children,$('baby-feed'),$('baby-discard'),$('baby-crush')
+  ].filter(b=>!b.hidden&&!b.disabled),closeBabyDialog);
   $('pluck').onclick=openPluckDialog;
   $('pluck-close').onclick=closePluckDialog;
   $('pluck-random').onclick=()=>choosePluckPart(0);

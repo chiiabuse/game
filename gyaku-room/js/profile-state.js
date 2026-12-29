@@ -1,3 +1,4 @@
+import { readLifespan } from './lifespan.js';
 import { readFamily } from './family.js';
 import { jikuRetryAt } from './jiku-action.js';
 import { readRunHighlights } from './run-highlights.js';
@@ -71,7 +72,7 @@ export function readProfileSnapshot(saved,originalKind,favoriteDraw){
   const actionCounts=saved.actionCounts;
   const itemAttachment=readAttachment(saved.itemAttachment,originalKind,individual,favoriteDraw);
   if(itemAttachment.announced)itemAttachment.lossStreak=readRepeatStreak(saved.itemAttachment.lossStreak,elapsed);
-  return {
+  const snapshot={
     ...resolveProfileForm(originalKind,vitals,individual),
     vitals,
     elapsed,clockOffset,
@@ -98,6 +99,8 @@ export function readProfileSnapshot(saved,originalKind,favoriteDraw){
     itemAttachment,
     eventMemory:readEventMemory(saved.eventMemory)
   };
+  snapshot.lifespan=readLifespan(saved.lifespan,snapshot);
+  return snapshot;
 }
 export function profileFormKind(originalKind,vitals){
   return supportsLimbLoss(originalKind)&&(vitals.missingLimbs&allBodyParts)===allBodyParts?'buna':originalKind;

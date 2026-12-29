@@ -43,6 +43,7 @@ function pawSprite({base,l,r,legs,head}){
 }
 
 export function characterSequence(state){
+  if(state.ordinary?.sequence)return state.ordinary.sequence;
   if(state.ordinary?.paws){
     const sequence=pawSprite(state.ordinary.paws);
     sequence.upcoming=state.ordinary.nextPaws?.map(pawSprite);
@@ -50,6 +51,11 @@ export function characterSequence(state){
     return sequence;
   }
   const pose=visibleClip(state);
+  if(pose==='sideMeal'&&state.ordinary?.mochi){
+    // Reserve the second bank of frames for the tucked arm only.
+    const count=lastMotionFrame+1;
+    return {pose,frame:count+state.ordinary.frame,frames:count*2,bounded:true};
+  }
   const clock=clipClock(state);
   if(pose==='stomp'||pose==='protest'){
     // For a protest, each arm pose owns a full, independently timed foot cycle.

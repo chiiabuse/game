@@ -224,7 +224,7 @@ export function paintFamily(ctx,layout,family,now,cue,bed=false,redraw){
   if(!layout?.size)return;
   for(const child of family.children){
     const pos=layout.get(child.id);
-    if(!pos||!!pos.bed!==bed)continue;
+    if(!pos||pos.formula||!!pos.bed!==bed)continue;
     const appearance=placedAppearance(child,now,false,cue,pos);
     paintPlacedInfant(ctx,child,appearance,pos,pos.newborn?'cradle':'care',0,false,redraw);
   }
@@ -237,7 +237,7 @@ export function drawChildren(ctx,family,now,night,outdoors,birthOrigin,cue,layou
     // child. Respect floor depth there; held children use the layout above.
     const inFront=child.stillborn
       ?outdoors||!child.restPoint||motherY<=child.restPoint[1]
-      :(!outdoors&&!!child.floor)||!!family.delivery?.releases?.some(r=>r.id===child.id);
+      :(!outdoors&&child.floor&&(!!child.lowerTo||motherY<=child.floor.y))||!!family.delivery?.releases?.some(r=>r.id===child.id);
     if(foreground!==inFront)return;
     const pos=childLocation(child,index,family,now,birthOrigin);
     const appearance=placedAppearance(child,now,night,cue,pos);
@@ -420,14 +420,17 @@ export function positionInfantBubble(bubble,mother,canvas,view,family,cue,now,ta
   let headHeight=infantSize.height;
   if(pos.gripped)headHeight=112;
   else if(cue.final)headHeight*=.90;
-  else if(placedAppearance(family.children[index],now,false,cue,pos).pose==='collapsed')headHeight*=.68;
+  else if(!pos.formula&&placedAppearance(family.children[index],now,false,cue,pos).pose==='collapsed')headHeight*=.68;
   const rect=canvas.getBoundingClientRect();
   const bounds=bubble.getBoundingClientRect();
   // The full-room decision drives the voice queue, replies and history. A drag
   // changes only the second projection, never the underlying conversation.
   const other=talking&&mother.getBoundingClientRect();
   const regularOther=view.room&&other&&anchor?roomSpeechRect(anchor,view.room,canvas,rect,other):other;
-  const regular=projectCall(view.room??view,canvas,rect,pos,headHeight,anchor,regularOther,cue,bounds,previous);
+  // A child can be drinking in the mother's arms. Allow the same fallback
+  // positions as an already visible call instead of suppressing its first frame.
+  const preferred=previous??(pos.formula?{shift:0,under:false}:null);
+  const regular=projectCall(view.room??view,canvas,rect,pos,headHeight,anchor,regularOther,cue,bounds,preferred);
   if(regular)infantPlacements.set(cue,regular.place);
   cue.blocked=!regular;
   let projected=regular;

@@ -1,3 +1,4 @@
+import { actionLines } from './action-data.js';
 import { temperamentKeyFor } from './temperament.js';
 
 const itemScenes={
@@ -62,6 +63,11 @@ export function itemSceneFor(action,counts,toyHeld){
 
 export function itemSceneDialogue(scene,kind,individual){
   const dialogue=itemScenes[scene]||null;
+  // The scene pool replaces the default toy replies. Keep the gentle adult's loss line reachable.
+  if(scene==='toyShown'&&kind==='normal'){
+    const [opening,later]=dialogue.lines;
+    return {...dialogue,lines:[opening,[...later,actionLines.normal.toy[1]]]};
+  }
   if(!dialogue?.brazenLater||temperamentKeyFor(kind,individual)!=='brazen')return dialogue;
   const [opening,later]=dialogue.lines;
   return {...dialogue,lines:[opening,[...later.slice(0,-1),dialogue.brazenLater]]};

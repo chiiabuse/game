@@ -31,6 +31,10 @@ export function showOutdoorCommands(doc){
   if(moveFocus)doc.getElementById('tab-care').focus({preventScroll:true});
   // Reveal the return command inside a short grid without scrolling the room.
   const grid=doc.getElementById('care-commands');
+  if(grid.getAttribute('data-outdoor-care')==='true'){
+    grid.scrollTop=0;
+    return;
+  }
   if(grid.scrollHeight<=grid.clientHeight)return;
   const button=doc.getElementById('bringInside').getBoundingClientRect();
   const panel=grid.getBoundingClientRect();

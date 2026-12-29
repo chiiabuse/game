@@ -14,6 +14,7 @@ const memoryEvents={
 };
 const memoryCare={pet:'hand',washBody:'hand',feed:'food',snack:'food',gift:'kumacha',cape:'cape',sasumata:'sasumata',pochette:'pochette',restore:'futon',ballPlay:'ball'};
 const memoryOrigins={takeCape:'マントを奪われた',takeSasumata:'さすまたを奪われた',slap:'頬を叩かれた',poke:'小突かれた',shoo:'手で追い払われた',tease:'餌を見せて隠された',toy:'クマのぬいぐるみを隠された',takePochette:'ポシェットを奪われた',blanket:'布団を取り上げられた',shift:'布団をずらされた',ballHit:'ボールをぶつけられた'};
+const bearWarning='クマチャ、トンナ……！';
 const memoryCues={
   ball:{
     pose:'sit',
@@ -48,7 +49,7 @@ const memoryCues={
     first:'戻ったクマのぬいぐるみを抱え込み、また隠されないか手元を見ている。',
     second:'クマのぬいぐるみを胸元へ引き寄せ、こちらを気にしている。',
     afterglow:'クマのぬいぐるみを抱き直し、取られないように押さえている。',
-    lines:['クマチャ……マタ、カクス……？','クマチャ、トンナ……！'],
+    lines:['クマチャ……マタ、カクス……？',bearWarning],
     evilLines:['クマチャ、チャルノ！ モウ、トンナ！','マタ、カクス！ クマチャ、トンナ！'],
     later:['クマチャ……ココ……トンナ……','クマチャ、ギュッ……チャルノ……']
   },
@@ -146,11 +147,13 @@ export function recallEvent(memory,action,kind,baby,individual=null,itemScene=nu
   const lines=brazen?cue.evilLines:baby&&cue.babyLines?cue.babyLines:cue.lines;
   const reply=firstToyGift?firstToyGiftMemory:{first:cue.first,lines,later:cue.later};
   const voice=line=>baby?babyVoice(line):line;
+  const opening=reply.lines.map(voice);
+  if(kind==='evil'&&key==='kumacha'&&!firstToyGift)opening.push(bearWarning);
   return {
     key,strength:entry.strength,pose:cue.pose,
     first:(memoryOrigins[entry.source]||'嫌な思いをした')+'ことを思い出し、'+reply.first,
     second:cue.second,afterglow:cue.afterglow,
-    lines:reply.lines.map(voice),
+    lines:opening,
     later:reply.later.map(voice)
   };
 }

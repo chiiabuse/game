@@ -1,3 +1,13 @@
+// Standalone review numbers 01–04. The saved care.voice also identifies
+// the expression and reading time without rolling again on resume.
+export const missedHugLines=[
+  {no:1,kind:'normal',face:'worried',seconds:3,text:'ベビチャン……ダッコ、シタカッタ……'},
+  {no:2,kind:'normal',face:'worried',seconds:3,text:'マンマ、オテテ、ナイカラ……ゴメンネ……'},
+  {no:3,kind:'evil',face:'frustrated',seconds:6,text:'チャル、オテテ、ナイナッタ！ クソニンゲン、ベビ、ダッコ、カワリ、スル、ギム！'},
+  {no:4,kind:'evil',face:'frustrated',seconds:3,text:'クソニンゲン！ オテテ、カエセッ！ ダッコ、デキナッ！'},
+];
+export const missedHugByVoice=new Map(missedHugLines.map(line=>[line.text,line]));
+
 // Reviewed dialogue IDs match PREGNANCY_DIALOGUE.md. C12–42 belong to the removal command.
 const linesB={
   1:'ベビチャン、ヨシヨシ……',

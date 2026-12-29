@@ -6,6 +6,7 @@ const saveKey = k => 'chii-silhouette-observation-v2-' + k;
 const lastResultKey='chii-silhouette-last-result-v1';
 const readReleaseKey='chii-silhouette-release-read-v1';
 const noticeKey='chii-silhouette-notice-v1';
+const soundKey='chii-silhouette-sound-v1';
 export function readLastResult(profiles){
   try{
     const result=JSON.parse(localStorage.getItem(lastResultKey)||'null');
@@ -115,4 +116,16 @@ export function hasAcceptedNotice(){
 export function saveNoticeConsent(){
   try{localStorage.setItem(noticeKey,'1');}
   catch{/* Storage blocked: consent is valid for this page only. */}
+}
+
+// Audio preferences belong to this edition, not to the current individual.
+export function readSoundSettings(){
+  try{return JSON.parse(localStorage.getItem(soundKey));}
+  catch{return null;}
+}
+export function saveSoundSettings(settings){
+  try{
+    localStorage.setItem(soundKey,JSON.stringify(settings));
+    return true;
+  }catch{return false;}
 }

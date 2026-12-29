@@ -55,6 +55,7 @@ export function feedingFrame(reaction){
 // Snack recovery rules are unchanged; this frame controls only the eating display.
 export function snackFrame(reaction){
   if(reaction?.action!=='snack')return null;
+  if(reaction.snackOfferAt&&(reaction.age<reaction.snackOfferAt||reaction.age>=defaultOpeningDuration+feedingEatSeconds))return null;
   const eaten=reaction.poisonImmobile?0:Math.max(0,reaction.age-defaultOpeningDuration)/feedingEatSeconds;
   const finishedBites=Math.min(feedingBites,Math.floor(eaten*feedingBites+1e-9));
   return {food:1-finishedBites/feedingBites,eating:!reaction.poisonImmobile&&eaten>0&&eaten<1,offering:reaction.age<defaultOpeningDuration||reaction.poisonImmobile===true};

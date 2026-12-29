@@ -30,6 +30,7 @@ const bunaVoiceVariants={
 };
 for(const [tone,lines] of Object.entries(bunaVoiceVariants))bunaVoices[tone].push(...lines);
 const bunaKickVoices=['ブニャァァァーーッ！！','ブニャニャァァーーッ！','ブブニャァァーーッ！！','ブニャーーッ！ ブニャァァーーッ！','ブッ！ ブニャァァァーーッ！','ブニャァァーーッ！ ブブーーッ！'];
+export function isBunaDespairLine(text){return bunaVoices.despair.includes(text);}
 const bunaFaceTones={smile:'happy',smug:'happy',content:'happy',cry:'sad',clenched:'sad',hurt:'pain',scared:'afraid',alert:'cautious',sleep:'sleep',despair:'despair',surprise:'surprise',relieved:'relieved',averted:'angry'};
 export function bunaUtterance({tone='neutral',face='neutral',previous='',action=''},random=Math.random){
   const faceTone=bunaFaceTones[face];

@@ -1,6 +1,7 @@
 import { spokenText } from './speech-text.js';
 import { temperamentKeyFor } from './temperament.js';
 import { hasUsableArm } from './limb-loss.js';
+import { hateRules } from './emotion-config.js';
 import { seasonIds } from './season.js';
 
 // The numbers match the reviewed script. 47–52 and 69–72 are already in baby speech.
@@ -91,8 +92,71 @@ export function readOutsideMemory(data){
     ate:data.season==='autumn'&&data.ate===true,frightened:data.frightened===true};
 }
 
+// Review IDs belong to the spring/autumn script, independently of seasonLines.
+export const mildLines={
+  1:{text:'わァ……！ オハナ、イッパイ！',tone:'happy',log:'桜の花を見上げて、にっこりしている。'},
+  2:{text:'オハナサン、マッテ、マッテ！',tone:'happy',log:'舞い落ちる花びらに手を伸ばしている。'},
+  3:{text:'ムオッ！ ココ、チャルノ、ニワ！？',tone:'surprise',log:'辺りを見回し、胸を張っている。'},
+  4:{text:'オハナ、ゼンブ、チャルノ！',tone:'happy',log:'桜の下で、両腕を大きく広げている。'},
+  5:{text:'ハッパサン、キレイ……',tone:'happy',log:'首をかしげ、赤く染まった葉を眺めている。'},
+  6:{text:'ハッパサン、シタ……ナンカ、アル……？',tone:'neutral',log:'身をかがめ、落ち葉の下をのぞき込んでいる。'},
+  7:{text:'ハッパ、ジャマッ！ ドケッ！',tone:'angry',log:'むっとした顔で、落ち葉を手で払っている。'},
+  8:{text:'ニンゲン！ ドングリ、サガス、ギム！',tone:'neutral',log:'こちらへ手を伸ばし、ドングリを探すよう求めている。'},
+  9:{text:'ドングリ、モイッコ、アル……？',tone:'happy',log:'木の実を食べ終え、また地面を探している。'},
+  10:{text:'フンッ！ チャル、カリノ、テンサイ！',tone:'happy',log:'胸を張り、片腕を高く上げている。'},
+  11:{text:'フゥ……チョット、ツカレタ……',tone:'neutral',log:'目を細め、その場に座り込んだ。'},
+  12:{text:'チャル、チョット、アキタ！',tone:'neutral',log:'座ったまま、体を左右に揺らしている。'},
+  13:{text:'ニンゲンサン……オムカエ、マダ……？',tone:'afraid',log:'身を乗り出し、こちらを見上げている。'},
+  14:{text:'チャル、ヒトリ……サミシイ……',tone:'sad',log:'涙目で座り込み、胸元に手を寄せている。'},
+  15:{text:'チャル、アソビ、オワッタ！ ハヨッ！',tone:'angry',log:'足を踏み鳴らし、こちらを急かしている。'},
+  16:{text:'ズット、ソト、イヤッ！ ハヨ、モドス、ギム！',tone:'angry',log:'両腕を上げて跳ねながら、部屋へ戻せと訴えている。'},
+};
+
+export function mildVisitStage(age,quiet=false){
+  if(age<30)return 'curious';
+  if(age<60||quiet)return 'playing';
+  if(age<120)return 'bored';
+  return age<180?'lonely':'waiting';
+}
+
+export function outdoorDistress(emotions){
+  return emotions.fear>=70||emotions.hate>=hateRules.strongThreshold;
+}
+
+// Roll for the topic first. Excluding recent lines must not change the odds.
+const requestChance={curious:0,playing:0,bored:.3,lonely:.6,waiting:1};
+function mildWeatherLines({kind,individual,season,night,memory,entering,lightingChanged,visitStage,distressed},fallback,random){
+  const brazen=temperamentKeyFor(kind,individual)==='brazen';
+  const requests=fallback.map(raw=>({raw,outdoorGesture:'call'}));
+  if(distressed)return requests;
+  const original=(id,outdoorGesture)=>({text:seasonLine(id,kind,individual),outdoorGesture});
+  const cue=n=>({text:spokenText(mildLines[n].text,kind),outdoorGesture:n});
+  const spring=season==='spring';
+  if(spring&&lightingChanged&&night&&(!brazen||memory?.petal))return [original(5,'dusk')];
+  if(!night&&(lightingChanged||entering))return [spring?original(1,'spring'):original(9,'autumn')];
+  const chance=requestChance[visitStage];
+  if(chance===1||chance>0&&random()<chance){
+    if(visitStage==='lonely')return brazen?[cue(15),cue(16),...requests]:[cue(13),...requests];
+    return requests;
+  }
+  if(visitStage==='lonely')return brazen?[cue(12)]:[cue(14)];
+  if(visitStage==='bored')return [cue(brazen?12:11)];
+  if(spring){
+    const flowers=brazen?[cue(3),cue(4)]:[cue(1)];
+    if(!night&&memory?.petal)flowers.push(original(3,'spring'));
+    if(!night&&visitStage==='playing')flowers.push(original(1,'spring'));
+    return flowers;
+  }
+  // Looking under leaves is independent of actually finding and eating a nut.
+  if(night)return brazen?[cue(7),cue(8)]:[cue(6)];
+  const leaves=brazen?[cue(7),cue(8)]:[cue(6),cue(5)];
+  if(!memory?.ate&&visitStage==='playing')leaves.push(original(9,'autumn'));
+  return leaves;
+}
+
 // Called only after the usual distress, hunger and family priorities.
-export function weatherLines({kind,individual,season,night,damage,memory,entering,lightingChanged},fallback){
+export function weatherLines(context,fallback,random=Math.random){
+  const {kind,individual,season,night,damage,entering,lightingChanged}=context;
   const brazen=temperamentKeyFor(kind,individual)==='brazen';
   const line=id=>({text:seasonLine(id,kind,individual)});
   const mix=(...ids)=>[...ids.map(line),...fallback];
@@ -110,15 +174,7 @@ export function weatherLines({kind,individual,season,night,damage,memory,enterin
     return mix(21);
   }
   if(season==='winter')return night?mix(39):fallback;
-  // Carry the intent through voice selection, including baby wording and Buna calls.
-  const requests=fallback.map(raw=>({raw,outdoorGesture:'call'}));
-  if(season==='spring'){
-    if(lightingChanged&&night&&(!brazen||memory?.petal))return [{...line(5),outdoorGesture:'dusk'}];
-    if(!night&&(lightingChanged||entering))return [{...line(1),outdoorGesture:'spring'}];
-    return [{...line(3),outdoorGesture:'spring'},...requests];
-  }
-  const autumn={...line(9),outdoorGesture:'autumn'};
-  return entering||lightingChanged?[autumn]:memory?.ate?requests:[autumn,...requests];
+  return mildWeatherLines(context,fallback,random);
 }
 
 export function mildReturnLines(kind,individual,memory){

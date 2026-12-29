@@ -2,7 +2,7 @@ import { isProfileWalk } from './profile-walk.js';
 import { limbs, curlPart, allBodyParts } from './limb-loss.js';
 
 const bunaPoseLabels={walkLeft:'左向きで這う',walkRight:'右向きで這う'};
-const faceLabels={surprise:'びっくり',neutral:'ふつう',smile:'にっこり',despair:'絶望',hurt:'痛がる',cry:'大泣き',clenched:'歯を食いしばる',
+const faceLabels={'blink-neutral':'目を閉じる',surprise:'びっくり',neutral:'ふつう',smile:'にっこり',despair:'絶望',hurt:'痛がる',cry:'大泣き',clenched:'歯を食いしばる',
   worried:'涙目でこらえる',alert:'警戒',scared:'おびえる',angry:'怒る',plead:'おねだり',
   sleep:'眠る',waking:'寝起き',relieved:'ほっとする',content:'穏やか',smug:'ムン顔',scorn:'見下した笑み',
   stunned:'呆然',

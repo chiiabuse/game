@@ -10,7 +10,7 @@ import { toiletCareIds } from './toilet-state.js';
 import { groupLogEntries, createJournalEntry, createHighlightEntry } from './journal-log.js';
 
 const resultActions=[...new Set([...actionIds,...Object.keys(extraActions),'poisonFeed','disciplineFeed','yanpaaFeed','roughToilet','assistJiku','roughJiku','restore',...toiletCareIds])];
-const resultCareIds=new Set([...careIds,'assistJiku','returnBox','bringInside',...toiletCareIds]);
+const resultCareIds=new Set([...careIds,'formulaMilk','assistJiku','returnBox','bringInside',...toiletCareIds]);
 
 // Each item starts unowned. Only the first handover is a gift; later ones are returns.
 const itemReturns={gift:'giftReturn',pochette:'pochetteReturn',cape:'capeReturn',sasumata:'sasumataReturn'};

@@ -2,7 +2,7 @@ import { $ } from './ui-elements.js';
 
 // Cache CSS pixels so following a moving character never forces a layout read per frame.
 const speechBounds={width:0,height:0,roomWidth:0,roomHeight:0};
-export function positionSpeechBubble(anchor,view,dead){
+export function positionSpeechBubble(anchor,view,dead,windup=false){
   const canvas=$('room');
   const x=(anchor.x*view.scale+view.offsetX)/canvas.width;
   const below=anchor.belowY!==undefined;
@@ -10,7 +10,7 @@ export function positionSpeechBubble(anchor,view,dead){
   // An off-screen voice still goes into the journal. Don't pin it to the edge.
   const outside=view.room&&(x<0||x>1||anchor.y*view.scale+view.offsetY>canvas.height||
     (anchor.y+(anchor.height??0)*.6)*view.scale+view.offsetY<0);
-  const visibility=outside?'hidden':'';
+  const visibility=outside||windup?'hidden':'';
   const bubble=$('speech');
   if(bubble.style.visibility!==visibility)bubble.style.visibility=visibility;
   // Resize observers refit the bubble independently, even when the anchor stays still.

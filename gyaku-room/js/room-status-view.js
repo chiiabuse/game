@@ -33,12 +33,21 @@ export function renderActivityText(text,kind,missing){
   return lastActivity.narration;
 }
 
+// Simulation ticks change raw hunger much more often than the displayed
+// percentage. Compare the full label too: a stage may change within one percent.
+let displayedDamage,displayedHunger;
 export function renderVitalLabels(vitals){
-  const {damage,percent:hungerPercent,label,hunger}=subjectVitalLabels(vitals);
-  setText('body-damage',damage);
-  setText('hunger-status',hunger);
-  setText('compact-damage',damage);
-  setText('compact-hunger',hungerPercent+(label==='衰弱'?'（衰弱）':''));
+  const {damage,percent,label,hunger}=subjectVitalLabels(vitals);
+  if(damage!==displayedDamage){
+    setText('body-damage',damage);
+    setText('compact-damage',damage);
+    displayedDamage=damage;
+  }
+  if(hunger!==displayedHunger){
+    setText('hunger-status',hunger);
+    setText('compact-hunger',percent+(label==='衰弱'?'（衰弱）':''));
+    displayedHunger=hunger;
+  }
 }
 
 let displayedElapsedUnits=null;

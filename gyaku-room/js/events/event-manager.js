@@ -1,8 +1,10 @@
 import { christmasEvent } from './christmas/config.js';
+import { newYearEvent } from './new-year/config.js';
 
 // Remove a campaign's import and entry together. An empty schedule is valid.
 export const eventSchedule=Object.freeze([
   christmasEvent,
+  newYearEvent,
 ]);
 
 // Never persist eligibility or derive it from the simulated care clock.
@@ -13,8 +15,8 @@ export function eventIsActive(event,now){
 export function eventForSeason(season,now=Date.now(),initial=false){
   for(const event of eventSchedule){
     if(!eventIsActive(event,now))continue;
-    // Only the title and fresh starts may adopt a campaign's season and lighting.
-    if(event.season===season||(initial&&event.initialNight!=null))return event;
+    // A campaign can set its season without overriding the game's default lighting.
+    if(initial||event.season===season)return event;
   }
   return null;
 }

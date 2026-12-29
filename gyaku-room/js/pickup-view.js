@@ -76,8 +76,8 @@ function updateCustomPickupOptions(){
 function showCustomPickup(){
   pendingPickup=null;
   showPickupPanel('custom-pickup','custom-pickup-title');
+  $('custom-pickup-type').focus({preventScroll:true});
   $('picker-card').scrollTop=0;
-  $('custom-pickup-back').focus();
 }
 function openCustomPickup(){
   const saved=readCustomPickupSettings();

@@ -15,8 +15,9 @@ export function youngestDependent(family,now){
 
 // A floor point is the child's current bottom anchor, even in the mother's arms.
 // A child set down for a task stays there until the mother comes back.
-export function besideNewborn(pos,x,kind,scale,nuzzle=false){
-  const gap=(kind==='buna'?116:98)*scale-(nuzzle?30:0);
+export function besideNewborn(pos,x,kind,scale,nuzzle=false,pickup=false){
+  const width=(kind==='buna'?116:98)*scale;
+  const gap=pickup?width:nuzzle?width-30:Math.max(width,kind==='buna'?120:102);
   const left=pos.x-gap,right=pos.x+gap;
   const useLeft=right>790||left>=110&&x<=pos.x;
   return {x:useLeft?left:right,y:Math.min(535,Math.max(365,pos.y-22))};
@@ -29,9 +30,10 @@ export function newbornDestination(child,x,y,kind,scale,missing){
   const pos=child.floor;
   // The mother may stand directly behind a newborn, including at the birth point.
   const close=withinNewbornReach(pos,x,y,scale,kind==='buna');
-  if(close&&hasUsableArm(kind,missing))return;
+  const pickup=hasUsableArm(kind,missing);
+  if(close&&pickup)return;
   if(close&&pos.y-y>=62&&Math.abs(pos.x-x)<75*scale)return {x,y,mode:'neutral'};
-  return {...besideNewborn(pos,x,kind,scale),mode:'neutral'};
+  return {...besideNewborn(pos,x,kind,scale,false,pickup),mode:'neutral'};
 }
 
 export function supportingSide(missing){
@@ -56,21 +58,30 @@ function moveInfantTo(child,point,dt){
   return false;
 }
 
-export function setNewbornDown(child,x,y,immediate=false){
+// Prefer the space in front, then the unoccupied flank nearer the room centre.
+// Pick once at release so a walking or airborne mother cannot pull the child along.
+export function landingSpot(child,x,y,siblings=[]){
+  const side=x>450?-112:112;
+  const options=[];
+  if(y<=535)options.push({x,y:Math.min(y+71,600)});
+  for(const dx of [side,-side,side*2,-side*2]){
+    if(x+dx>=50&&x+dx<=850)options.push({x:x+dx,y:Math.min(595,y+43)});
+  }
+  return options.find(p=>!siblings.some(c=>{
+    const q=c.lowerTo??c.floor;
+    return c!==child&&!c.away&&q&&Math.abs(q.x-p.x)<76&&Math.abs(q.y-p.y)<72;
+  }))??options[0];
+}
+export function setNewbornDown(child,x,y,siblings,dt){
   if(!child)return;
   if(child.cradled){
     delete child.cradled;
-    // Along the near edge there isn't room in front of the mother's feet.
-    const beside=y>527?(x>450?-105:105):0;
-    child.lowerTo={x:Math.min(850,Math.max(50,x+beside)),y:Math.min(589,y+71)};
+    child.lowerTo=landingSpot(child,x,y,siblings);
   }
-  if(child.lowerTo&&immediate){
-    child.floor=child.lowerTo;
-    delete child.lowerTo;
-  }
+  if(child.lowerTo&&moveInfantTo(child,child.lowerTo,dt))delete child.lowerTo;
 }
 
-export function advanceCradle(child,now,dt,{x,y,scale,kind,missing,free,moving,special}){
+export function advanceCradle(child,now,dt,{x,y,scale,kind,missing,free,moving,special,siblings,resting}){
   if(!child)return;
   if(special){
     // Nursing, washing and pillows already own the child's motion.
@@ -78,18 +89,20 @@ export function advanceCradle(child,now,dt,{x,y,scale,kind,missing,free,moving,s
     delete child.lowerTo;
     return;
   }
-  child.floor??={x,y:Math.min(589,y+71)};
-  if(!inNewbornPeriod(child,now)&&(!child.cradled||!moving||!free)){
-    delete child.cradled;
-    delete child.lowerTo;
+  child.floor??=landingSpot(child,x,y,siblings);
+  const graduated=!inNewbornPeriod(child,now)&&(!child.cradled||!moving);
+  if(graduated||child.lowerTo||!free||!hasUsableArm(kind,missing)){
+    // A fixed action (or waking from a shared pillow) can end on top of a
+    // parked newborn. Make room once, without making it follow the parent.
+    const dx=child.floor.x-x,dy=child.floor.y-y;
+    if(resting&&!child.cradled&&!child.lowerTo&&
+      Math.abs(dx)<(kind==='buna'?104:91)&&dy<54&&dy>-132){
+      child.lowerTo=landingSpot(child,x,y,siblings);
+    }
+    setNewbornDown(child,x,y,siblings,dt);
     return;
   }
-  if(!free||!hasUsableArm(kind,missing))setNewbornDown(child,x,y);
-  if(child.lowerTo){
-    if(moveInfantTo(child,child.lowerTo,dt))delete child.lowerTo;
-    return;
-  }
-  if(!free||!hasUsableArm(kind,missing)||newbornDestination(child,x,y,kind,scale,missing))return;
+  if(newbornDestination(child,x,y,kind,scale,missing))return;
   child.cradled=true;
   const side=supportingSide(missing);
   const lying=isBunaInfant(child.kind)||now-child.bornAt<30;

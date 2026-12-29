@@ -130,6 +130,7 @@ export const careIds = [
 ];
 
 export const extraActions = {
+  formulaMilk:{name:'粉ミルクを与える'},
   discardBaby:{name:'ベビを捨てる'},
   crushBaby:{name:'ベビを潰す'},
   takeBox:{name:'段ボールを奪う'},

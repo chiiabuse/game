@@ -19,6 +19,8 @@ export function readSeasonVisit(saved,active,enteredAt,elapsed,season){
   if(Number.isFinite(saved?.lastBite)&&saved.lastBite>=0&&saved.lastBite<=elapsed+seasonEpsilon)
     visit.lastBite=saved.lastBite;
   if(!active)return visit;
+  if(Number.isFinite(saved?.finishedAt)&&saved.finishedAt>=enteredAt&&saved.finishedAt<=elapsed)
+    visit.finishedAt=saved.finishedAt;
   visit.ate=saved?.ate===true;
   visit.danced=saved?.danced===true;
   const action=saved?.action;
@@ -29,6 +31,7 @@ export function readSeasonVisit(saved,active,enteredAt,elapsed,season){
     &&elapsed-action.start<seasonDurations[action.mode]){
     visit.action={mode:action.mode,start:action.start};
     if(action.mode==='dance')visit.danced=true;
+    else if(action.variant===true)visit.action.variant=true;
     if(action.mode==='nut'&&action.babyLine===true)visit.action.babyLine=true;
     if(action.mode==='nut'&&elapsed-action.start+seasonEpsilon>=nutBiteAt){
       visit.ate=true;
@@ -63,6 +66,7 @@ export function advanceSeasonVisit({outdoor,season,elapsed,seconds,vitals,emotio
       vitals.hunger=Math.max(0,vitals.hunger-vitalLimits.hungerSeconds*.1);
     }
     if(passed<seasonDurations[active.mode])return;
+    visit.finishedAt=Math.min(elapsed,active.start+seasonDurations[active.mode]);
     visit.action=null;
     if(active.mode==='petal'&&!visit.danced&&vitals.hunger<hungerRequestThreshold
         &&satisfiedSongMood(emotions)&&random()<.5){

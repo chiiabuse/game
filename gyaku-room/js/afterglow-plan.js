@@ -136,6 +136,20 @@ function afterglowLines(scene,base,kind){
   return kind==='buna'?base:[...base,...afterglowVariants[scene]];
 }
 
+const careSettled={
+  feed:'食べ終え、餌皿のそばでじっとしている。',
+  snack:'おやつを食べ終え、その場で一息ついている。',
+  pet:'撫でる手が離れ、じっとしている。',
+  washBody:'体を洗い終え、トレイから出た。',
+  treat:'手当てが終わり、その場でじっとしている。',
+  ballPlay:'ボール遊びを終え、動きを止めた。',
+  gift:'ぬいぐるみのそばでじっとしている。',
+  restore:'布団が戻り、動きを止めた。',
+  pochette:'ポシェットを渡され、じっとしている。',
+  sasumata:'さすまたを渡され、じっとしている。',
+  cape:'マントを着けたまま、じっとしている。'
+};
+
 // Brief, interruptible follow-through; no extra stat changes or saved action counts.
 export function planAfterglow(action, face, emotions, hasToy, scaredByScolding=false,kind=null,individual=null,random=Math.random,favoriteToy=false) {
   const care=careIds.includes(action), steps=[];
@@ -154,7 +168,9 @@ export function planAfterglow(action, face, emotions, hasToy, scaredByScolding=f
   } else if(care&&face==='relieved'&&emotions.fear<25&&emotions.hate<35) {
     steps.push({type:'relax',duration:5,pose:'sit',face:'relieved',text:'肩の力が抜け、涙を残してほっと息をついた。',lines:afterglowLines('relax',['……ホッ……','チャル……アンシン……'],kind)});
   }
-  if(!steps.length)steps.push({type:'settle',duration:4.5,pose:'fists',face:emotionFace(emotions,care?'content':'alert'),text:care?'受けた世話の感触を確かめるように、じっとしている。':'すぐには動かず、こちらの様子をうかがっている。',lines:care?afterglowLines('careSettle',['……フウ……','……ン……'],kind):afterglowLines('adverseSettle',['……','ニンゲンサン……'],kind)});
+  if(!steps.length)steps.push({type:'settle',duration:4.5,pose:'fists',face:emotionFace(emotions,care?'content':'alert'),
+    text:care?careSettled[action]:'すぐには動かず、こちらの様子をうかがっている。',
+    lines:care?afterglowLines('careSettle',['……フウ……','……ン……'],kind):afterglowLines('adverseSettle',['……','ニンゲンサン……'],kind)});
   return steps;
 }
 

@@ -1,5 +1,6 @@
 import { limbs, hasUsableArm } from './limb-loss.js';
 
+export const nannareLines=Object.freeze(['ナンナレ！ ナンナレ！','ナンナレ、ナンナレ！','ナンナレ！ ナンナレ！ ナンナレ！']);
 export const nannareDanceRules={minDelay:3,maxDelay:8,duration:10};
 
 export function readNannareDancePlan(value){
@@ -26,5 +27,5 @@ export function makeNannareStep(kind,missingLimbs=0){
   const oneArm=!!(missingLimbs&(limbs.leftArm|limbs.rightArm));
   return {type:'nannare',pose:'nannare',face:'surprise',fixedFace:true,duration:nannareDanceRules.duration,
     text:(oneArm?'残った腕':'両腕')+'を上下にぐるぐる回し、何とかなるよう祈ってナンナレダンスをしている。',
-    lines:['ナンナレ！ ナンナレ！','ナンナレ、ナンナレ！','ナンナレ！ ナンナレ！ ナンナレ！']};
+    lines:nannareLines};
 }

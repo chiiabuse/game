@@ -4,7 +4,7 @@ import { seasonClip } from './season-motion.js';
 import { drawSeasonFigure } from './season-props.js';
 import { gestureMotion, protestMotion } from './ordinary-motion.js';
 import { shiverOffset } from './outdoor-state.js';
-import { characterDimensions, heldToyScale, loosePochetteLayout } from './character-painter.js';
+import { characterDimensions, heldToyScale, bearFeet, loosePochetteLayout } from './character-painter.js';
 import { pochetteIsWorn } from './item-attachment.js';
 import { drawSasumata, sasumataDrawScale } from './sasumata.js';
 
@@ -63,11 +63,11 @@ export function drawOutdoorFigure(ctx,drawCharacter,frame,width=outdoorFigureWid
 }
 
 // Loose gifts remain owned, but stay on the room floor while the individual is outside.
-export function drawIndoorOutdoorItems(ctx,painter,{position,originalKind,kind=originalKind,baby,spriteScale,toyPresent,sasumataPresent,pochettePresent}){
+export function drawIndoorOutdoorItems(ctx,painter,{position,originalKind,kind=originalKind,baby,spriteScale,toyPresent,restingBear,sasumataPresent,pochettePresent}){
   const {x,y}=position;
   if(pochettePresent&&!pochetteIsWorn(kind,baby))painter.drawPochette(x+loosePochetteLayout.x,y+loosePochetteLayout.y,loosePochetteLayout.scale);
   if(!toyPresent&&!sasumataPresent)return;
   const dimensions=characterDimensions(baby,originalKind,'stand',spriteScale);
-  if(toyPresent)painter.drawKumacha(x-dimensions.width*.28,y-49*heldToyScale,heldToyScale);
+  if(toyPresent)painter.drawKumacha(restingBear?.x??x-dimensions.width*.28,restingBear?.y??y-bearFeet,heldToyScale);
   if(sasumataPresent)drawSasumata(ctx,x-30,y+9,sasumataDrawScale(dimensions.height),{floor:true});
 }

@@ -35,7 +35,8 @@ function activityArm(sip,watch,progress,kind){
 export function profileActivityArt({kind,pose,frame,damage,missing,original,ribbon,features,detail,clothes,crawlClothes,layers}){
   const sip=pose==='sideSip',watch=pose==='watchLeft'||pose==='watchRight';
   const right=pose==='watchRight';
-  const progress=pose==='sideMeal'?frame/lastMotionFrame:0;
+  const tucked=pose==='sideMeal'&&frame>lastMotionFrame;
+  const progress=pose==='sideMeal'?(tucked?frame-lastMotionFrame-1:frame)/lastMotionFrame:0;
   if(kind==='buna'){
     const face=`<g transform="rotate(${-18+progress*6} 83 97)">${features}</g>`;
     return bunaWalkArt(pose,0,damage,missing,original,ribbon,face,detail,crawlClothes,layers);
@@ -66,7 +67,8 @@ export function profileActivityArt({kind,pose,frame,damage,missing,original,ribb
   const offset=lean?`translate(${lean} 0) `:'';
   const skull=`<g transform="${offset}rotate(${angle} 104 90)"><path d="${head}"/>${wounds}${crown}${face}${layers?.hat??''}</g>`;
   const stroke=detail?' data-inner-boundary="limb" stroke="'+detail+'" stroke-width="3.2"':'';
-  const arm=whiteMeal?whiteSideMealArm(u,v,progress,stroke)
+  const arm=tucked?'<path d="M83 161 Q63 151 55 156 C43 162 50 173 73 177"'+stroke+'/>'
+    :whiteMeal?whiteSideMealArm(u,v,progress,stroke)
     :`<path d="${activityArm(sip,watch,progress,kind)}"${stroke}/>`;
   const [bx,by]=rotateProfilePoint(right?110:97,right?10:18,angle);
   const bow=ribbon?ribbonSVG(right?208-bx:bx,by,angle+(right?-6:6)):'';

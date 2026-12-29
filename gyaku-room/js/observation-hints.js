@@ -43,6 +43,8 @@ export const observationHints=Object.freeze({
   "death.hunger": "食べ物を口にしない時間が長く続くと……。",
   "death.poisoning": "普段の餌とは違う、危険な食べ物があるようです。",
   "death.heatstroke": "夏の屋外で長く過ごすと……。特に昼間は要注意。",
+  "death.choking": "よく伸びる食べ物には気をつけよう。",
+  "death.explosion": "お正月、傷ついた体で受け取る福袋にはご用心。",
   "death.lifespan": "成体を迎えて、長いあいだお世話を続けると……。",
   "death.cold": "冬の屋外に、長くいると……。",
   "death.childbirth": "出産を迎える母親には、十分な体力が必要です。",

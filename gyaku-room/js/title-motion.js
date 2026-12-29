@@ -1,9 +1,9 @@
 import { chooseWeighted } from './random-choice.js';
 import { nannareDanceRules } from './nannare-dance.js';
-import { advanceToiletTripMotion } from './toilet-state.js';
+import { advanceToiletTripMotion, isToiletTripApproaching, toiletStrainFrame } from './toilet-state.js';
 
 const titleTiming={maxStep:.1,minHold:2.5,initialVariation:1.5};
-const titleToiletRules={limit:2,after:{pose:'sit',face:'smug'}};
+const titleToiletRules={limit:2};
 const titleWalkRules={minX:200,maxX:700,minY:495,maxY:560,minDistance:60,maxDistance:140,speed:85,pause:.35,chance:.55};
 const titleMotions=[
   {id:'greet',pose:'fists',face:'smile'},
@@ -55,10 +55,12 @@ export function createTitleMotion(seed=Date.now()){
   function frame(){
     const motion=titleMotions[index];
     const waiting=toiletTrip&&t-startedAt<1.2;
-    const walking=toiletTrip?!waiting&&!deposited:motion.walking&&Math.hypot(target.x-x,target.y-y)>1;
-    const appearance=motion.id==='toilet'&&deposited?titleToiletRules.after:motion;
+    const seated=toiletTrip&&!isToiletTripApproaching(toiletTrip);
+    const strain=toiletStrainFrame(toiletTrip);
+    const walking=toiletTrip?!waiting&&!seated:motion.walking&&Math.hypot(target.x-x,target.y-y)>1;
     return {x,y,t,target:{...target},key:walking?'walk':'look',motion:waiting?'toiletWait':motion.id,
-      pose:waiting?'crossLegs':appearance.pose,face:appearance.face,marks:marks.map(mark=>({...mark})),
+      pose:waiting?'crossLegs':seated?'sit':motion.pose,face:deposited?'smug':strain?.face??motion.face,
+      ordinary:strain?.ordinary,marks:marks.map(mark=>({...mark})),
       ...(motion.ambient?{afterglow:{step:{type:motion.ambient},age:t-startedAt}}:{})};
   }
   function startNextMotion(){

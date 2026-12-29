@@ -123,10 +123,22 @@ const orderedBehaviors=[
   observationEntry('behavior.nannare','behavior','ナンナレダンス','「ナンナレ」と繰り返しながら腕をぐるぐる回している。これで何とかなると思っているらしい。',{pose:'nannare',face:'surprise'})
 ].sort((a,b)=>(behaviorCharacterOrder[a.kind]??4)-(behaviorCharacterOrder[b.kind]??4)
   ||(behaviorDisplayOrder.get(a.id)??Number.MAX_SAFE_INTEGER)-(behaviorDisplayOrder.get(b.id)??Number.MAX_SAFE_INTEGER));
+function deathEntry(cause,description){
+  const {label,log}=deathCauseInfo(cause);
+  return observationEntry('death.'+cause,'death',label,description??log,{snapshot:true});
+}
 export const observationCatalog=[
-  ...['injury','hunger','poisoning','childbirth','toiletEating','toiletBlocked','cold','heatstroke'].map(cause=>
-    observationEntry('death.'+cause,'death',deathCauseInfo(cause).label,deathCauseInfo(cause).log,{pose:'collapsed',face:'despair',dead:true})),
-  observationEntry('death.lifespan','death','老衰','眠るように、静かに息を引き取った。',{dead:true,face:'content'}),
+  deathEntry('injury'),
+  deathEntry('hunger'),
+  deathEntry('choking','食べ物を喉に詰まらせ、息ができなくなった。'),
+  deathEntry('poisoning'),
+  deathEntry('childbirth'),
+  deathEntry('toiletEating'),
+  deathEntry('toiletBlocked'),
+  deathEntry('cold'),
+  deathEntry('heatstroke'),
+  deathEntry('explosion','福袋から飛び出したお年玉が目の前で爆発し、命を落とした。'),
+  deathEntry('lifespan','眠るように、静かに息を引き取った。'),
   ...orderedBehaviors,
   observationEntry('individual.adult','individual','白鼠種（成体）','白い体をした、成体の白鼠種。',{pose:'stand'}),
   observationEntry('individual.red','individual','赤ベビ','薄赤い体をした幼体。舌足らずに話す。',{kind:'red'}),
@@ -155,7 +167,7 @@ export const observationCatalog=[
   observationEntry('family.birth.white','family','白ベビを産む','白ベビが生まれた。頭にはもう巻き毛がある。',{familyScene:true,kind:'normal',pose:'sit',face:'smile'}),
   observationEntry('family.birth.buna','family','赤ブナを産む','小さな赤ブナが生まれた。',{familyScene:true,kind:'buna',pose:'rise',face:'smile'}),
   observationEntry('family.birth.whiteBuna','family','白ブナを産む','白ブナが生まれた。小さな額に巻き毛がひとつ。',{familyScene:true,kind:'buna',pose:'rise',face:'smile'}),
-  observationEntry('family.birth.outdoors','family','屋外で出産する','窓の外で母親が出産し、小さなベビが産声を上げた。',{snapshot:true}),
+  observationEntry('family.birth.outdoors','family','屋外で出産する','窓の外で母親が出産した。場所を選んでいる余裕はなかったようだ。',{snapshot:true}),
   observationEntry('family.stillbirth','family','死産','生まれたベビは産声を上げなかった。',{snapshot:true}),
   observationEntry('family.carry','family','抱っこでお散歩','生まれたばかりのベビを胸に抱き、母親が部屋の中を散歩している。',{snapshot:true}),
   observationEntry('family.rock','family','ベビをあやす','ベビを抱き上げ、優しく揺らした。',{familyScene:true,kind:'normal',pose:'sit',face:'smile'}),
@@ -253,11 +265,13 @@ export function createObservationBook(storage,events=null){
   events?.addEventListener('storage',event=>{
     if(event.key===observationStorageKey)refresh();
   });
-  function unlock(id){
+  function unlock(id,startedMeal=null){
     id=canonicalObservationId(id);
     if(!observationIds.has(id)||events&&unlocked.has(id))return;
     const event=limitedEvents.get(id);
-    if(event&&observationPeriod(event,Date.now())!=='active')return;
+    // An accepted dish may first stretch just after the event closes.
+    if(event&&observationPeriod(event,Date.now())!=='active'&&
+      !(startedMeal?.scene?.record===id&&event.meals?.includes(startedMeal)))return;
     // Always merge before writing. Without an event source, poll on every request.
     refresh();
     if(unlocked.has(id))return;

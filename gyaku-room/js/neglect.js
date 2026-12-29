@@ -38,11 +38,11 @@ export function rebuffWords(child,action,random=Math.random){
 
 // Pick one sibling at a time. Pauses are measured in active tracking time,
 // so neither a long interruption nor a reload can cause a catch-up jump.
-export function followMother(family,now,dt,x,y,kind,scale,missing,home){
+export function followMother(family,now,dt,x,y,kind,scale,missing,home,drinking){
   const ready=c=>Math.max(c.bornAt+60,c.retryAt??0);
   let child;
   for(const c of family.children){
-    if(!rejectedChild(c)||now<ready(c))continue;
+    if(c===drinking||!rejectedChild(c)||now<ready(c))continue;
     if(c.trail){child=c;break;}
     if(!child||ready(c)<ready(child))child=c;
   }

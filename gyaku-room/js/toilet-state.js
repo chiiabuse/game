@@ -6,7 +6,7 @@ export function drawInitialToiletUrge(random=Math.random){
   return Math.floor(random()*(toiletUrgeLimit+1));
 }
 export const bunaToiletTiming={warning:45,death:60};
-export const toiletTripTiming={arrival:1.6,assistedDeposit:3.2,end:4.2};
+export const toiletTripTiming={arrival:1.6,deposit:2.3,assistedDeposit:3.2,end:4.2};
 // Timings after the character is lying on its back (in real seconds).
 export const roughToiletTiming={inPlace:.25,lower:1.65,contact:1.85,release:3.05,end:4.3,flinch:.2,presses:5};
 const despairMealWait=10;
@@ -113,10 +113,33 @@ export function createToiletTrip(toilet,kind,individual,x,y,hate,{random=Math.ra
   const slot=choices[Math.min(choices.length-1,Math.floor(random()*choices.length))];
   return {x,y,spot,slot,target:spots[slot],assisted,protest,brazen:temperament==='brazen',rough,age:0};
 }
-function toiletArrivalTime(trip){
+export function toiletArrivalTime(trip){
   return trip.rough&&!trip.spot?roughToiletTiming.inPlace:toiletTripTiming.arrival;
 }
-export function isToiletTripApproaching(trip){return trip.age<toiletArrivalTime(trip);}
+export function isToiletTripApproaching(trip){return trip.age+1e-9<toiletArrivalTime(trip);}
+export function toiletDepositTime(trip){
+  if(trip.rough)return toiletArrivalTime(trip)+roughToiletTiming.contact;
+  return trip.assisted?toiletTripTiming.assistedDeposit:toiletTripTiming.deposit;
+}
+// Keep the feet and the deposit slot fixed. Assisted trips use the same
+// envelope during the last palm press, without changing the supine pose.
+export function toiletStrainFrame(trip){
+  if(!trip||trip.rough)return null;
+  const since=trip.age-toiletDepositTime(trip);
+  if(since<-.54||since>=.24)return null;
+  const pressing=since<-1e-9;
+  const p=pressing?1+since/.54:1;
+  const pulse=pressing?Math.sin(8*Math.PI*p)*Math.sin(Math.PI*p)**.6:0;
+  const release=Math.max(0,since)/.24;
+  const depth=pressing?Math.sin(Math.min(p*2,1)*Math.PI/2)**2:
+    Math.cos(release*Math.PI/2)**2-.32*Math.sin(Math.PI*release);
+  const scale=trip.assisted?.6:1;
+  const amount=depth*scale,shake=pulse*scale;
+  return {
+    face:trip.assisted?null:pressing?'blink-neutral':trip.brazen||trip.spot==='floor'?null:'relieved',
+    ordinary:{tilt:.014*shake,shiftX:2.65*shake,dip:.016*amount,width:1+.035*amount,height:1-.052*amount+.009*shake}
+  };
+}
 export function toiletPressPhase(trip){
   const {arrival,assistedDeposit}=toiletTripTiming;
   if(!trip?.assisted||trip.rough||trip.age<arrival||trip.age>=assistedDeposit)return null;
@@ -140,7 +163,7 @@ export function roughToiletPressFrame(trip){
 }
 export function advanceToiletTripMotion(trip,seconds){
   const arrival=toiletArrivalTime(trip);
-  const contact=trip.rough?arrival+roughToiletTiming.contact:trip.assisted?toiletTripTiming.assistedDeposit:arrival;
+  const contact=toiletDepositTime(trip);
   const end=trip.rough?arrival+roughToiletTiming.end:toiletTripTiming.end;
   const previousAge=trip.age;
   trip.age+=seconds;

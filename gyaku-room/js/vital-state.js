@@ -22,6 +22,8 @@ const bodyRecovery={feed:10,snack:7,treat:30};
 const bodyRecoveryRates={idle:.2,sleep:1};
 const deathCauses={
   childbirth:{label:'出産死',log:'出産で身体ダメージが限界に達し、力尽きた。'},
+  explosion:{label:'爆死',log:'お年玉の衝撃に耐えきれず、爆死した。'},
+  choking:{label:'窒息死',log:'餅を喉に詰まらせ、窒息死した。'},
   lifespan:{label:'老衰',log:'静かに息を引き取り、天寿を全うした。'},
   heatstroke:{label:'熱中症',log:'屋外の暑さで身体ダメージが限界に達し、熱中症で死亡した。'},
   cold:{label:'凍死',log:'屋外の寒さで身体ダメージが限界に達し、凍死した。'},
@@ -65,6 +67,9 @@ function markDead(vitals,cause,elapsed){
   vitals.damage=integerDamage(vitals.damage);
   vitals.dead=true;vitals.cause=cause;vitals.diedAt=Math.round(elapsed*1000)/1000;
   return true;
+}
+export function finishChoking(vitals,elapsed){
+  return markDead(vitals,'choking',elapsed);
 }
 export function finishNaturalDeath(vitals,elapsed){
   if(!markDead(vitals,'lifespan',elapsed))return false;
@@ -113,7 +118,7 @@ export function applyVitalAction(vitals,action,{baby=false,elapsed=0,kind=null,r
     if(applyBodyDamage(vitals,damage,'injury',elapsed))return true;
   }
   if(Object.hasOwn(nourishment,action)){
-    const amount=meal?vitalLimits.hungerSeconds*meal.hungerPoints/100:nourishment[action];
+    const amount=meal?.hungerPoints!=null?vitalLimits.hungerSeconds*meal.hungerPoints/100:nourishment[action];
     vitals.hunger=Math.max(0,vitals.hunger-amount);
   }
   if(Object.hasOwn(bodyRecovery,action)){

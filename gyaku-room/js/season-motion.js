@@ -1,3 +1,4 @@
+import { mildLines } from './season-dialogue.js';
 import { lastMotionFrame } from './daily-motion.js';
 import { limbs, hasUsableArm } from './limb-loss.js';
 import { seasonDurations, petalDelightAt, nutFoundAt, nutBiteAt, nutFinishedAt } from './season-activity.js';
@@ -8,9 +9,148 @@ function easeSeason(a,b,t){
   return p*p*(3-2*p);
 }
 const holdSeason=(a,b,c,d,t)=>easeSeason(a,b,t)*(1-easeSeason(c,d,t));
+// Keep the resting pose in the same pane as the short speech gestures.
+function mildBody(kind,missing,t){
+  const seated=!!(missing&(limbs.leftLeg|limbs.rightLeg));
+  const buna=kind==='buna';
+  return {pose:buna?'crawl':seated?'sit':'stand',ordinary:{
+    clip:null,frame:0,width:1,height:1+.008*Math.sin(4*t),tilt:0,dip:0,shiftX:buna?25:43
+  }};
+}
+
+export function mildIdleFrame(phase,age,kind,missing,brazen){
+  const f=mildBody(kind,missing,age);
+  f.mildPhase=phase;
+  if(phase==='curious'){
+    f.face=brazen?'smug':'searching';
+    f.text='窓の外で辺りを見回している。';
+    f.ordinary.tilt=.039*Math.sin(age*1.8);
+  }else if(phase==='playing'){
+    f.face=brazen?'smug':'smile';
+    f.text='窓の外で体を揺らしている。';
+    f.ordinary.tilt=.055*Math.sin(age*3);
+  }else if(phase==='bored'){
+    f.face=brazen?'averted':'neutral';
+    if(kind!=='buna'&&(brazen||age%16<8))f.pose='sit';
+    f.text='窓の外でじっとしている。';
+  }else{
+    f.face=brazen?'angry':phase==='lonely'?'uneasy':'worried';
+    f.text='窓の外からこちらを見上げている。';
+  }
+  return f;
+}
+
+function mildActionLog(n,kind,missing){
+  const log=mildLines[n].log;
+  const buna=kind==='buna',arms=hasUsableArm(kind,missing);
+  const seated=buna||!!(missing&(limbs.leftLeg|limbs.rightLeg));
+  const single=!!(missing&(limbs.leftArm|limbs.rightArm));
+  if(n===15&&seated)return '体を揺らし、こちらを急かしている。';
+  if(n===16&&seated)return '体を揺らしながら、部屋へ戻せと訴えている。';
+  if(n===11&&seated)return '目を細め、その場でじっとしている。';
+  if(n===14&&seated)return '涙目で身を縮めている。';
+  if(n===8&&buna)return 'こちらに顔を向け、鳴いている。';
+  if(n===5&&buna)return '体を傾け、赤く染まった葉を眺めている。';
+  if(!arms){
+    if(n===2)return '舞い落ちる花びらに顔を寄せている。';
+    if(n===4)return '桜の下で体を伸ばしている。';
+    if(n===7)return 'むっとした顔で、落ち葉に身を寄せている。';
+    if(n===10)return '顔を上げ、胸を張っている。';
+    if(n===14)return '涙目で座り込み、身を縮めている。';
+    if(n===16)return '跳ねながら、部屋へ戻せと訴えている。';
+  }
+  return single?log.replace('両腕','片腕'):log;
+}
+
+// Speech IDs 02, 09 and 10 are issued only by real seasonal actions.
+function mildLineFrame(n,t,kind,missing){
+  const f=mildBody(kind,missing,t),o=f.ordinary;
+  f.mildCue=n;
+  f.text=mildActionLog(n,kind,missing);
+  const seated=f.pose!=='stand';
+  const open=holdSeason(.15,.92,3.15,4,t),wiggle=Math.sin(3.5*t);
+  const sit=()=>{if(kind!=='buna')f.pose='sit';};
+  function arms(clip,amount){
+    if(!hasUsableArm(kind,missing))return;
+    o.clip=seated&&clip!=='inspectCrumb'&&clip!=='swatLeft'?'restPaws':clip;
+    o.frame=Math.round(lastMotionFrame*amount);
+  }
+  switch(n){
+    case 1:
+      f.face=t<.53?'puzzled':t<2.85?'delighted':'smile';
+      arms('stretchOut',open);o.height+=.055*open;o.tilt=-.07*open*Math.cos(2*t);
+      break;
+    case 2:{
+      const seasonal=seasonActionFrame('petal',t,kind,missing);
+      if(kind!=='buna'&&!(missing&limbs.rightArm))seasonal.shift=22;
+      return {...f,ordinary:null,seasonal,pose:seasonal.pose,face:t<1.5?'smile':t<2.85?'delighted':'smile'};
+    }
+    case 3:{
+      f.face=t<1.45?'searching':'smug';
+      const proud=holdSeason(1.26,1.9,3.5,4,t);
+      arms('springOpen',proud);o.height+=.066*proud;o.tilt=.115*Math.sin(4*t)*holdSeason(0,.35,1.3,1.8,t);
+      break;
+    }
+    case 4:
+      f.face='smug';arms('stretchOut',Math.min(1,1.4*open));o.tilt=.045*wiggle*open;o.height+=.055*open;
+      break;
+    case 5:
+      f.face='smile';o.tilt=-.13*open;
+      break;
+    case 6:case 7:{
+      // Show the leaf only. Do not invent an acorn or start a second meal.
+      const leaf=seasonActionFrame('nut',0,kind,missing);
+      leaf.nut=leaf.groundNut=null;
+      leaf.shift=kind==='buna'?16:29;
+      const bend=holdSeason(.16,.94,2.78,3.37,t);
+      leaf.tilt=(n===6?-.13:.095*wiggle)*bend;leaf.sy-=.08*bend;
+      sit();
+      if(n===7)arms('swatLeft',holdSeason(.16,.62,.79,1.05,t)+holdSeason(1.8,2.24,2.42,2.87,t));
+      o.shiftX=0;
+      return {...f,seasonal:leaf,ordinary:o.clip?o:null,face:n===6?'puzzled':'angry'};
+    }
+    case 8:
+      f.face='smug';arms('greet',open);o.tilt=.083*open;
+      break;
+    case 9:
+      sit();f.face=t<1.2?'delighted':'searching';
+      arms('inspectCrumb',open*(.83+.17*wiggle));o.tilt=.145*Math.sin(t*2.66)*open;o.height-=.077*open;
+      break;
+    case 10:
+      f.face='smug';arms('greet',Math.min(1,open*1.5));o.height+=.079*open;o.tilt=.066*open;
+      break;
+    case 11:case 12:
+      if(t>=.52)sit();
+      f.face=n===11?'waking':'averted';
+      o.height-=.091*holdSeason(.05,.48,.57,.86,t)+.035*easeSeason(.89,1.47,t);
+      o.tilt=n===11?.065*open:.118*wiggle*open;
+      break;
+    case 13:
+      f.face='uneasy';arms('ask',open);o.height+=.058*open;o.tilt=.054*open;
+      break;
+    case 14:
+      sit();f.face=t<.7?'uneasy':'worried';arms('restPaws',open);
+      o.height-=.075*open;o.tilt=-.047*open+.01*Math.sin(t*20)*open;
+      break;
+    case 15:
+      if(!seated)f.pose='stomp';
+      f.face='angry';o.tilt=.045*Math.sin(7*t)*open;
+      break;
+    case 16:{
+      const beat=.5-.5*Math.cos(8*t);
+      f.face='outraged';arms('stretchUp',open*(.72+.28*beat));
+      if(!seated)o.shiftY=-13*beat*open;
+      o.height+=.054*open*(beat-.5);o.tilt=.068*open*wiggle;
+      break;
+    }
+  }
+  return f;
+}
+
 // The four-second gesture follows the visible bubble, not time since arrival.
 export function mildSpeechFrame(intent,t,kind,missing,brazen){
   if(t<0||t>=4)return null;
+  if(typeof intent==='number')return mildLineFrame(intent,t,kind,missing);
   const autumn=intent==='autumn',call=intent==='call'||intent==='dusk';
   const rise=holdSeason(.18,.88,2.98,3.98,t);
   const lean=holdSeason(.36,1.23,2.31,3.46,t);
@@ -19,13 +159,14 @@ export function mildSpeechFrame(intent,t,kind,missing,brazen){
   const dir=autumn?-1:1;
   const face=call?(t<.35?'worried':t<3.25?(brazen?'angry':'plead'):'uneasy'):
     t<.58?'puzzled':t<1.4?'delighted':t<3.4?(autumn?'smile':'content'):'neutral';
-  const clip=hasUsableArm(kind,missing)?(call?'ask':autumn?'wave':'springOpen'):null;
+  const seated=kind!=='buna'&&!!(missing&(limbs.leftLeg|limbs.rightLeg));
+  const clip=hasUsableArm(kind,missing)?(seated?'restPaws':call?'ask':autumn?'wave':'springOpen'):null;
   const text=intent==='dusk'?'暗くなった窓の外を見回している。':
     call?'部屋に入れてほしそうに身を乗り出している。':
     autumn?'体を傾けて、赤く染まった葉を眺めている。':'春の陽気に気持ちよさそうに体を伸ばしている。';
-  return {face,text,ordinary:{clip,frame:Math.round(reach*lastMotionFrame),dip:0,
+  return {face,text,...(seated?{pose:'sit'}:{}),ordinary:{clip,frame:Math.round(reach*lastMotionFrame),dip:0,
     width:1-.018*rise,height:1+.05*rise+(call ? .034 : .014)*reach,
-    tilt:dir*(call ? .046*Math.sin(3*t) : .083)*lean,shiftX:30*rise+dir*(call?4:7)*lean}};
+    tilt:dir*(call ? .046*Math.sin(3*t) : .083)*lean,shiftX:(kind==='buna'?25:43)+dir*(call?4:7)*lean}};
 }
 const petalFlight=[[0,110,-79],[.84,45,-6],[1.6,132,35],[2.02,201,68],[2.33,211,109],
   [2.53,211,115],[2.82,231,89],[3.38,236,130],[4,212,241]];

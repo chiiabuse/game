@@ -28,11 +28,22 @@ export function createKickFlight({x,y,width,height,view,canvasWidth,kind,pose}){
   const pivotY=kickPivotY(kind,pose,height);
   return {originX:x,originY:y,minX:left+radius,maxX:right-radius,minY:radius-pivotY,maxY:620-radius-pivotY};
 }
+const kickHorizontalSpeed=1150;
+// Count crossings in the unfolded trajectory, even if a tick skips the turning point.
+// The eased return to the starting point is not another collision.
+export function kickWallCount(flight,age){
+  const {minX,maxX,originX,direction=1}=flight;
+  const span=maxX-minX;
+  if(span<=0||age<=kickTiming.hit)return 0;
+  const travel=(Math.min(age,kickTiming.flightEnd)-kickTiming.hit)*kickHorizontalSpeed;
+  const start=direction>0?originX-minX:maxX-originX;
+  return Math.floor((start+travel)/span)-Math.floor(start/span);
+}
 export function kickFlightFrame(flight,age){
   const {originX:x,originY:y,minX,maxX,minY,maxY}=flight;
   if(age<=kickTiming.hit||age>=kickTiming.duration)return {x,y,angle:0};
   const seconds=Math.min(age,kickTiming.flightEnd)-kickTiming.hit;
-  const bouncedX=reflectPosition(x+seconds*1150*(flight.direction??1),minX,maxX);
+  const bouncedX=reflectPosition(x+seconds*kickHorizontalSpeed*(flight.direction??1),minX,maxX);
   const bouncedY=reflectPosition(y-seconds*900,minY,maxY);
   const spin=seconds*12*(flight.direction??1);
   if(age<=kickTiming.flightEnd)return {x:bouncedX,y:bouncedY,angle:spin};

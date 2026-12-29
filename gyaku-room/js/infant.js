@@ -80,7 +80,7 @@ export function queueLastCall(voices,child,now){
 export function queueBabySound(voices,child,now,mood,random=Math.random){
   if(child.dead||child.cryLevel&&mood!==4)return;
   const text=newbornSound(child,now,mood,random);
-  const entry={id:child.id,cry:mood===4||infantVoiceFaces.get(text)==='cry',text,expires:now+6,reply:mood===2};
+  const entry={id:child.id,source:mood==='first'?'birth':'infant',cry:mood===4||infantVoiceFaces.get(text)==='cry',text,expires:now+6,reply:mood===2};
   if(mood==='first')queuePriorityCall(voices,entry);
   else if(!voices.queue.some(v=>v.id===child.id))voices.queue.push(entry);
 }

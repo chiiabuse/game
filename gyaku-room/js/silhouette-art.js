@@ -1,3 +1,4 @@
+import { mochiFallBody } from './events/new-year/mochi-fall.js';
 import { lifeBody } from './life-body.js';
 import { newbornBody, cradlePaws } from './newborn-art.js';
 import { stampFeetSVG } from './stamp-motion.js';
@@ -288,6 +289,11 @@ export function posedSVG(kind,pose,expression,frame=0,bodyColor=null,damage=0,mi
 }
 function bodySVG(kind,pose,expression,frame,damage,missing,originalKind,sex,gear,stamp,outfit){
   const ribbon=sex==='female'&&originalKind!=='red'&&originalKind!=='white';
+  if(pose==='mochiFall'){
+    const details=(kind==='white'&&!(missing&curlPart)?whiteForelock:'')+tearsSVG(expression);
+    const limb=path=>limbSVG(path,frame<.55?path:'');
+    return wrapCharacterSVG(mochiFallBody(frame,missing,ribbon,damage,details,limb,null,outfit));
+  }
   if(pose==='lifeRest'){
     const tears=tearsSVG(frame.face,'translate(0 16)');
     return wrapCharacterSVG(lifeBody(frame,missing,ribbon,damage,tears,d=>limbSVG(d,d),outfit));

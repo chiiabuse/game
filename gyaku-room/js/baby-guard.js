@@ -72,8 +72,7 @@ function guardEligible(c){
 }
 function guardVoice(child,now,random){
   const age=now-child.bornAt;
-  if(isBunaInfant(child.kind)&&age<120)return 11;
-  if(child.kind==='buna')return 12;
+  if(isBunaInfant(child.kind))return age<120?11:12;
   return age<60||age<120&&random()<.5?9:10;
 }
 // Keep the usual drop height. Find the nearest free edge of a sibling's space
@@ -122,7 +121,7 @@ export function guardContact(scene,family,action,now,random=Math.random){
     scene.cue={id:child.id,text:guardLines[buna?18:17],final:true,offsetX};
     family.guardLoss={id:child.id,variant,index:0};
   }else{
-    scene.cue={id:child.id,text:guardLines[guardVoice(child,now,random)+4],offsetX};
+    scene.cue={id:child.id,source:'guard',text:guardLines[guardVoice(child,now,random)+4],offsetX};
     const first=child.abandoned?(buna?25:23):child.guardDamage===2?21:19;
     scene.reply=guardLines[first+variant];
     scene.face=child.abandoned?'angry':child.guardDamage===2?'worried':'surprise';
