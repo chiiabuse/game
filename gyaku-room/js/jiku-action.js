@@ -1,7 +1,7 @@
 import { hasUsableArm } from './limb-loss.js';
 import { temperamentKeyFor } from './temperament.js';
 import { toiletUrgeLimit } from './toilet-state.js';
-import { isHungerWeakened } from './vital-state.js';
+import { isHungerWeakened, poisonStage } from './vital-state.js';
 
 export const jikuCommandTitles={assistJiku:'チンヨチする',roughJiku:'チンヨチ(虐)'};
 export const jikuCommandDuration=5;
@@ -18,11 +18,12 @@ export function jikuBounce(age){
   return 4*phase*(1-phase)*jikuBounceHeights[Math.floor(cycle)];
 }
 
-export function canStartJikuCommand(state,{kind,individual,vitals,outdoor,despair,toilet,asleep,reaction},rough=false){
+export function canStartJikuCommand(state,{kind,individual,vitals,elapsed,outdoor,despair,toilet,asleep,reaction},rough=false){
   if(!state||state.lost||individual.sex!=='male'||outdoor.active||asleep||reaction||despair.active
-    ||vitals.dead||vitals.poisonDeadline!==undefined||vitals.damage>=80||isHungerWeakened(vitals.hunger)
+    ||vitals.dead||poisonStage(vitals,elapsed)===3||isHungerWeakened(vitals.hunger)
     ||(kind==='buna'&&toilet.urge>=toiletUrgeLimit))return false;
-  return rough||state.value+1e-9>=(temperamentKeyFor(kind,individual)==='brazen'?6:9);
+  if(rough)return true;
+  return vitals.damage<80&&state.value+1e-9>=(temperamentKeyFor(kind,individual)==='brazen'?6:9);
 }
 
 export const jikuDuration=10;

@@ -76,7 +76,8 @@ function updateCustomPickupOptions(){
 function showCustomPickup(){
   pendingPickup=null;
   showPickupPanel('custom-pickup','custom-pickup-title');
-  $('custom-pickup-type').focus({preventScroll:true});
+  // Focusing a native select from a tap can open its picker on iOS.
+  $('custom-pickup-title').focus({preventScroll:true});
   $('picker-card').scrollTop=0;
 }
 function openCustomPickup(){

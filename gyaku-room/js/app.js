@@ -4962,7 +4962,8 @@ function presentPoisonStage(stage){
   return true;
 }
 function stopActivityForPoison(){
-  afterglow=null;
+  // Finish a command started before collapse, but skip its follow-up.
+  if(!jikuCommandRunning())afterglow=null;
   toiletProtestPending=false;
   if(!toiletTrip?.rough)toiletTrip=null;
   toiletMeal=null;
