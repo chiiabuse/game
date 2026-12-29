@@ -221,7 +221,7 @@ export function createObservationView(doc,book){
     }
     let entries=[];
     for(const {id,name,button,count} of categoryButtons){
-      const {found,total}=id==='limited'?limitedProgress:book.progress(id);
+      const {found,total}=id==='limited'?limitedProgress:book.progress(id,periods);
       count.textContent=found+'/'+total+' · '+Math.round(100*found/total)+'%'+(found===total?' ✓':'');
       button.setAttribute('aria-pressed',String(id===category));
       if(id===category){

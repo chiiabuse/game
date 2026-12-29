@@ -227,6 +227,10 @@ function observationPeriod(event,now){
 }
 const observationsByCategory=new Map(observationCategories.map(category=>[category.id,[]]));
 for(const entry of observationCatalog)observationsByCategory.get(entry.category).push(entry);
+// The two causes stay in the permanent catalog and storage, even before reveal.
+const newYearDebut=observationEvents.find(event=>event.id==='newYear');
+const initialDeaths=observationsByCategory.get('death').filter(entry=>
+  entry.id!=='death.choking'&&entry.id!=='death.explosion');
 const observationHighlights={ballChase:'item.ballReturn',favoriteDebut:'item.favoriteDebut',favoriteReunion:'item.favoriteReunion',song:'behavior.sing',toySleep:'item.toySleep',toiletProtest:'waste.protest',assistedToilet:'waste.assisted',toiletSuccess:'waste.sheet',toiletMiss:'waste.miss',despairMeal:'waste.despairMeal',despair:'reaction.despair',recovered:'reaction.recovered'};
 
 // Independent of individual saves. Store only discoveries; never import old logs or dates.
@@ -299,8 +303,9 @@ export function createObservationBook(storage,events=null){
     return new Map(observationEvents.map(event=>[event,observationPeriod(event,now)]));
   }
   function itemsFor(category,periods){
-    if(category!=='limited')return observationsByCategory.get(category)||[];
-    return limitedCatalog.filter(entry=>periods.get(entry.event)!=='hidden');
+    if(category==='limited')return limitedCatalog.filter(entry=>periods.get(entry.event)!=='hidden');
+    if(category==='death'&&(periods??limitedPeriods()).get(newYearDebut)==='hidden')return initialDeaths;
+    return observationsByCategory.get(category)||[];
   }
   function progress(category,periods=category==='limited'?limitedPeriods():null){
     const items=itemsFor(category,periods);
