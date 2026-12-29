@@ -229,7 +229,7 @@ export function paintFamily(ctx,layout,family,now,cue,bed=false,redraw){
     paintPlacedInfant(ctx,child,appearance,pos,pos.newborn?'cradle':'care',0,false,redraw);
   }
 }
-export function drawChildren(ctx,family,now,night,outdoors,birthOrigin,cue,layout,foreground=false,startled=false,motherY=-Infinity){
+export function drawChildren(ctx,family,now,night,outdoors,birthOrigin,cue,layout,foreground=false,startled=false,motherY=-Infinity,redraw){
   if(!family?.children.length)return;
   family.children.forEach((child,index)=>{
     if(child.away!==outdoors||layout?.has(child.id))return;
@@ -251,7 +251,7 @@ export function drawChildren(ctx,family,now,night,outdoors,birthOrigin,cue,layou
       if(moving)bob=-5*Math.abs(Math.sin(age*8));
     }
     if(startled&&canStartle(child))appearance.face='surprise';
-    paintPlacedInfant(ctx,child,appearance,pos,pos.airborne||pos.held?'care':'floor',bob);
+    paintPlacedInfant(ctx,child,appearance,pos,pos.airborne||pos.held?'care':'floor',bob,false,redraw);
   });
 }
 

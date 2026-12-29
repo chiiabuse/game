@@ -4,7 +4,7 @@ import { vitalLimits } from './vital-state.js';
 
 // Fixed changes to hate, satisfaction and fear. These are not player actions.
 const birthChanges={
-  modest:   [[0,50,-15],[0,-60,25]],
+  modest:   [[0,55,-15],[0,-60,25]],
   white:    [[0,60,-10],[40,-70,15]],
   whiteBuna:[[0,15,0],[40,-70,15]],
   red:      [[0,25,-5],[0,-30,10]],
